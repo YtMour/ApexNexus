@@ -6,7 +6,7 @@ ALGS 计分、SSE 实时跳分、三态落点板、EP 结算与商城履约—�
 
 ![Version](https://img.shields.io/badge/VERSION-v34.0.13-ff4d2e?style=flat-square) ![Go](https://img.shields.io/badge/Go_1.25-00ADD8?style=flat-square) ![React](https://img.shields.io/badge/React_19-61DAFB?style=flat-square) ![License](https://img.shields.io/badge/License-AGPL--3.0-8b93a7?style=flat-square)
 
-**Canonical 仓库**：[YtMour/ApexNexus](https://github.com/YtMour/ApexNexus) · 版本与发布以本仓库 tag 为准
+
 
 <p align="center"><img src="docs/screenshots/cover.png" alt="EVO CUP 首页" width="900"></p>
 
@@ -135,7 +135,7 @@ pg_dump 备份 → canary 重建 → 版本核对，全程无需登录服务器�
 | [docs/APEX_FORMATS.md](docs/APEX_FORMATS.md) | 赛制格式说明 |
 
 ---
-
+**Canonical 仓库**：[YtMour/ApexNexus](https://github.com/YtMour/ApexNexus) · 版本与发布以本仓库 tag 为准
 ## 许可
 
 GNU Affero General Public License v3.0，全文见 [LICENSE](LICENSE)；
