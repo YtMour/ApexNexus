@@ -167,7 +167,7 @@ export function TeamRoster({ tournament, canEditGroup, onDirtyChange, changeView
           <option value="blocked">暂不可选</option>
         </Select>
         <p className="flex-1 basis-64 text-xs leading-5 text-muted">
-          截止前不限报名，按提交顺序自动占位：前 {view.capacity} 支进正选，其余自动排候补。默认勾选就是这批，可改；保存草稿不占位，公布后统一通知。
+          截止前不限报名，按提交顺序自动占位：前 {view.capacity} 支进正选，其余自动排候补。正选有队被移出、退赛或取消资格，空位按提交顺序自动补满（先递补候补队列，再从池子里补）。默认勾选就是这批，可改；保存草稿不占位，公布后统一通知。
         </p>
       </div>
       {(outdated || view.stale || full) && (

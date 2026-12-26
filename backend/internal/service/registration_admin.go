@@ -382,6 +382,7 @@ func (s *Service) adminRegistrationAction(actor *model.User, registrationID, act
 	// 正选被移出会触发候补自动递补，候补被移出则只是从队列里摘掉（不会递补）。
 	// 波 P25：mixed 形态的队位也不走分配器（总人数池），释放走统一递补。
 	promoted := ""
+	allocReleased := false
 	occupiedSlot := previous == model.RegConfirmed || previous == model.RegWaitlist
 	// bench（移回池子）与判罚移出同一性质：正选被移同样触发候补自动递补。
 	releasing := next == model.RegDisqualified || next == model.RegWithdrawn || normalized == ActionBench
@@ -391,6 +392,7 @@ func (s *Service) adminRegistrationAction(actor *model.User, registrationID, act
 			return nil, E(500, "allocator_error", "名额系统繁忙，请稍后重试")
 		}
 		promoted = teamID
+		allocReleased = true
 	}
 	// 位释放（波 P24/P25）：单人位与 mixed 队位不走分配器，候补队列统一递补
 	// （按提交顺序，塞得下谁算谁）。
@@ -439,6 +441,12 @@ func (s *Service) adminRegistrationAction(actor *model.User, registrationID, act
 	// 任何一项失败都不该把已经落库的状态回滚，所以全部走「尽力而为 + 内部记日志」。
 	if promoted != "" {
 		s.markPromoted(t.ID, promoted, time.Now().UTC())
+	}
+	// 波 P115.1d 填池：Alloc.Remove 只补候补队列那一位，腾出的空位还按提交顺序
+	// 从池子里补满——否则踢 4 支只补得回 1 支（候补队列只有 1 个人），剩下 3 席
+	// 干等赛管回名单页手勾。名单已公布时 fillRegistrationPool 自己会退让。
+	if allocReleased {
+		s.fillRegistrationPool(t)
 	}
 	// 候补位次是队列的镜面：只要这次操作动了队列（恢复进候补、从候补里摘人、
 	// bench 正选触发递补），就要按分配器的真实顺序重排一次，

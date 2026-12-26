@@ -157,6 +157,13 @@ func (a *quotaArena) action(t *testing.T, i int, action string) error {
 	return err
 }
 
+// disqualify 取消资格并写原因（disqualify 强制要求原因，空串会被 plan 挡下）。
+func (a *quotaArena) disqualify(t *testing.T, i int) error {
+	t.Helper()
+	_, err := a.svc.AdminRegistrationAction(a.admin, a.regs[i], "disqualify", "复现台判罚")
+	return err
+}
+
 // reopen 模拟后台「手动打开报名」：赛事编辑保存把状态列改回报名中。
 func (a *quotaArena) reopen(t *testing.T) {
 	t.Helper()
@@ -439,7 +446,55 @@ func TestQuotaSeatMatrixPostgres(t *testing.T) {
 		t.Logf("[18] 第 3 支 → 替补第 1 顺位（2 席已满）")
 	})
 
-	// ── 场景 6：时间闸（两种模式共用的那道） ──────────────────────────────
+	// ── 场景 7：移除腾位后从池子补满 ───────────────────────────────────────
+	// 宝宝的场景：20 队 + 替补，手动审核踢掉几支，再从池子补到 20。
+	// 移除只走 Alloc.Remove（返回候补队列那一位递补），候补队列空着的时候
+	// 位置就空在那儿。补上来的必须是「材料已过审、只是没占到位」的队——
+	// 材料还挂着的（reviewStatus=pending）不该自动进正选，那是审核闸的活。
+	t.Run("移除腾位后从池子补满", func(t *testing.T) {
+		a := newArena(t, RegModeDeadline, 2, true)
+		for i := 0; i < 3; i++ {
+			if _, err := a.register(t, string(rune('A'+i))); err != nil {
+				t.Fatalf("第 %d 支报名被拒：%v", i+1, err)
+			}
+		}
+		// 审核闸开着，3 支全在池子里。
+		checkT(t, a.action(t, 0, "review-approve"))
+		checkT(t, a.action(t, 1, "review-approve"))
+		if got := a.countStatus(t, string(model.RegConfirmed)); got != 2 {
+			t.Fatalf("2 席应占满，实得 %d", got)
+		}
+		// 第 3 支只把材料审过、不占位（席已满，走 Reserve 会落替补；
+		// 生产上那种「过审但还在池子里」的队就是这个状态——
+		// Evo 赛点制常规赛 #1 的 FirecomeNight：status pending / review approved）。
+		checkT(t, a.tx.Model(&model.Registration{}).Where("id = ?", a.regs[2]).
+			Update("review_status", model.RegReviewApproved).Error)
+		if got := a.regStatus(t, 2); got != string(model.RegPending) {
+			t.Fatalf("第 3 支过审但没占位应留在池子，实得 %s", got)
+		}
+		t.Logf("[20] 2 席占满 + 第 3 支材料过审但没占位（留在池子里）")
+
+		// 取消资格踢掉正选第 1 支：Alloc.Remove 递补，可候补队列是空的（没人可补），
+		// 紧接着 fillRegistrationPool 从池子补第 3 支——两步在同一个动作里跑完。
+		checkT(t, a.disqualify(t, 0))
+		if got := a.regStatus(t, 2); got != string(model.RegConfirmed) {
+			t.Fatalf("空出 1 席应从池子补第 3 支进正选，实得 %s", got)
+		}
+		if got := a.countStatus(t, string(model.RegConfirmed)); got != 2 {
+			t.Fatalf("补位后应回到满席 2，实得 %d", got)
+		}
+		t.Logf("[21] 取消资格 → Alloc.Remove 无候补可补 → fillRegistrationPool 补第 3 支 → 回到 2 席满")
+
+		// 连踢第二支：这次候补队列是空的，全靠 fillRegistrationPool。
+		// 池子里已经没有别的队了（3 支全判完位），所以补不上来、停在 1 席。
+		checkT(t, a.disqualify(t, 1))
+		if got := a.countStatus(t, string(model.RegConfirmed)); got != 1 {
+			t.Fatalf("池子空了应停在 1 席，实得 %d", got)
+		}
+		t.Logf("[22] 连踢第二支 → 候补空 + 池子空，停在 1 席（不超卖、不回填假位）")
+	})
+
+	// ── 场景 8：时间闸（两种模式共用的那道） ──────────────────────────────
 	t.Run("时间闸先于满员闸", func(t *testing.T) {
 		a := newArena(t, RegModeDeadline, 2, false)
 		checkT(t, a.tx.Model(&model.Tournament{}).Where("id = ?", a.tid).
@@ -449,7 +504,7 @@ func TestQuotaSeatMatrixPostgres(t *testing.T) {
 		} else {
 			var ev model.Tournament
 			checkT(t, a.tx.First(&ev, "id = ?", a.tid).Error)
-			t.Logf("[19] %s 开赛 → %s 截止，与名额无关；拒绝原因：%v",
+			t.Logf("[24] %s 开赛 → %s 截止，与名额无关；拒绝原因：%v",
 				ev.StartsAt.Format("15:04"), effectiveRegistrationClose(&ev).Format("15:04"), err)
 		}
 	})

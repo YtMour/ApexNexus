@@ -1,6 +1,8 @@
 package service
 
 import (
+	"time"
+
 	"github.com/YtMour/ApexNexus/backend/internal/lobby"
 	"github.com/YtMour/ApexNexus/backend/internal/model"
 )
@@ -64,4 +66,76 @@ func (s *Service) seatRegistration(t *model.Tournament, reg *model.Registration)
 		return model.RegConfirmed, true
 	}
 	return model.RegWaitlist, true
+}
+
+// fillRegistrationPool 波 P115.1d 填池：移除腾出的空位，按提交顺序从池子里的
+// pending 补满。返回补进正选的支数。
+//
+// 移除路径原来只走 Alloc.Remove——它返回候补队列那一位递补（markPromoted 落库），
+// 候补队列空着的时候位置就空在那儿，池子里的队一支都上不来，赛管得回参赛名单页
+// 手动勾。宝宝那条链正是断在这里：20 队 + 替补 → 手动审核踢掉几支 → 补到 20 队，
+// 踢 4 支只补得回 1 支（候补队列只有 1 个人），剩下 3 席干等着。
+//
+// 边界跟 seatFormEligible 一致：官方战队赛 + 名单未公布。公布之后是后台那排
+// 手动动作的活，不再自动填。
+func (s *Service) fillRegistrationPool(t *model.Tournament) int {
+	if s.Alloc == nil || t == nil {
+		return 0
+	}
+	if !usesTeamRoster(t) || t.RosterPublishedAt != nil {
+		return 0
+	}
+	capacity := publicTeamCapacity(t)
+	if capacity <= 0 {
+		return 0
+	}
+	snap, err := s.Alloc.Snapshot(s.ctx(), t.ID)
+	if err != nil {
+		return 0
+	}
+	room := capacity - snap.ConfirmedCount
+	if room <= 0 {
+		return 0
+	}
+	var pool []model.Registration
+	if err := s.DB.Where("tournament_id = ? AND status = ? AND solo = ? AND slot <> ?",
+		t.ID, model.RegPending, false, model.RegSlotSubstitute).
+		Order("created_at ASC, id ASC").Find(&pool).Error; err != nil {
+		return 0
+	}
+	now := time.Now().UTC()
+	filled := 0
+	for i := range pool {
+		if room <= 0 {
+			break
+		}
+		reg := &pool[i]
+		if !registrationEligibleForSelection(t, reg) {
+			continue
+		}
+		outcome, allocErr := s.Alloc.Reserve(s.ctx(), t.ID, reg.TeamID, capacity)
+		if allocErr != nil {
+			break
+		}
+		updates := map[string]any{"status": model.RegConfirmed, "waitlist_pos": 0, "promoted_at": now}
+		room--
+		filled++
+		if outcome.Status != lobby.StatusConfirmed {
+			// 后脚有人先占掉了这个位子：这支落候补，不占正选。
+			updates["status"] = model.RegWaitlist
+			delete(updates, "promoted_at")
+			room++
+			filled--
+		}
+		// 乐观锁：并发下这支可能刚被赛管手动改过，只动仍在池子里的。
+		if err := s.DB.Model(&model.Registration{}).
+			Where("id = ? AND status = ?", reg.ID, model.RegPending).
+			Updates(updates).Error; err != nil {
+			break
+		}
+	}
+	if filled > 0 {
+		s.syncWaitlistPositions(t.ID)
+	}
+	return filled
 }

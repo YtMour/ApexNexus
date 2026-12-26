@@ -1,4 +1,18 @@
 # ApexNexus 更新记录
+## v35.18.3 — 波 P115.1d 填池：移除腾出的空位按提交顺序从池子补满（2026-12-26）
+
+- **场景**（宝宝那条链）：20 队 + 替补 → 手动审核踢掉几支 → 补到 20 队 → 补满的瞬间报名被关掉。断点在移除路径：`Alloc.Remove` 只返回**候补队列**那一位递补（`markPromoted` 落库），候补队列空着的时候位置就空在那儿，赛管踢 4 支只补得回 1 支，剩下 3 席干等手勾。生产上 `EVO 赛点制常规赛 #1` 就是这个形状：20 正选 / 1 替补 / 2 条 pending（`FirecomeNight` 是 pending + reviewStatus=approved，材料过审却没占位）。
+
+- **修法**：`registration_seat.go` 新增 `fillRegistrationPool(t)`——移除腾出空位后按提交顺序把池子里的队补满，返回补进正选的支数。边界跟 `seatFormEligible` 一致：官方战队赛 + 名单未公布。补上来的必须**材料已过审**（`registrationEligibleForSelection`），材料还挂着 reviewStatus=pending 的不自动进正选，那是审核闸的活。落库带乐观锁（`WHERE id = ? AND status = pending`），`Reserve` 后脚发现位子被占就落候补不占正选。
+
+- **接线两处**：`AdminRegistrationAction` 的移出分支（disqualify / withdraw / bench，`allocReleased` 后调）与 `DeleteRegistration`（批量删除报名，`occupied` 后调）。两处都在事务提交之后，跟 `markPromoted` 同一段「尽力而为」的副作用区。
+
+- **顺手确认的**：`maybeCloseRegistrationFull` 只有 3 个调用点（新报名 / 审核通过 / 后台添加报名），**移除路径不在其中**，且 `RegistrationMode == deadline` 那道 early return 生效——生产 4 场在报的赛事全是 deadline，「补满就关闸」这条路只会在 fill 模式下走。
+
+- **测试**：场景 7「移除腾位后从池子补满」——2 席 + 审核闸，2 支占满、第 3 支材料过审但没占位（生产那个形状）；取消资格踢掉正选第 1 支 → `Alloc.Remove` 无候补可补 → fill 补第 3 支 → 回到满席；连踢第二支、候补与池子都空 → 停在 1 席不超卖。新增 `disqualify` helper（该动作强制要求原因）。
+
+- **验收**：go vet 0 · go test ./... 11 包全过（service 4.419s / 7 场景 22 步全绿）· tsc 0 · vitest 124/124 · 参赛名单页说明补「空位自动补满」口径。
+
 ## v35.18.2 — 波 P115.1：报名自动判位——截止前无限报名，前 N 支自动正选、其余自动替补（2026-12-26）
 
 需求波。爸爸定需求：「截止时间前，无限报名，前 20 队 + 后续队伍为替补。」三句里只有第三句是新的——波 P23 池化报名把新报名一律丢进 pending 等赛管手勾，正选/替补因此不会自己产生。

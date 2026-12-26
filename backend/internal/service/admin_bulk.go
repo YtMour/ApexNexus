@@ -574,6 +574,11 @@ func (s *Service) adminDeleteRegistrationCore(actor *model.User, registrationID 
 	if promoted != "" {
 		s.markPromoted(t.ID, promoted, time.Now().UTC())
 	}
+	// 波 P115.1d 填池：删掉的这条腾出的空位，跟 AdminRegistrationAction 同一取舍——
+	// Alloc.Remove 只补候补队列那一位，剩下的按提交顺序从池子里补满。
+	if occupied {
+		s.fillRegistrationPool(t)
+	}
 	// 候补位次是队列的镜面：删掉的不管是正选还是候补，队列都动过，
 	// 不重排就会出现两个「第 2 位」（与 AdminRegistrationAction 同一取舍）。
 	// syncWaitlistPositions 自己没有判空 Alloc，这里补一层。

@@ -46,3 +46,15 @@ __pycache__/
 
 # 品牌拍摄产物（brand-capture.mjs 输出，docs/screenshots 为定稿拷贝）
 frontend/shots/out/
+
+# 会话临时产物（签 token / 打补丁脚本 / API 响应落盘）
+.tok.*
+.t.json
+.list.json
+.r.json
+.msg*.txt
+.new-sec.md
+.ship-*.md
+.ship-*.mjs
+.tmp-api.exe
+.tmp-api.log
