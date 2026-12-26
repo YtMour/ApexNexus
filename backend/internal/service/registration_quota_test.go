@@ -406,7 +406,40 @@ func TestQuotaSeatMatrixPostgres(t *testing.T) {
 		t.Logf("[16] 存量 3 条报名打回池子（模拟判位上线前的老数据）→ 名单页预勾前 2 支，赛管点两下即落位")
 	})
 
-	// ── 场景 4：时间闸（两种模式共用的那道） ──────────────────────────────
+	// ── 场景 5：社区赛那一半 —— 审核通过直接向分配器要位，不走名单闸 ───────
+	// api-e2e 9.6 的 CSV 夹具赛就是 kind=community，波 P115.1 把 reserve 条件换成
+	// seatFormEligible 之后它被整个排除（usesTeamRoster 为 false），于是 0 支正选、
+	// 导入成绩报「还没有已确认的队伍」。两半都要在：官方战队赛看形态，其余沿用老规则。
+	t.Run("社区赛审核通过即占位", func(t *testing.T) {
+		a := newArena(t, RegModeDeadline, 2, true)
+		checkT(t, a.tx.Model(&model.Tournament{}).Where("id = ?", a.tid).
+			Update("kind", model.KindCommunity).Error)
+		for i := 0; i < 3; i++ {
+			if _, err := a.register(t, string(rune('A'+i))); err != nil {
+				t.Fatalf("第 %d 支社区赛报名被拒：%v", i+1, err)
+			}
+		}
+		if got := a.countStatus(t, string(model.RegPending)); got != 3 {
+			t.Fatalf("审核前应 3 条 pending，实得 %d", got)
+		}
+		checkT(t, a.action(t, 0, "review-approve"))
+		checkT(t, a.action(t, 1, "review-approve"))
+		if got := a.countStatus(t, string(model.RegConfirmed)); got != 2 {
+			t.Fatalf("社区赛审核通过 2 支应占 2 席，实得 %d", got)
+		}
+		t.Logf("[17] 社区赛（usesTeamRoster=false）审核通过 2 支 → 正选 2，走分配器不走名单闸")
+
+		checkT(t, a.action(t, 2, "review-approve"))
+		if got := a.regStatus(t, 2); got != string(model.RegWaitlist) {
+			t.Fatalf("第 3 支应落替补，实得 %s", got)
+		}
+		if got := a.posOf(t, 2); got != 1 {
+			t.Fatalf("第 3 支应为替补第 1 顺位，实得 %d", got)
+		}
+		t.Logf("[18] 第 3 支 → 替补第 1 顺位（2 席已满）")
+	})
+
+	// ── 场景 6：时间闸（两种模式共用的那道） ──────────────────────────────
 	t.Run("时间闸先于满员闸", func(t *testing.T) {
 		a := newArena(t, RegModeDeadline, 2, false)
 		checkT(t, a.tx.Model(&model.Tournament{}).Where("id = ?", a.tid).
@@ -416,7 +449,7 @@ func TestQuotaSeatMatrixPostgres(t *testing.T) {
 		} else {
 			var ev model.Tournament
 			checkT(t, a.tx.First(&ev, "id = ?", a.tid).Error)
-			t.Logf("[17] %s 开赛 → %s 截止，与名额无关；拒绝原因：%v",
+			t.Logf("[19] %s 开赛 → %s 截止，与名额无关；拒绝原因：%v",
 				ev.StartsAt.Format("15:04"), effectiveRegistrationClose(&ev).Format("15:04"), err)
 		}
 	})

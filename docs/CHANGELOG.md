@@ -10,7 +10,9 @@
 - **判位落地咬出三处存量缺口**（全是**既有测试**报出来的，不是新写的测试）：① fill 模式的满员闸 `maybeCloseRegistrationFull` 只数 confirmed，池化下永不触发——判位之后才真正变成「报满即停」；② 重交路径提前 return，绕过判位；③ **`resubmittable` 第四条要求 `ReviewStatus` 是空串或 approved**，于是「免审队被判位成 confirmed → 赛管退回修改 → ReviewStatus 回 pending 而 Status 还占着位」四条准入全不满足，**队长换人重交直接撞 409 卡死**。准入只该看状态与赛前与否——占位与材料态是两条独立的轴。
 - **存量赛事追溯**：判位只对「新报名 / 重交」生效，判位上线之前进来的报名还躺在池子里——宝宝那场 Evo 常规赛 #3 的 24 条报名、正选 0/20 就是这个状态，更新完打开还是 0。改 `loadRosterState` 的默认勾选：**没草稿时按提交顺序预勾前 Capacity 支**（rows 已 `ORDER BY created_at ASC`），跟自动判位用同一条规则。赛管打开参赛名单页就看见前 20 支勾好，点「保存草稿」+「公布名单」两下即落位，不必逐条勾。有草稿时仍以草稿为准。
 
-- **测试**：`registration_quota_test.go` 重写成 4 场景 17 断言（真 Postgres，事务回滚，没 DSN 就 skip）——deadline 自动判位 + 名单页默认勾选 = 提交顺序前 N + 递补、fill 报满即停 + 手动重开 + 递补、审核闸开启时材料通过才判位、时间闸先于满员闸。
+- **同 tag 追一刀（CI 咬出来的）**：Journey E2E 红在 api-e2e 9.6 三条——`导入 CSV 409`「还没有已确认的队伍」+ 两条级联。**波 P115.1 的回归**：reserve 条件被我换成 `seatFormEligible`，而它第一行就是 `!usesTeamRoster → false`，于是 `kind=community` 的夹具赛（447 行注释明写「community 同夹具赛：报名 review-approve 即转正，不用走参赛名单公布闸」）整个失去判位，0 支正选 → 导入闸报 409 → 成绩没录进去 → 判负置零 404。**修**：reserve 两半都要——`(!usesTeamRoster(t) || seatFormEligible(t, reg))`，官方战队赛看形态，社区赛 / 单人 / 混合沿用老规则。补场景 5「社区赛审核通过即占位」钉住这条路径（6 场景 19 步）。
+
+- **测试**：`registration_quota_test.go` 重写成 6 场景 19 断言（真 Postgres，事务回滚，没 DSN 就 skip）——deadline 自动判位 + 名单页默认勾选 = 提交顺序前 N + 递补、fill 报满即停 + 手动重开 + 递补、审核闸开启时材料通过才判位、时间闸先于满员闸。
 - **验收**：go vet 0 · go test **11 包全过**（service 3.887s，16 步全绿）· tsc 0 · vitest 124/124 · 参赛名单页说明文案改成自动判位口径。
 
 ## v35.18.1 — 波 P115：赛事管理「修改报名状态」入口补回参赛名单（2026-12-26）

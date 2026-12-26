@@ -752,14 +752,18 @@ func (s *Service) applyRegistrationReview(
 		"green_auto_approved":    false,
 		"manual_review_required": action == ActionReviewRequestInfo,
 	}
-	// 波 P115.1：官方战队赛也参与「审核通过即判位」（原来 !usesTeamRoster 把它排除在外，
-	// 于是官方赛事的正选只能靠赛管在参赛名单页手勾）。名单已公布时不判——那之后
-	// 是后台那排手动动作的活。用 seatFormEligible 而不是 seatEligible：这次动作
-	// 正在写 approved，reg.ReviewStatus 此刻还是 pending，材料这一半由动作自己保证。
+	// 波 P115.1 两半都要：
+	//   · 官方战队赛（usesTeamRoster）——原来被 !usesTeamRoster 整个排除在外，于是
+	//     正选只能靠赛管在参赛名单页手勾；现在审核通过也判位，用 seatFormEligible
+	//     卡形态（名单已公布就不判，那之后是后台那排手动动作的活）。
+	//   · 社区赛 / 单人 / 混合——沿用老规则，审核通过直接向分配器要位。
+	//     api-e2e 9.6 那场 CSV 夹具赛是 kind=community，正踩这一半。
+	// 用 seatFormEligible 而不是 seatEligible：这次动作正在写 approved，
+	// reg.ReviewStatus 此刻还是 pending，材料这一半由动作自己保证。
 	// 容量口径统一走 publicTeamCapacity，跟名单页的 Capacity、restore 的
 	// planRegistrationTransition 一致，不再各数各的 MaxTeams。
-	reserve := action == ActionReviewApprove && reg.Status == model.RegPending &&
-		s.Alloc != nil && seatFormEligible(t, reg)
+	reserve := action == ActionReviewApprove && reg.Status == model.RegPending && s.Alloc != nil &&
+		(!usesTeamRoster(t) || seatFormEligible(t, reg))
 	next, position := reg.Status, reg.WaitlistPos
 	if reserve {
 		outcome, err := s.Alloc.Reserve(s.ctx(), t.ID, reg.TeamID, publicTeamCapacity(t))
