@@ -193,6 +193,8 @@ curl -s localhost:48880/api/health                 # data.version 应等于新 t
 | 登录页没有验证码 / 一直「加载失败」 | ① `curl -s https://域名/api/auth/captcha \| head -c 120` 应返回 `{"data":{"image":"data:image/svg+xml;base64,...`；<br>② 返回 HTML 或 404 → `/api/` 没反代到后端（静态站只部署了前端）；<br>③ 返回 429 → 该出口 IP 触发了限流（验证码 120/min，注册 5/min），多人共享 NAT/CDN 出口时调大或临时设 `RATE_LIMIT_ENABLED=false` 验证；<br>④ 前端报错文案会直接显示 HTTP 状态与原因，照着查。 |
 | 首页还有资讯卡片，点进去空白 | 已修：首页不再拼写死的示例资讯，空库时显示「暂无资讯」；若仍看到旧卡片，是浏览器缓存了旧 bundle，强刷即可 |
 | 后台列表空 | 生产是空库，先建赛事；不要以为坏了 |
+| **CI 构建镜像红：`解决失败：alpine:3.20 … 502 网关损坏`** | Docker Hub 侧瞬时故障，与代码无关。① 先 `docker pull alpine:3.20` 试水，拉得动就是恢复了；② `gh run rerun <runId> --failed` 补跑失败 job 即可，别改 Dockerfile。**别在本地绕** —— compose 的 `api` 服务是纯拉取模式（`image: ${API_IMAGE:-ghcr.io/…}`，没有 `build:` 段），构建定义只在 `release.yml` 的 `docker/build-push-action` 里；本地 `docker compose build api` 只会得到 `No services to build` 并白起一个 buildx 守护进程。真要本地推：`docker build -f backend/Dockerfile ./backend` + `docker push ghcr.io/<owner>/apexnexus-api:<tag>`，但三套 tag（sha / semver / latest）由 `metadata-action` 生成，本地推得手工拼 40 位 sha。 |
+| **CI 一轮里好几个 job 是 `cancelled` 而不是 `failure`** | force-push 触发的。同一分支两次 push，GitHub 的 concurrency 组会掐掉先起的那个 run —— `Updater 测试` 的 `go test` 明明 success、下一步却被 cancel 就是这个形状。先看 `gh run list --limit 4` 的时间戳对齐两个 commit，再对最新那个 `gh run rerun --failed`。 |
 
 ## 7. 发布检查清单
 
