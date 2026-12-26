@@ -58,3 +58,5 @@ frontend/shots/out/
 .ship-*.mjs
 .tmp-api.exe
 .tmp-api.log
+.m*.txt
+/evo.png

@@ -1,4 +1,18 @@
 # ApexNexus 更新记录
+## v35.18.4 — 波 P115.1d 补一刀：填池不再看名单是否公布 + 关闸真身是时间闸（2026-12-26）
+
+- **「是否完善」问出来的两个发现**：
+
+- **① 关闸的真身**——之前认定「补满就关报名」是 `maybeCloseRegistrationFull`，但它第二行就有 `RegistrationMode == RegModeDeadline → return`，而生产 4 场在报的赛事全是 deadline，**那道闸根本关不了**。全仓 `TStatusCheckin` 只有两处赋值：`tournament_captain.go:125`（满员闸）和 `jobs.go:54`。后者是定时任务 `advance()`，条件 `!now.Before(effectiveRegistrationClose(t))`——**纯时间闸**。宝宝看到的「报名自动截止」是它，跟满员、跟移除都无关；把 `fill` 改成 `deadline` 就是绕开满员闸的那一刀，P16 那道 early return 是对的。
+
+- **② 填池的公布边界是错的**——`fillRegistrationPool` 原来跟着 `seatFormEligible` 一起要求 `RosterPublishedAt == nil`，可 `Alloc.Remove` 那条递补（`registration_admin.go:390` 的移出分支）的条件是 `occupiedSlot && releasing && !reg.Solo && entryMode == EntryTeams`，**里面没有 RosterPublishedAt**。同一个移除动作的两种补位，一个看公布一个不看才是真不一致：赛管一旦公布过名单，填池就永久退让，移除只剩候补队列那一位——正好是宝宝抱怨的样子。公布名单该约束的是「新报名自动抢位」（公布后新来的等赛管决定），不该约束「腾位之后补谁」——那支队的材料早就过审了，不是新来的。**去掉那道边界**。
+
+- **顺带排掉一个假 bug**：`ActionBench`（正选移回池子）也在 `releasing` 里，会不会腾位后立刻把刚 bench 下去的队自己补回来？不可达——`checkRegistrationSeatAction:714-717` 把 `Select / Bench / PromoteSubstitute` 一起拦在 `usesTeamRoster && RosterPublishedAt == nil` 之后，跟填池的准入条件**正好互补**：未公布时 bench 被拦死走不到 `allocReleased`，已公布时填池现在照做但 bench 那支已经在池子里由赛管手动处置。
+
+- **测试**：场景 8「名单已公布仍从池子补满」——公布 `roster_published_at` 后取消资格，第 3 支（材料过审但没占位）照样补上来。**反向验过**：把 `|| t.RosterPublishedAt != nil` 加回去，`registration_quota_test.go:519` 立刻报「公布后移除仍应从池子补第 3 支，实得 pending」。
+
+- **验收**：go vet 0 · go test ./... 11 包全过 `-count=1`（service 4.866s / 7 场景，updateclient 31.823s 也没走缓存）· 场景数 6 → 7 → 8（时间闸那节顺延为场景 9）。
+
 ## v35.18.3 — 波 P115.1d 填池：移除腾出的空位按提交顺序从池子补满（2026-12-26）
 
 - **场景**（宝宝那条链）：20 队 + 替补 → 手动审核踢掉几支 → 补到 20 队 → 补满的瞬间报名被关掉。断点在移除路径：`Alloc.Remove` 只返回**候补队列**那一位递补（`markPromoted` 落库），候补队列空着的时候位置就空在那儿，赛管踢 4 支只补得回 1 支，剩下 3 席干等手勾。生产上 `EVO 赛点制常规赛 #1` 就是这个形状：20 正选 / 1 替补 / 2 条 pending（`FirecomeNight` 是 pending + reviewStatus=approved，材料过审却没占位）。

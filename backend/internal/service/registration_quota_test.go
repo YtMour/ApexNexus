@@ -494,7 +494,37 @@ func TestQuotaSeatMatrixPostgres(t *testing.T) {
 		t.Logf("[22] 连踢第二支 → 候补空 + 池子空，停在 1 席（不超卖、不回填假位）")
 	})
 
-	// ── 场景 8：时间闸（两种模式共用的那道） ──────────────────────────────
+	// ── 场景 8：名单已公布也要填池 ──────────────────────────────────────────
+	// 公布名单该约束的是「新报名自动抢位」（seatFormEligible 那半），不该约束
+	// 「腾位之后补谁」——那支队的材料早就过审了，不是新来的。Alloc.Remove 那条
+	// 递补本来就不看 RosterPublishedAt，填池作为它的延续也不该看。
+	t.Run("名单已公布仍从池子补满", func(t *testing.T) {
+		a := newArena(t, RegModeDeadline, 2, true)
+		for i := 0; i < 3; i++ {
+			if _, err := a.register(t, string(rune('A'+i))); err != nil {
+				t.Fatalf("第 %d 支报名被拒：%v", i+1, err)
+			}
+		}
+		checkT(t, a.action(t, 0, "review-approve"))
+		checkT(t, a.action(t, 1, "review-approve"))
+		checkT(t, a.tx.Model(&model.Registration{}).Where("id = ?", a.regs[2]).
+			Update("review_status", model.RegReviewApproved).Error)
+		// 公布名单：之后新报名不再自动抢位，但填池照做。
+		checkT(t, a.tx.Model(&model.Tournament{}).Where("id = ?", a.tid).
+			Update("roster_published_at", time.Now().UTC()).Error)
+		t.Logf("[24] 名单公布（roster_published_at 已设）+ 第 3 支材料过审但没占位")
+
+		checkT(t, a.disqualify(t, 0))
+		if got := a.regStatus(t, 2); got != string(model.RegConfirmed) {
+			t.Fatalf("公布后移除仍应从池子补第 3 支，实得 %s", got)
+		}
+		if got := a.countStatus(t, string(model.RegConfirmed)); got != 2 {
+			t.Fatalf("补位后应满席 2，实得 %d", got)
+		}
+		t.Logf("[25] 公布后取消资格 → 照样从池子补第 3 支 → 回到 2 席满")
+	})
+
+	// ── 场景 9：时间闸（两种模式共用的那道） ──────────────────────────────
 	t.Run("时间闸先于满员闸", func(t *testing.T) {
 		a := newArena(t, RegModeDeadline, 2, false)
 		checkT(t, a.tx.Model(&model.Tournament{}).Where("id = ?", a.tid).
@@ -504,7 +534,7 @@ func TestQuotaSeatMatrixPostgres(t *testing.T) {
 		} else {
 			var ev model.Tournament
 			checkT(t, a.tx.First(&ev, "id = ?", a.tid).Error)
-			t.Logf("[24] %s 开赛 → %s 截止，与名额无关；拒绝原因：%v",
+			t.Logf("[26] %s 开赛 → %s 截止，与名额无关；拒绝原因：%v",
 				ev.StartsAt.Format("15:04"), effectiveRegistrationClose(&ev).Format("15:04"), err)
 		}
 	})

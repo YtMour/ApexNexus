@@ -76,13 +76,17 @@ func (s *Service) seatRegistration(t *model.Tournament, reg *model.Registration)
 // 手动勾。宝宝那条链正是断在这里：20 队 + 替补 → 手动审核踢掉几支 → 补到 20 队，
 // 踢 4 支只补得回 1 支（候补队列只有 1 个人），剩下 3 席干等着。
 //
-// 边界跟 seatFormEligible 一致：官方战队赛 + 名单未公布。公布之后是后台那排
-// 手动动作的活，不再自动填。
+// 边界**故意不看名单是否公布**（跟 seatFormEligible 那道 RosterPublishedAt 边界不同）：
+// 填池是 Alloc.Remove 那条递补的延续，而递补本来就不看 RosterPublishedAt——移除分支
+// 的条件是 occupiedSlot && releasing && !reg.Solo && entryMode == EntryTeams。同一个
+// 移除动作的两种补位，一个看公布一个不看才是真不一致。公布名单该约束的是「新报名
+// 自动抢位」（seatFormEligible 那半：公布后新来的等赛管决定），不该约束「腾位之后补谁」
+// ——那支队的材料早就过审了，不是新来的。
 func (s *Service) fillRegistrationPool(t *model.Tournament) int {
 	if s.Alloc == nil || t == nil {
 		return 0
 	}
-	if !usesTeamRoster(t) || t.RosterPublishedAt != nil {
+	if !usesTeamRoster(t) {
 		return 0
 	}
 	capacity := publicTeamCapacity(t)
