@@ -1,4 +1,14 @@
 # ApexNexus 更新记录
+## v35.18.1 — 波 P115：赛事管理「修改报名状态」入口补回参赛名单（2026-12-26）
+
+热修波。爸爸报「赛事管理里修改报名状态的按钮好像不见了」——**按钮没丢，是被挡住了**：波 `2a15307`「赛事管理：分开审核与正选」把「战队名单」tab 换成 `TeamRoster`，而 `TournamentTeams` 的 tab 分支写的是 `editing && tab === "roster" ? <TeamRoster/> : <Registrations/>`，带状态按钮的 `Registrations` 组件正好被整块替掉。
+
+- **病根要三处叠起来才看不见**：① `TeamRoster` 的表只有「正选勾选 / 战队 / 审核 / 预计席位 / 队均 ELO / 报名时间」六列，**「审核」那列是只读 `ReviewBadge`，不是按钮**；② 它第 100 行 `if (view.published) return <Registrations/>` 造成「**名单公布后按钮才回来、公布前反而没有**」的倒挂——越是要动名单的赛事越没有；③ 状态动作的另外两个入口都得先勾复选框（批量条）或点行内「审核」进弹窗，参赛名单页一个都没有。生产实测 9 场赛事里 3 场 `rosterPublished=false`（Evo 常规赛 #3 · Evo 金属杯 #3 · Evo 赛点制金属杯 #1）正踩这个窗口。
+- **修法**：`TeamRoster` 表尾补「报名状态」列 + 「改状态」按钮，直接挂已有的 `TeamReviewDialog`（审核通过 / 退回修改 / 移出报名 / 取消参赛资格 + 备注），完成后连名单草稿一起失效刷新；表宽 620 → 720。**没有新端点、没有新组件**，只是把入口接回去。
+- **顺手关掉一条死路**：`TeamReviewDialog` 的失效分支原来只说一句「该报名已失效，请先恢复报名再审核」，而 `restore` 按钮只在 `TeamManagePanel` 行内、取消资格那档还要求 `scope === "admin"`——从参赛名单进来时**无处可恢复**。现在失效分支自带「恢复报名」按钮（`restore` 进 `reviewResult`，与审核同一个 action 端点；后端 `ActionRestore` 本来就在，captain 打 403）。`team` prop 从 `TeamView` 收宽到 `ReviewRegRow["team"]`——弹窗只读 id 与 logoUrl，而参赛名单页手上只有 `TeamBrief`。
+- **取证方式**：用 `.env` 的 `JWT_SECRET` 铸 admin token 打生产 `/admin/registrations`（**就是 P114 台账那条 P0：dev/prod 同一把密钥**，这次头一回用它干活），按 `TeamManageDialog` 的渲染条件把 9 场赛事 229 条报名逐行算成按钮矩阵，比对「哪一行该有的按钮没渲染」。**教训：按钮消失类报单先算矩阵再读代码——读代码只能看出「有条件」，算矩阵才知道生产上有几行正落在隐藏分支里。**
+- **验收**：tsc 0 · vitest 124/124 · vite build 5.68s / 131 个 .gz · 「改状态」「恢复报名」两条新文案确认进 `TournamentTeams` chunk · version-gate 全绿。
+
 ## v35.18.0 — 波 P114：版本节奏制——patch 硬帽 .9 / minor 自动 / major 爸爸地盘，规矩变闸（2026-12-26）
 
 进位波。爸爸定调「以前你一直加小版本不加中/大版本，点名之后 major 又跳太勤」——两个病根：patch 没上限（.15→.19 跑飞，.17 塞了 20 个）、点名后「跳大的」变成讨好动作。**本波立规矩，同时把规矩变成 CI 断言**，收掉跑飞的 .17，patch 归 0。

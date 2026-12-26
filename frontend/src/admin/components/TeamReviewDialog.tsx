@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Ban, CheckCircle2, ChevronDown, MessageSquareText, UserMinus } from "lucide-react";
+import { Ban, CheckCircle2, ChevronDown, MessageSquareText, RotateCcw, UserMinus } from "lucide-react";
 import { toast } from "sonner";
 
 import { TeamLogo } from "@/components/hud";
@@ -10,7 +10,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Label, Textarea } from "@/components/ui/form";
 import { api } from "@/lib/api";
 import { formatDateTime, regStatusLabel, reviewStatusLabel } from "@/lib/format";
-import type { RegistrationRosterEntry, RosterVerifyBrief, TeamView, VerifyStatus } from "@/lib/types";
+import type { RegistrationRosterEntry, RosterVerifyBrief, VerifyStatus } from "@/lib/types";
 
 import { ScreenshotThumb, ScreenshotZoom } from "./PlayerVerificationPanel";
 import type { ShotPreview } from "./PlayerVerificationPanel";
@@ -106,6 +106,8 @@ export const reviewResult = {
   "review-request-info": "已退回修改",
   withdraw: "已移出报名",
   disqualify: "已取消参赛资格",
+  /** 波 P115：失效行的唯一出口。恢复与审核走同一个 action 端点。 */
+  restore: "已恢复报名",
 };
 
 export type ReviewAction = { action: keyof typeof reviewResult; note: string };
@@ -212,7 +214,8 @@ export function TeamReviewDialog({
   onDone,
 }: {
   row: ReviewRegRow | null;
-  team: TeamView | null;
+  /** 波 P115：只读 id 与 logoUrl，收宽到 ReviewRegRow 的 team 形状——参赛名单页手上只有 TeamBrief。 */
+  team: ReviewRegRow["team"];
   tournamentTitle: string;
   /** 波 P16：赛事 id，战绩面板按它 + 战队 id 拉逐局与个人数据。 */
   tournamentId?: string | null;
@@ -404,7 +407,16 @@ export function TeamReviewDialog({
           <TeamStatsPanel tournamentId={tournamentId} teamId={team?.id ?? null} />
 
           {inactive ? (
-            <p className="text-sm text-muted">该报名已失效，请先恢复报名再审核。</p>
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-line/70 bg-void/30 px-3 py-2.5">
+              <p className="text-sm text-muted">
+                {row.status === "disqualified" ? "该队已被取消参赛资格" : "该队已移出报名"}，恢复后才能重新审核。
+              </p>
+              <Button type="button" size="sm" variant="outline" className="gap-1.5"
+                disabled={mutation.isPending}
+                onClick={() => mutation.mutate({ action: "restore", note: "" })}>
+                <RotateCcw aria-hidden className="size-4" /> 恢复报名
+              </Button>
+            </div>
           ) : (
             <ReviewActions key={row.id} busy={mutation.isPending} onSubmit={mutation.mutate} />
           )}

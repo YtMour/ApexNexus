@@ -493,7 +493,9 @@ if (jsonOut) {
     ),
   );
 } else {
-  console.log(bold("== 版本节奏闸（波 P114 · 规矩见 docs/VERSIONING.md）=="));
+  // 波号从 CHANGELOG 顶部节标题读——写死在横幅里，下一波就成了假话（P115 实证）。
+  const wave = /## v[\d.]+[^\n]*?波 (P[\d.]+)/.exec(changelog)?.[1] ?? "P?";
+  console.log(bold(`== 版本节奏闸（波 ${wave} · 规矩见 docs/VERSIONING.md）==`));
   console.log(
     `  候选版本   ${bold("v" + candidate.raw)}  ${dim("（来源：" + tagSource + "）")}\n` +
       `  上一个     ${prevTag ? "v" + prevTag.raw : "（无 tag）"}\n` +

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw, Save, Send } from "lucide-react";
+import { ClipboardCheck, RefreshCw, Save, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { TeamLogo } from "@/components/hud";
@@ -12,9 +12,9 @@ import { Input, Select } from "@/components/ui/form";
 import { api, qk } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 
-import { fetchAdminRegistrations, Registrations } from "../pages/Registrations";
+import { fetchAdminRegistrations, Registrations, type AdminRegistrationRow } from "../pages/Registrations";
 import { EmptyBlock, ErrorBlock, Panel, SkeletonRows, TableWrap, TD, TH, THead, TR } from "./AdminKit";
-import { ReviewBadge } from "./TeamReviewDialog";
+import { ReviewBadge, TeamReviewDialog } from "./TeamReviewDialog";
 import { CopyRosterButton } from "./CopyRosterButton";
 import { CaptainQqGroupField, captainQqGroupField } from "./CaptainQqGroupField";
 import type { TourOption } from "./tournamentSelection";
@@ -43,6 +43,8 @@ export function TeamRoster({ tournament, canEditGroup, onDirtyChange, changeView
   const [filter, setFilter] = useState("all");
   const [edit, setEdit] = useState<{ ids: Set<string>; version: string }>();
   const [preview, setPreview] = useState<{ previous: string } | null>(null);
+  // 波 P115：名单未公布时这张表替掉了 Registrations，报名状态入口跟着丢了——补回来。
+  const [reviewRow, setReviewRow] = useState<AdminRegistrationRow | null>(null);
   const groupForm = useForm<{ captainQqGroup: string }>();
   const query = useQuery({
     queryKey,
@@ -175,10 +177,10 @@ export function TeamRoster({ tournament, canEditGroup, onDirtyChange, changeView
         </p>
       )}
       {!visible.length ? <EmptyBlock title={term || filter !== "all" ? "没有匹配的战队" : "暂无战队报名"} /> : (
-        <TableWrap minWidth="min-w-[620px]">
+        <TableWrap minWidth="min-w-[720px]">
           <THead>
             <TH className="w-16 text-center">正选</TH><TH>战队</TH><TH>审核</TH>
-            <TH>预计席位</TH><TH>队均 ELO</TH><TH>报名时间</TH>
+            <TH>预计席位</TH><TH>队均 ELO</TH><TH>报名时间</TH><TH className="w-28 text-right">报名状态</TH>
           </THead>
           <tbody>
             {visible.map((row) => {
@@ -202,6 +204,14 @@ export function TeamRoster({ tournament, canEditGroup, onDirtyChange, changeView
                     ? <span className="text-flare">候补 #{positions.get(row.id)}</span> : <span className="text-muted">不可选</span>}</TD>
                   <TD className="tabular-nums">{row.teamAvgElo || "—"}</TD>
                   <TD className="whitespace-nowrap text-muted">{formatDateTime(row.createdAt)}</TD>
+                  <TD className="text-right">
+                    <Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 px-2.5 text-ion"
+                      title="通过 / 退回修改 / 移出报名 / 取消参赛资格"
+                      aria-label={`修改 ${team} 的报名状态`}
+                      onClick={() => setReviewRow(row)}>
+                      <ClipboardCheck aria-hidden className="size-4" /> 改状态
+                    </Button>
+                  </TD>
                 </TR>
               );
             })}
@@ -245,6 +255,23 @@ export function TeamRoster({ tournament, canEditGroup, onDirtyChange, changeView
           </div>
         </Dialog>
       )}
+
+      <TeamReviewDialog
+        scope="admin"
+        row={reviewRow}
+        team={reviewRow?.team ?? null}
+        tournamentTitle={tournament.title}
+        tournamentId={id}
+        open={Boolean(reviewRow)}
+        onOpenChange={(next) => { if (!next) setReviewRow(null); }}
+        onDone={() => {
+          setReviewRow(null);
+          for (const key of [queryKey, ["admin", "registrations"], ["admin", "admin-registrations"],
+            ["admin", "tournaments"], ["admin", "stats"]]) {
+            void cache.invalidateQueries({ queryKey: key });
+          }
+        }}
+      />
     </Panel>
   );
 }
