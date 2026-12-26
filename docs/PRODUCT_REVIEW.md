@@ -7,8 +7,8 @@
 > 方法：headless Edge 158 + 原生 CDP（1440×900 / 390×844 / 768×1024，DPR=1 桌面、2 移动），缓存禁用的冷启动；字号统计排除 `script/style` 等不可见节点；传输量取 `PerformanceResourceTiming.transferSize` 汇总。
 > 配套证据：`docs/PERMISSIONS.md`（权限矩阵与越权测试）、`.tmp/perm42/shots/*.png`（截图）、`.tmp/perm42/browser-results*.json`（原始指标）。
 > **归档（波 P33 文档审计 · 2026-12-23）**：本文是 vv10 时点的工作快照，按原样保留不再维护——
-> 路由数、权限键数、页面清单等计数与当时的实现绑定，以现值为准：247 路由 · 53 张迁移表 ·
-> 33 权限键 · 24 后台页 · 18 公开页。现行规格看 [PROJECT_SPEC.md](PROJECT_SPEC.md)，
+> 路由数、权限键数、页面清单等计数与当时的实现绑定，以现值为准（波 P114 复核）：269 路由 · 69 张 AutoMigrate 表 ·
+> 34 权限键 · 24 后台页 · 18 公开页。现行规格看 [PROJECT_SPEC.md](PROJECT_SPEC.md)，
 > 接口契约看 [API.md](API.md)，权限矩阵看 [PERMISSIONS.md](PERMISSIONS.md)。
 >
 

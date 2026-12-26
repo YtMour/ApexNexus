@@ -18,6 +18,8 @@
 | [APEX_FORMATS.md](APEX_FORMATS.md) | Apex 赛制与段位参考（设计依据） | 规则参数变化时 |
 | [FONTS.md](FONTS.md) | 字体说明（阿里巴巴普惠体 3.0） | 字体变化时 |
 | [PERFORMANCE.md](PERFORMANCE.md) | 性能基线与优化记录（2026-12-11 采集） | 基线重采时 |
+| [VERSIONING.md](VERSIONING.md) | 版本节奏三条闸（波 P114 立）——patch 硬帽 .9 / minor 自动 / major 爸爸地盘，配 `tools/version-gate.mjs` | 改规矩时 |
+| [ROUTE.md](ROUTE.md) | 后续路线（活文档）——P115+ 候选波、每个 MINOR 的主题包、翻 MAJOR 36 的触发条件 | 每波滚动 |
 
 ## 归档（历史工作快照，头部带归档横幅）
 

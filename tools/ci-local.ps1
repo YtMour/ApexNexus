@@ -14,7 +14,7 @@
 [CmdletBinding()]
 param(
   [switch]$SkipFront,
-  [switch]$SkipE2E,
+  [switch]$SkipE2E
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -28,6 +28,17 @@ function Step([string]$name, [scriptblock]$body) {
     $failed += $name
     Write-Host "  FAIL $name : $_" -ForegroundColor Red
   }
+}
+
+# 版本节奏闸（波 P114）：规矩见 docs/VERSIONING.md，闸在 tools/version-gate.mjs。
+# 放最前面跑——它 20ms 出结果，而 patch 跳错帽 / 三处版本不同步是要在推之前知道的。
+Step "版本节奏闸" {
+  Push-Location $root
+  $out = & node (Join-Path $root "tools/version-gate.mjs") 2>&1
+  $code = $LASTEXITCODE
+  Pop-Location
+  $out | Write-Host
+  if ($code -ne 0) { throw "version-gate 退出码 $code（明细看上面 ✘ 行）" }
 }
 
 Step "gofmt -l backend" {

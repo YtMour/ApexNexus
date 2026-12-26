@@ -38,15 +38,47 @@
 
 ## 配套约定
 
-- **CHANGELOG**：PATCH 在 `## v35.18.N` 下加条目；MINOR 跳时新起一节 + `PROJECT_SPEC.md` 头表版本 + README badge；MAJOR 跳可加一段迁移说明。
-- **release.json**：`requires_db_migrate` —— PATCH 跳通常 `false`（AutoMigrate 加列）；**MINOR / MAJOR 跳带语义迁移时置 `true`**，Updater 才会等 migrate。
+- **三处同步（每波都做，不分 patch / minor）**——历史实践就是每波齐改，闸按实践钉：
+  | 落点 | 改成什么 |
+  |---|---|
+  | `README.md` 第 7 行 badge | `VERSION-v<版本>` |
+  | `docs/PROJECT_SPEC.md` 头表「文档版本」 | `v<版本> / 随代码同步（波 Pxxx：一句话）` |
+  | `docs/CHANGELOG.md` 最上面 | 新起一节 `## v<版本> — 波 Pxxx：标题（日期）` + `- 要点`（后台「版本更新」页吃这个格式） |
+- **MAJOR 跳额外**：CHANGELOG 该节加一段迁移说明（破坏性变更怎么迁）。
+- **release.json**：`requires_db_migrate` —— PATCH 跳通常 `false`（AutoMigrate 加列）；**MINOR / MAJOR 跳带语义迁移时置 `true`**，Updater 才会等 migrate。CI 侧由 release.yml「计算迁移增量」步自动算，人只要别在带语义迁移的波漏标。
 - **波号解耦**：P1xx 是工作编号，版本三位数是发布编号，两者独立；规整节奏下不再需要 `P110.5b` 这种字母后缀。
+- **唯一出处**：版本规则只写在这份文档。`PROJECT_SPEC.md` 的 §2.1「版本进位规则」与 §9.1「版本节奏」是收编后的短表 + 指向本文的一行——**别再在 SPEC 里长出新规则**（P114 之前三套并存，.17 就是这么跑飞的）。
+
+## 节奏闸（波 P114 落地）
+
+规矩写在纸上没人看，闸写在纸上才会咬人。`tools/version-gate.mjs`（零依赖，node 直接跑）把上面三条闸变成 CI 断言：
+
+```bash
+node tools/version-gate.mjs            # 查工作树：README badge 当候选版本
+node tools/version-gate.mjs --next     # 只算下一波该跳几（.9 满自动指 MINOR）
+node tools/version-gate.mjs --tag v35.18.0
+node tools/version-gate.mjs --tag v36.0.0 --major-ack "赛季翻篇"   # MAJOR 授权书
+```
+
+| 检查 | 咬什么 |
+|---|---|
+| `patch-cap` | PATCH > 9 直接红——**闸 1 的执行体**，跑飞在打 tag 之前就被拦 |
+| `bump-shape` / `monotonic` | 跳法只能是 PATCH+1 / MINOR+1.0 / MAJOR+1.0.0，且单调递增 |
+| `major-ack` | MAJOR 跳没带 `--major-ack 理由` 就红——**闸 3 的执行体** |
+| `changelog-sync` / `badge-sync` / `spec-head-sync` / `changelog-order` | 三处版本必须等于候选版本，节序严格递减 |
+| `versioning-doc` | 本文档存在且进了 [docs/README.md](README.md) 索引 |
+| `cadence-single-source` | SPEC 里「满 9 进 major」「收口时升主版本」两套旧口径必须已收编 |
+| `tag-fresh` / `migrate-flag` | WARN 级：tag 是否发过、MINOR/MAJOR 的迁移标记提醒 |
+
+**接线**：`tools/ci-local.ps1`「版本节奏闸」步（本地推之前）+ `.github/workflows/release.yml` 的 `version-gate` job
+（`api` / `web` 两个构建 job 都 `needs` 它——闸门红了不推镜像、不发 release.json）。
 
 ## 历史落位
 
 - `35.13` / `35.14` / `35.15` / `35.16`：各 10 个 PATCH（.0–.9）——天然的 10-PATCH-一-MINOR 节奏。
 - `35.17`：跑飞到 .19（20 个 PATCH），P110.5b/.5c/P112/P113/P113.1 全塞这——立规矩的导火索。
-- **`35.18.0`（P114）**：收掉跑飞的 .17，PATCH 归 0，进入规整节奏。
+- **`35.18.0`（P114）**：收掉跑飞的 .17，PATCH 归 0，进入规整节奏。**本波同时把规矩变成闸**——
+  `tools/version-gate.mjs` 落地 + 接线本地 CI 与 release 流水线 + PROJECT_SPEC 两处旧口径收编。
 - MAJOR 35 是平台号、已吃到 .17，不回头算账，攒够 5 个新 MINOR（≈35.18–35.22）再翻 36。
 
 ## 向前梯子
@@ -55,3 +87,6 @@
 35.18.0 ──10波──▶ 35.18.9 ──▶ 35.19.0 ──▶ … ──▶ 35.22.x ──▶ 36.0.0
   （富江自动跳 MINOR，每 10 个 PATCH 一次）      （满 5 个 MINOR，爸爸点头或架构断裂才跳 MAJOR）
 ```
+
+版本梯子之外——候选波、每个 MINOR 的主题包、翻 36 的触发条件——写在
+[docs/ROUTE.md](ROUTE.md)（活文档，随波滚动）。

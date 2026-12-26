@@ -4,7 +4,7 @@
 ALGS 计分、SSE 实时跳分、三态落点板、EP 结算与商城履约——一套系统承载完整的
 赛季生命周期。
 
-![Version](https://img.shields.io/badge/VERSION-v35.17.19-ff4d2e?style=flat-square) ![Go](https://img.shields.io/badge/Go_1.25-00ADD8?style=flat-square) ![React](https://img.shields.io/badge/React_19-61DAFB?style=flat-square) ![License](https://img.shields.io/badge/License-AGPL--3.0-8b93a7?style=flat-square)
+![Version](https://img.shields.io/badge/VERSION-v35.18.0-ff4d2e?style=flat-square) ![Go](https://img.shields.io/badge/Go_1.25-00ADD8?style=flat-square) ![React](https://img.shields.io/badge/React_19-61DAFB?style=flat-square) ![License](https://img.shields.io/badge/License-AGPL--3.0-8b93a7?style=flat-square)
 
 <p align="center"><img src="docs/screenshots/cover.png" alt="EVO CUP 首页" width="900"></p>
 

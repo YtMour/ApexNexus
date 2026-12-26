@@ -109,6 +109,30 @@ jobs:
         run: go vet ./...
 
   # ------------------------------------------------------------------
+  # 版本节奏闸（波 P114）：规矩在 docs/VERSIONING.md，闸在 tools/version-gate.mjs。
+  # 20ms 出结果的便宜闸，放最前面——patch 跳过硬帽 .9、跳法野形状、
+  # README badge / SPEC 头表 / CHANGELOG 三处不同步、MAJOR 跳没带授权书，
+  # 都在推镜像之前红掉。与另外四道闸并行，api / web 五道全绿才构建。
+  # ------------------------------------------------------------------
+  version-gate:
+    name: 版本节奏闸
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 检出代码（要全部 tag 历史——闸要数上一个 tag）
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: 安装 Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: 节奏闸（tag 来自 push 的 tag 或 dispatch 输入）
+        run: node tools/version-gate.mjs --tag "$TAG" --json
+
+  # ------------------------------------------------------------------
   # 前端单测（波 P74）：vitest 跑 src/**/*.test.ts——纯函数零 DOM 零配置，
   # 1.4s 跑完。与 updater-test 并行，红了不推镜像。
   # ------------------------------------------------------------------
@@ -176,7 +200,7 @@ jobs:
     name: 构建 API 镜像
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [updater-test, backend-test, vet, unit-test]
+    needs: [version-gate, updater-test, backend-test, vet, unit-test]
     outputs:
       imageid: ${{ steps.build.outputs.imageid }}
       digest: ${{ steps.build.outputs.digest }}
@@ -249,7 +273,7 @@ jobs:
     name: 构建 Web 镜像
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [updater-test, backend-test, vet, unit-test]
+    needs: [version-gate, updater-test, backend-test, vet, unit-test]
     outputs:
       imageid: ${{ steps.build.outputs.imageid }}
       digest: ${{ steps.build.outputs.digest }}

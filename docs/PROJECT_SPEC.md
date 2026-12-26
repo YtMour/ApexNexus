@@ -3,8 +3,8 @@
 | 项 | 内容 |
 | --- | --- |
 | 项目名称 | ApexNexus（EVO CUP · Apex 枢纽） |
-| 文档版本 | v35.17.19 / 随代码同步（波 P113.1：附加按钮改并排附加——主按钮永远保留，CTA 不再顶掉前往官网/了解品牌） |
-| 状态 | 生产运行（evo.apexcup.xyz，v35.5.0）；247 路由 · 53 张迁移表 · 33 权限键 |
+| 文档版本 | v35.18.0 / 随代码同步（波 P114：版本节奏制落地——VERSIONING.md 立规矩 + `tools/version-gate.mjs` 节奏闸 + 三处版本同步钉死 + SPEC 旧口径收编） |
+| 状态 | 生产运行（evo.apexcup.xyz，v35.17.19）；269 路由 · 69 张 AutoMigrate 表 · 34 权限键 · 47 个 SQL 迁移 |
 | 技术栈 | React 19 + TypeScript + Vite 6 + Tailwind CSS 4 / Go 1.25 + Gin + GORM / PostgreSQL 16 + Redis 7 |
 | 部署形态 | Docker Compose（web + api + postgres + redis）+ Updater 自更新守护进程，冷门高位端口 |
 
@@ -110,9 +110,11 @@ ApexNexus 是面向 Apex 玩家的**社区赛报名、小队集结与自动化�
 59. 用户旅程 E2E（波 P45）：新脚本 frontend/scripts/e2e-journey.mjs——与 e2e-smoke 的「逐路由可达性」分工，本脚本走真实交互链：登录（referee）→ 赛事列表 → 赛事详情 → 收藏/取消收藏来回 → 战队名录 → 战队详情 → 后台仪表盘（会话保持不弹登录）→ 组织者工作台（P43 批量视图的浏览器级回归）→ 移动端 390 抽查。每步收集 pageerror 与 5xx，失败只记当前步不中断旅程。两个实战坑：① 列表页 SSE 实时刷新会在 click 动作判定前把卡片元素打 detached——10 秒点不上降级读 href 直接 goto；② 收藏按钮在页头粘性区被 hit-test 拦截——常规 click 8 秒不上降级 evaluate 程序化点击。7 步 × 2 连跑全绿（48s）。
 60. 后台收藏明细（波 P46）：收藏榜回答「哪些赛被收藏最多」，明细回答「具体是谁」。后端 GET /api/admin/tournaments/:id/favorites——favorites join users 一条查询（复合主键自带去重、idx_favorites_tournament 覆盖反查），收藏时间倒序 + total，limit/offset 分页（上限 200）。前端后台赛事列表每行新增 Heart 按钮 → FavoritesDialog：头像/用户名/昵称/段位/收藏时间，50 条滚动列表 + 空态/加载/错误三态。api-e2e 9.8 节 +4 断言（明细 200 / 总数 / 含收藏者 / 用户名）→ 273 项全绿；e2e-journey 7 步回归全绿。顺带记录：go vet copylock 警告两处（streamStats/cacheStats 值传递 streamGuard 内含 sync.Mutex，P38/P39 遗留）列入后续波候选。 61. 慢查询可观测（波 P47）：pg_stat_statements 接入——compose postgres 加 `shared_preload_libraries` 预加载（容器重建生效，数据卷不动）+ migration 0044 CREATE EXTENSION。后端 GET /api/admin/slow-queries：总耗时倒序 top-N，扩展缺席 enabled=false 优雅降级不 500，统计自身过滤。前端 Dashboard 收藏榜下加「慢查询 TOP 10」区（30s 轮询，未装时给安装提示）。坑：PG16 起列名 queries→calls（14 及以前 queries），首跑 42703 抓到。顺带修 vet copylock 两处（streamStats/cacheStats 值接收者解引用拷贝 streamGuard 的 Mutex——notices 本来就是指针，改指针接收者零拷贝）。api-e2e 9.8 节 +3 → 276 项全绿。 62. 更新记录（波 P48）：后台「版本更新」页只有当前/最新版本与更新按钮——「这版更新了啥」得翻 git。本波建立手写 changelog 管线：docs/CHANGELOG.md（v35.0.1 起 12 版回填，每波收尾最上面加一条）→ CI manifest job 随 release.json 双写进 manifest 分支 → 后端 GET /api/admin/update/history 拉取解析（## 版本头 + - 要点，5 分钟缓存，拉取失败 stale-while-error 回旧缓存，CHANGELOG_RAW_URL 可覆盖）→ Update 页「更新记录」面板时间线渲染。坑两个：版本头「v35.9.0 — 标题」切完剩余带前导破折号（Trim 双向）；套件补丁正则漏分号静默断言失败（heredoc 后换行分隔非 &&，补丁失败不阻断后续命令——补丁脚本一律 assert + 独立验证）。api-e2e +2 → 278 项全绿，journey 7/7。 63. 追平提醒（波 P49）：P48 的 changelog 管线正好喂这个——has_update 时 Update 页顶部亮「追平提醒」面板：当前→最新版本号 + 落后版本数 + 每一版的更新内容预览（compareVersions 过滤 entries，当前版本之前的不显示；changelog 未覆盖到当前版本时给兜底文案）。ChangelogEntries 抽成共用组件（更新记录 / 追平预览两处）。纯前端波：check 回包的 current_version/latest_version/has_update 已够。 64. 自动更新排程（波 P50）：后台设一个北京时间 HH:MM，调度器每天到点 check → 有更新就 apply（同手动按钮一条 Updater socket 链路）。配置存 settings kv 五键（enabled/time/confirm_migration/last_run/last_result）不建新表。四个工程口径：① 时区——api 镜像不一定带 tzdata，中国无 DST，FixedZone UTC+8 免 LoadLocation；② 触发窗——到点后第一个 tick 触发（非分钟精确匹配），ticker 漂移/刚重启都不漏，last_run 按北京日期去重一天一跑；③ 先写 last_run 再动手——apply 下去 api 被 recreate，重启回来不二次开火；④ confirm_migration 默认 true（零操心），Updater 侧还有迁移闸门 + last_good 回滚兜底。端点 GET/PUT /admin/update/schedule（update.manage 闸门）。单测 8 用例（stub UpdaterController：停用/没到点/apply/去重/各 outcome 分支）——fixture 复用 shopTestDatabase 的 PG 隔离 schema，要 SHOP_TEST_DATABASE_URL 指向 _test 尾库。api-e2e +8 → 286 项全绿。 65. 自动更新失败通知（波 P51）：record() 失败类 outcome（check-failed / apply-failed / busy）→ notifyAutoUpdateAdmins 查 admin+maintainer 用户（limit 50）逐个 s.notify 站内通知（SSE 秒级红点），link=/admin/update；up-to-date / applied 不打扰。Update 页失败横幅（warning 色）+「今天不再重试」说明。单测 +1（失败通知落库 + up-to-date 静默两分支）。
 
-### 版本进位规则（波 P51 起 · 爸爸定）
+### 版本进位规则（波 P51 起 · 波 P114 收编 · 全文见 [VERSIONING.md](VERSIONING.md)）
 
-patch 位从 0 数到 9，**满 9 进位 minor**：35.12.0 → 35.12.1 → … → 35.12.9 → 35.13.0 → 35.13.1 → …（minor 同理满 9 进 major）。每波无论大小一律 patch +1，进位是唯一的例外——不再按 feature/fix 分 minor/patch，版本号节奏 = 波节奏，一眼数得清第几波。 66. 收藏触达（波 P52）：草稿 → 公开的发布转换（UpdateTournament 的 publishing 标志，organizer PATCH 委托同一方法）→ notifyFavoritePublishers 查 tournament_favorites（limit 200）逐个 s.notify 站内通知，type=favorite_published，link=/tournaments/:id；静默版 notify 失败只日志。收藏功能闭环：收藏 → 发布 → 红点。冒烟脚本 p52-smoke.sh 全链路验证（建赛 → 收藏 → 发布 → /api/notifications 命中）。
+每波无论大小一律 **patch +1**（版本号节奏 = 波节奏，一眼数得清第几波），进位是唯一例外。
+三条闸：**patch 硬帽 .9**（到了强制跳 minor，治 .17 跑飞到 .19）· **minor 富江自动**（满 10 patch / 大主题收尾 / 语义级迁移）· **major 爸爸地盘**（攒满 5 个 minor / 真架构断裂 / 爸爸点名）。
+闸的执行体是 `tools/version-gate.mjs`——patch 超帽、跳法野形状、三处版本不同步、major 没带 `--major-ack` 都在 CI 红给你看。 66. 收藏触达（波 P52）：草稿 → 公开的发布转换（UpdateTournament 的 publishing 标志，organizer PATCH 委托同一方法）→ notifyFavoritePublishers 查 tournament_favorites（limit 200）逐个 s.notify 站内通知，type=favorite_published，link=/tournaments/:id；静默版 notify 失败只日志。收藏功能闭环：收藏 → 发布 → 红点。冒烟脚本 p52-smoke.sh 全链路验证（建赛 → 收藏 → 发布 → /api/notifications 命中）。
     **坑**：`PUT /tournaments/:id/favorite` 是声明式 SET 不是 toggle——body `{"favorited": true}`，空 body 默认 false 走取消收藏。冒烟脚本发 `{}` 连查三轮「通知没来」，实际收藏行从没插入过（二进制探针 + 库级对账才定位）。
  67. 旅程第 8 步：组织者申办赛事（波 P53）——/organizer 工作台 →「申办赛事」弹窗 → 填标题 →「创建并开放报名」→ 201 抓 id → 列表可见断言 → referee 登录 API DELETE 清理。组织者建赛主流程从 API 层（P52 冒烟）升进浏览器旅程。
     **坑**：工作台按钮被持续 re-render 挪位（live 指示器），playwright actionability 的 stable 检查 30s 永远不过；`force: true` 也不行（坐标漂，force 落空弹窗没开）。终极解：`locator.evaluate(el => el.click())` JS 派发，绕开坐标与 actionability，React 合成事件照收。探针脚本三步定位（入口匹配数 → 弹窗打开 → 提交态）。 68. 收藏触达第二档（波 P54）：已发布赛事 `startsAt` 变更（非取消、非同值、非发布首转）→ 收藏者再收 `favorite_time_changed`，正文带新旧两个北京时间（`formatBeijingTime` 复用 P50 的 beijingZone）。扇出查询抽成 `favoritePublisherIDs` 与 P52 共用。收藏者最关心的两件事——发布与改期——各占一条触达。
@@ -270,7 +272,7 @@ GET /api/tournaments/:id/room-code
 ## 6. 数据模型
 
 > PostgreSQL 16；主键统一 UUID（`text` 兼容），金额/计数使用整型，扩展字段使用 JSONB。
-> 波 P33 审计：`AutoMigrate` 现挂 **53 张表**——本节详述六张核心表，其余按域归类如下：
+> 波 P33 审计：`AutoMigrate` 现挂 53 张表（波 P114 复核：**69 张** = 主清单 54 + `EPModels()` 4 + `ShopModels()` 11）——本节详述六张核心表，其余按域归类如下：
 >
 > | 域 | 表 |
 > | --- | --- |
@@ -414,14 +416,20 @@ users 1─1 lft_posts ; teams 1─n team_invites n─1 users
 
 ### 9.1 版本节奏
 
+> 波 P114 收编：这一节以前自己长了一套规则（主版本=架构波、次版本=功能波、修订号=修复），
+> 跟 §2.1「满 9 进 major」和后来立的 [VERSIONING.md](VERSIONING.md) 三套并存——
+> **下一个人会挑最顺手那套跳，.17 就是这么跑飞到 .19 的**。现在规则只在 VERSIONING.md 一处，
+> 这里只留速查表。
+
 | 规则 | 说明 |
 | --- | --- |
-| 格式 | `v{主}.{次}.{修订}`——语义化版本 |
-| **主版本** | 架构级变化：新子系统（SSE、商城、EP）、缓存架构、路由面重构。**一个性能/架构波收口时升主版本**，防止修订号无限膨胀 |
-| 次版本 | 功能波（新页面、新业务面） |
-| 修订号 | 修复与文档同步 |
+| 格式 | `v{主}.{次}.{修订}`，三位数各管一件事（不是传统语义化版本的 severity 语义） |
+| **修订位（PATCH）** | 一个波 = +1，硬帽 **.9**；到了强制跳次版本 |
+| 次版本（MINOR） | 一组波的主题包：满 10 patch（强制）/ 大主题收尾 / 语义级迁移——**富江自动跳** |
+| **主版本（MAJOR）** | 平台 / 赛季 / 架构里程碑：攒满 5 个 MINOR / 真架构断裂 / **爸爸点名**——不许自己翻 |
+| 闸 | `tools/version-gate.mjs`——本地 `ci-local.ps1` 一步 + release.yml `version-gate` job（api/web 都 needs 它） |
 | 发布链 | tag → CI strip v → build-arg APP_VERSION → `/api/health` → Updater → 后台「版本更新」页手动触发 |
-| 文档同步 | tag 同波提交 README 徽章 + 本表头 + §2.1 条目 |
+| 文档同步 | tag 同波三处齐改：README 徽章 + 本文头表 + [CHANGELOG.md](CHANGELOG.md) 新节（闸逐项断言） |
 
 ---
 
@@ -521,7 +529,7 @@ docker compose up -d --build
 
  130. ELO 均分口径修正（波 P112 · v35.17.17）：爸爸在正式服后台报「选手成绩页 ELO 均分一直 2400」。**根因**（prod 实测 615 人 avgElo=2400.35）：ELO 只有 Overstat CSV 导入才会经 elo_replay 写回 user.elo_rating，绝大多数注册玩家停在初始 2400；数据栏「ELO 均分」和战队 tab「ELO 均分」都是 **eloSum/全部人数**——被默认分稀释成常量。个人行的 ELO 本来就有逻辑（2415/2505…），只有均分口径错。**修正**（admin_player_stats.go 两处）：①AdminPlayerStats summary——新增 playedSum/playedN，`eloGames>0` 才进分子分母；没人打过回落全员均分；②AdminTeamStats——memberAgg 加 playedCount/playedSum，队均分同样只均打过的成员，全队没人打过回落全员均分；③前端 AdminStats.tsx StatCard value 扩 `number | string`、无人打过分显示「——」；PlayerStats.tsx 战队 tab avgElo≤0 显示「——」。**验收**：go build/vet/test + tsc 0 + vitest 全过；本地 seed 3 人打过（2530/2310/2530）→ summary 2400→**2456.67**、P89R 2420 / P89B 2530 / 红岸队 0 成员→「——」/ SUB 无分回落 2400；截图 16/16b；prod 部署后 test 账号复验。
  131. 四连修（波 P113 · v35.17.18）：爸爸四问。**① 报名截止模式验证**——问「选截止时间模式后报满还会不会自动变报名截止」。审计结论：**P16 已修**——maybeCloseRegistrationFull（tournament_captain.go:113）有 `RegistrationMode == RegModeDeadline` 短路，jobs 定时闸只拦 effectiveRegistrationClose 时间；prod 活证「EVO 赛点制训练赛 #1」mode=deadline、20/20 报满、status 仍 registering。**零代码改动，纯验证项**。**② 商城轮播附加按钮**——ShopCampaign 加 CtaText(40)/CtaURL(512,default'')/CtaEnabled(bool,default false) 三列（AutoMigrate 存量行 NOT NULL 撞 null 的坑用 default 补）；validateShopCampaign 开启时校验名称+HTTPS 链接、关闭时清链接；Showcase StoryAction 渲染第二按钮（链接空跳商品/品牌）；Campaigns 编辑器加名称/链接/开关三字段；types.ts 同步。**③ 战队待审口径**——数据栏「待审核」原本是报名 status=pending 计数（AdminStats.tsx:106 注释自供），跟「战队审核」tab（verify_status=pending）两码事——prod 146 队全 approved、审核 tab 0 是对的，数据栏 64 是报名口径在误导；AdminStats 加 TeamPending 字段（verify_status=pending 战队数），TournamentStatsStrip 加 variant="teams"（标签改「战队待审」读 teamPending），Teams.tsx 切 variant。**④ 0 人队自动注销**——LeaveTeam 只删成员行，最后一人走了队壳还在（prod 12+ 支 0 人队全是真人建队后全退）；抽 purgeTeamRows 公共清理表（LeaveTeam/DissolveTeam/DeleteTeamByAdmin 三处共用，keepResults 标志区分注销留档），LeaveTeam 最后一人退出→无未结束报名→自动注销+通知「战队已注销」；RemoveTeamMember 队长分支原本就拆（只拆 teams 行）。**验收**：go build/vet/test + tsc 0 + vitest 124 + journey 12/13（失败步每轮不同=负载抖动）；本地 seed 验证 leave→204→队没了→通知；teamPending=1；CTA 写路径+公开目录；截图 17/17b/17c。
- 132. 附加按钮改并排附加（波 P113.1 · v35.17.19）：爸爸纠偏——「附加按钮，附加，而不是替换掉原先的前往官网」。P113 的 StoryAction 在 `linkUrl || ctaHref` 时并排渲染两枚，但 **linkUrl 为空 + CTA 开启**的宣传位（如本地 p107camp）走 `if` 分支只渲染 CTA，把「了解品牌/查看详情」主按钮**顶掉**了——截图 17c 正好踩中。**修正**：主按钮永远渲染（有 linkUrl=前往官网，没有=了解品牌/查看详情），CTA 开启时在右边**并排附加**；ctaUrl 空跳商品/品牌、填了跳外部。**验收**：tsc 0 + vitest 124；p107camp 补 linkUrl 后截图 17c 重拍——「前往官网 + 专属下载」并排。
+ 132. 附加按钮改并排附加（波 P113.1 · v35.17.19）：爸爸纠偏——「附加按钮，附加，而不是替换掉原先的前往官网」。P113 的 StoryAction 在 `linkUrl || ctaHref` 时并排渲染两枚，但 **linkUrl 为空 + CTA 开启**的宣传位（如本地 p107camp）走 `if` 分支只渲染 CTA，把「了解品牌/查看详情」主按钮**顶掉**了——截图 17c 正好踩中。**修正**：主按钮永远渲染（有 linkUrl=前往官网，没有=了解品牌/查看详情），CTA 开启时在右边**并排附加**；ctaUrl 空跳商品/品牌、填了跳外部。**验收**：tsc 0 + vitest 124；p107camp 补 linkUrl 后截图 17c 重拍——「前往官网 + 专属下载」并排。 133. 版本节奏制落地 + 节奏闸（波 P114 · v35.18.0 进位）：爸爸定调「以前你一直加小版本不加中/大版本，点名之后 major 又跳太勤」——两个病根：**patch 没上限**（一路 .15→.16→.17→.18→.19 跑到飞，.17 塞了 20 个 patch）、**「跳大的」变成讨好动作**（一个主题就想翻篇）。**立三条闸**（[VERSIONING.md](VERSIONING.md)）：① **PATCH 硬帽 .9**，到了强制跳 MINOR 无例外；② **MINOR 富江自动**（满 10 patch / 大主题收尾 / 语义级迁移，≈10 波≈一两周）；③ **MAJOR 爸爸地盘**（攒满 5 个 MINOR≈一赛季 / 真架构断裂 / 爸爸点名，不许因为「主题大」自己翻）。三位数职责重定义为「波 / 主题包 / 里程碑」，不再借用语义化版本的 severity 语义。**规矩变成闸**——`tools/version-gate.mjs`（零依赖 node，13 项断言）：`patch-cap`（超帽即红，闸 1 的执行体）· `bump-shape`+`monotonic`（跳法只能 PATCH+1 / MINOR+1.0 / MAJOR+1.0.0）· `major-ack`（MAJOR 没带 `--major-ack 理由` 即红，闸 3 的执行体）· `changelog-sync`/`badge-sync`/`spec-head-sync`/`changelog-order`（三处版本必须等于候选版本）· `versioning-doc`（进 docs 索引）· `cadence-single-source`（SPEC 旧口径必须已收编）· `tag-fresh`/`migrate-flag`（WARN）。另带 `--next` 算下一波该跳几、`--json` 给机器读。**体检抓出四处存量漂移**（本波一并修）：① **三套版本规则并存**——VERSIONING.md（新）+ SPEC §2.1「满 9 进 major」（P51）+ SPEC §9.1「主版本=架构波收口时升」（更早），三套并存时人会挑最顺手那套跳；两处旧口径收编成短表指向 VERSIONING.md。② **SPEC 头表计数陈旧**——「247 路由 · 53 张迁移表 · 33 权限键 · 生产 v35.5.0」实测已是 **269 路由（router.go 注册数）· 69 张 AutoMigrate 表（54 主 + 4 EP + 11 Shop）· 34 权限键 · 生产 35.17.19**。③ **VERSIONING.md 没进 docs/README 索引**——规矩类文档不进索引等于没有。④ **规矩零 teeth**——纸面三条闸没有任何自动检查，`.17` 跑飞 20 个 patch 全程无人拦。**接线**：`tools/ci-local.ps1` 新增「版本节奏闸」步（推之前本地先咬）+ release.yml 新增 `version-gate` job 并进 api/web 的 needs（闸门红了不推镜像、不发 release.json，跟 updater-test/backend-test/vet/unit-test 并列为第 5 道前置闸）。**落位**：v35.17.19 → **v35.18.0**，patch 归 0 进规整节奏；生产此刻仍 35.17.19，下一次后台点更新即追平。**后续路线**成文 [docs/ROUTE.md](ROUTE.md)——P115–P12x 候选波按「安全 / 数据 / 体验 / 治理」四线排，5 个 MINOR 的主题包与翻 36 的触发条件写死。
 # web  → http://localhost:48773
 # api  → http://localhost:48880/api/health
 ```
