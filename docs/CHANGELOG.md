@@ -7,7 +7,7 @@
 - **节奏闸**：`tools/version-gate.mjs`（零依赖 node，14 项断言）——`patch-cap` 超帽即红、`bump-shape`/`monotonic` 跳法只认 PATCH+1 / MINOR+1.0 / MAJOR+1.0.0、`major-ack` 缺授权书即红、三处版本同步 + 节序递减、`--next` 算下一波、`--json` 给机器读。
 - **接线**：`ci-local.ps1` 加「版本节奏闸」步（推之前本地先咬）；release.yml 加 `version-gate` job 并进 api/web 的 needs——**第 5 道前置闸**，红了不推镜像不发 release.json。
 - **体检抓出六处存量漂移**：① **三套版本规则并存**（VERSIONING + SPEC §2.1「满 9 进 major」+ SPEC §9.1「架构波收口升主版本」）→ 两处收编成短表指向 VERSIONING；② **SPEC 头表计数陈旧** 247 路由/53 表/33 键/生产 v35.5.0 → 实测 **269 路由 · 69 表 · 34 键 · 生产 35.17.19**（四份归档文档横幅同修）；③ VERSIONING.md **没进 docs 索引**；④ 规矩零 teeth；⑤ **§2.1 波次日志第 116–133 条被塞进 §12.2 的 ```bash 围栏**渲染成代码，§12.2 真内容被挤走；⑥ **第 100–115 条黏成单行 22,531 字巨行**。⑤⑥ 搬回 + 按行内连续编号拆行（字符守恒验证），闸加 `spec-shape` 断言防复发。
-- **后续路线**：`docs/ROUTE.md` 成文——P115–P12x 按「安全 / 数据 / 体验 / 治理」四线排，5 个 MINOR 主题包 + 翻 36 触发条件写死。
+- **后续路线**：`docs/ROUTE.md` 成文——P115–P135 按五条线排（安全地基 / 运营中枢 / 选手雇佣兵 / 触达移动 / 存储媒体），5 个 MINOR 主题包 + 翻 MAJOR 36 触发条件写死。
 - **验收**：version-gate **14/14 全绿**（exit 0，含反向门五连实证）· `--next` 指 v35.18.1 · go vet + go test 11 包全过 · tsc 0 · vitest 124/124 · release.yml YAML 解析 9 job、api/web needs 五闸 · ci-local.ps1 PS 解析 0 错。零业务代码改动，纯规矩 + 工具 + 文档。
 
 ## v35.17.19 — 波 P113.1：附加按钮改并排附加——主按钮永远保留（2026-12-26）
