@@ -72,9 +72,15 @@ func testMedalExemption(t *testing.T, green bool) {
 			in.PlayerIDs = append(in.PlayerIDs, u.ID)
 		}
 		v, err := svc.RegisterForTournamentWithDetails(captain, tid, in)
-		check(err)
-		if v.Status != string(model.RegPending) {
-			t.Fatal("免审不能自动入选")
+		if err != nil {
+			t.Fatalf("register(tid=%s 人数=%d) 失败：%v", tid[:8], len(in.PlayerIDs), err)
+		}
+		// 波 P115.1 自动判位：材料过了审核闸（免审通过 = ReviewStatus 已是 approved）
+		// 的报名在落库那一刻按提交顺序占正选。反过来不能推——重交路径的 Select
+		// 不含 status，原本占着位的队换了名单重交仍留在原位，所以只钉单向不变式：
+		// 过审的队不该躺在池子里（名额 20 席，这个测试从没满过）。
+		if v.ReviewStatus == string(model.RegReviewApproved) && v.Status == string(model.RegPending) {
+			t.Fatalf("免审通过却仍留在池子（审核态 %s）", v.ReviewStatus)
 		}
 		return v.ID
 	}

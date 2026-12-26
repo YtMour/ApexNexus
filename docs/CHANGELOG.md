@@ -1,4 +1,16 @@
 # ApexNexus 更新记录
+## v35.18.2 — 波 P115.1：报名自动判位——截止前无限报名，前 N 支自动正选、其余自动替补（2026-12-26）
+
+需求波。爸爸定需求：「截止时间前，无限报名，前 20 队 + 后续队伍为替补。」三句里只有第三句是新的——波 P23 池化报名把新报名一律丢进 pending 等赛管手勾，正选/替补因此不会自己产生。
+
+- **病根**：波 P23 去掉的是**名额压迫感**（公开侧摘要数三态之和，不再显示 1/20），顺手把**判位**也去掉了。判位原本只发生在两处：赛管在参赛名单页勾完点「公布名单」（`PublishTeamRoster`），或赛管在报名页按 select / bench。于是官方战队赛报名进来永远是「N 队已报名 · 正选 0」，20 席全靠手点，赛管不点就一直 0。
+- **修法（一个新文件 + 三处调用）**：新增 `registration_seat.go`——`seatRegistration` 在报名落库那一刻向分配器要位（`Alloc.Reserve`，容量走 `publicTeamCapacity`），满则落替补队列并写 `waitlist_pos`。**走分配器而不是数库**，是因为 `syncWaitlistPositions` 把 `Alloc.Snapshot().Waitlist` 镜像进 `waitlist_pos`，绕过分配器会让每个替补的顺位都是 0。要位失败不回滚报名，留在池子里赛管事后照样勾。
+- **三个判位入口**：① 新报名 ② **重交**（免审重算把材料写成 approved 之后补占位——重交分支的 `Select` 不含 status，状态得由这里决定）③ 审核通过（`applyRegistrationReview` 的 reserve 分支，原来 `!usesTeamRoster` 把官方战队赛整个排除在外，于是官方赛的正选只能靠手勾）。`seatEligible` 拆成 `seatFormEligible` + 材料两半：审核动作跑在「正在写 approved」的当口，`ReviewStatus` 此刻还是 pending，材料那一半由动作自己保证。
+- **公开侧不受影响**：`RegistrationSummary.Count` 数的是 pending+confirmed+waitlist 之和，判位不改队数，P23 去掉的 1/20 压迫感不会回来。名单已公布时不判位——那之后是后台那排手动动作的活。
+- **判位落地咬出三处存量缺口**（全是**既有测试**报出来的，不是新写的测试）：① fill 模式的满员闸 `maybeCloseRegistrationFull` 只数 confirmed，池化下永不触发——判位之后才真正变成「报满即停」；② 重交路径提前 return，绕过判位；③ **`resubmittable` 第四条要求 `ReviewStatus` 是空串或 approved**，于是「免审队被判位成 confirmed → 赛管退回修改 → ReviewStatus 回 pending 而 Status 还占着位」四条准入全不满足，**队长换人重交直接撞 409 卡死**。准入只该看状态与赛前与否——占位与材料态是两条独立的轴。
+- **测试**：`registration_quota_test.go` 重写成 4 场景 16 断言（真 Postgres，事务回滚，没 DSN 就 skip）——deadline 自动判位 + 名单页默认勾选 = 提交顺序前 N + 递补、fill 报满即停 + 手动重开 + 递补、审核闸开启时材料通过才判位、时间闸先于满员闸。
+- **验收**：go vet 0 · go test **11 包全过**（service 3.887s，16 步全绿）· tsc 0 · vitest 124/124 · 参赛名单页说明文案改成自动判位口径。
+
 ## v35.18.1 — 波 P115：赛事管理「修改报名状态」入口补回参赛名单（2026-12-26）
 
 热修波。爸爸报「赛事管理里修改报名状态的按钮好像不见了」——**按钮没丢，是被挡住了**：波 `2a15307`「赛事管理：分开审核与正选」把「战队名单」tab 换成 `TeamRoster`，而 `TournamentTeams` 的 tab 分支写的是 `editing && tab === "roster" ? <TeamRoster/> : <Registrations/>`，带状态按钮的 `Registrations` 组件正好被整块替掉。

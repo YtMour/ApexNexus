@@ -3,8 +3,8 @@
 > 波 P114（v35.18.0）立。**随波滚动**——每波收口时挪一格，不另开新档。
 > 版本怎么跳看 [VERSIONING.md](VERSIONING.md)；这份只管**跳什么**。
 >
-> 现状锚点：v35.18.0 · 269 路由 · 69 张 AutoMigrate 表 · 34 权限键 · 47 个 SQL 迁移 ·
-> 生产 evo.apexcup.xyz 35.17.19 · 测试面 go 11 包 + vitest 124 + api-e2e 307 + journey 13 步。
+> 现状锚点：v35.18.2 · 269 路由 · 69 张 AutoMigrate 表 · 34 权限键 · 47 个 SQL 迁移 ·
+> 生产 evo.apexcup.xyz 35.18.1 · 测试面 go 11 包 + vitest 124 + api-e2e 307 + journey 13 步。
 
 ## 0. 排波原则（四条，别再拍脑袋）
 

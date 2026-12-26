@@ -2051,11 +2051,14 @@ func (s *Service) RegisterForTournamentWithDetails(user *model.User, tournamentI
 		// 波 P26 修：免审核赛事 reviewStatus 是空串，老口径要求 ReviewRequired
 		// 才放行重交——没开审核闸的赛事「换人重交」前后端双重隐身（前端没按钮、
 		// 这里报 409「该战队已报名」）。空串视同 approved：赛前可换人重交。
+		// 波 P115.1 补：波 P26 那条要求 ReviewStatus 是空串或 approved，于是留下一个缺口——
+		// 免审队被自动判位成 confirmed 之后，赛管退回修改 → ReviewStatus 回到 pending、
+		// Status 还占着位，四条准入全不满足，队长换人重交直接撞 409 卡死。
+		// 判位之后「占着位」与「材料态」是两条独立的轴，准入只该看状态与赛前与否。
 		resubmittable := existing.Status == model.RegPending ||
 			existing.ReviewStatus == model.RegReviewRejected ||
 			existing.ReviewStatus == model.RegReviewInfoRequests ||
-			((existing.ReviewStatus == "" || existing.ReviewStatus == model.RegReviewApproved) &&
-				existing.Status == model.RegConfirmed &&
+			(existing.Status == model.RegConfirmed &&
 				(t.Status == model.TStatusRegistering || t.Status == model.TStatusCheckin))
 		if !resubmittable {
 			return nil, Conflict("该战队已报名本赛事")
@@ -2102,6 +2105,18 @@ func (s *Service) RegisterForTournamentWithDetails(user *model.User, tournamentI
 		})
 		if err != nil {
 			return nil, err
+		}
+		// 波 P115.1：重交也走同一套判位。免审重算会把材料写成 approved，
+		// 而上面那句 Select 不含 status（重交不动状态），所以还留在池子里的队
+		// 要由这里按提交顺序补占正选；原本占着位 / 已在候补的不动。
+		if existing.Status == model.RegPending {
+			if next, seated := s.seatRegistration(t, &existing); seated {
+				if err := s.DB.Model(&model.Registration{}).Where("id = ?", existing.ID).
+					Update("status", next).Error; err == nil {
+					existing.Status = next
+					s.syncWaitlistPositions(t.ID)
+				}
+			}
 		}
 		s.InvalidateTournaments(t.ID)
 		s.publishTournament(t.ID)
@@ -2162,6 +2177,20 @@ func (s *Service) RegisterForTournamentWithDetails(user *model.User, tournamentI
 	if err != nil {
 		return nil, err
 	}
+	// 波 P115.1 自动判位：截止前无限报名，按提交顺序前 N 支自动占正选、
+	// 其余落替补队列。P23 池化去掉的是名额压迫感（公开侧只看摘要的队数，
+	// 三态一起数），不是自动判位——判完位公开侧照样显示「N 队已报名」。
+	// 开了审核闸的赛事材料没过时不判位，等审核通过走 applyRegistrationReview 的 reserve 分支。
+	if next, seated := s.seatRegistration(t, reg); seated {
+		updates := map[string]any{"status": next}
+		if next == model.RegConfirmed {
+			updates["waitlist_pos"] = 0
+		}
+		if err := s.DB.Model(&model.Registration{}).Where("id = ?", reg.ID).Updates(updates).Error; err == nil {
+			reg.Status = next
+		}
+		// 要位失败不回滚报名：留在池子里，赛管事后在参赛名单页勾一样。
+	}
 	s.syncWaitlistPositions(t.ID)
 	// 波 P11：报名满员自动截止（不用等开赛前 3 小时的定时闸）。
 	s.maybeCloseRegistrationFull(t)
@@ -2186,6 +2215,14 @@ func (s *Service) RegisterForTournamentWithDetails(user *model.User, tournamentI
 	} else if reg.ReviewStatus == model.RegReviewPending {
 		s.notify(user.ID, NotifyRegistration, "报名已提交，等待审核",
 			fmt.Sprintf("「%s」的报名已提交，工作人员审核通过后会通知你。", t.Title),
+			"/tournaments/"+t.ID)
+	} else if reg.Status == model.RegConfirmed {
+		s.notify(user.ID, NotifyRegistration, "报名已入选正选",
+			fmt.Sprintf("「%s」正选名额尚未充满，你的队伍已按提交顺序自动进入正选名单。名单公布后生效。", t.Title),
+			"/tournaments/"+t.ID)
+	} else if reg.Status == model.RegWaitlist {
+		s.notify(user.ID, NotifyRegistration, "报名已进替补队列",
+			fmt.Sprintf("「%s」正选名额已满，你的队伍进入替补队列；正选有队退出时按顺位自动递补。", t.Title),
 			"/tournaments/"+t.ID)
 	} else {
 		s.notify(user.ID, NotifyRegistration, "报名已提交",

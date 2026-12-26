@@ -1,0 +1,42 @@
+P115.1 报名自动判位：截止前无限报名，前 N 支自动正选、其余自动替补
+
+需求（宝宝）：「截止时间前，无限报名，前 20 队 + 后续队伍为替补。」
+
+病根：波 P23 池化报名去掉的是名额压迫感（公开侧摘要数三态之和，不再显示
+1/20），顺手把判位也去掉了。判位原本只发生在 PublishTeamRoster（赛管勾完点
+公布）和后台 select / bench 两个动作里，于是官方战队赛报名进来永远是
+「N 队已报名 · 正选 0」，20 席全靠手点。
+
+修法：新增 service/registration_seat.go，seatRegistration 在报名落库那一刻
+向分配器要位（Alloc.Reserve，容量 publicTeamCapacity），满则落替补并写
+waitlist_pos。走分配器而不是数库，因为 syncWaitlistPositions 是把
+Alloc.Snapshot().Waitlist 镜像进 waitlist_pos 的，绕过它每个替补顺位都是 0。
+要位失败不回滚报名。
+
+三个判位入口：
+- 新报名（RegisterForTournamentWithDetails）
+- 重交（免审重算写成 approved 后补占位；重交分支的 Select 不含 status）
+- 审核通过（applyRegistrationReview 的 reserve 分支，原 !usesTeamRoster
+  把官方战队赛整个排除在外）
+
+seatEligible 拆成 seatFormEligible + 材料两半：审核动作跑在「正在写
+approved」的当口，ReviewStatus 此刻还是 pending，材料那一半由动作保证。
+
+公开侧不受影响：RegistrationSummary.Count 数三态之和，判位不改队数。
+名单已公布时不判位——那之后是后台手动动作的活。
+
+判位落地咬出三处存量缺口（全是既有测试报的，不是新写的测试）：
+1. fill 满员闸只数 confirmed，池化下永不触发——判位后才真变成「报满即停」
+2. 重交路径提前 return，绕过判位
+3. resubmittable 第四条要求 ReviewStatus 是空串或 approved →「免审队判位成
+   confirmed → 赛管退回修改 → ReviewStatus 回 pending 而 Status 还占位」
+   四条准入全不满足，队长换人重交撞 409 卡死
+
+测试：registration_quota_test.go 重写成 4 场景 16 断言（真 Postgres +
+事务回滚，没 DSN 就 skip）——deadline 自动判位 + 名单页默认勾选 =
+提交顺序前 N + 递补 / fill 报满即停 + 手动重开 + 递补 / 审核闸材料通过
+才判位 / 时间闸先于满员闸。
+
+验收：go vet 0 · go test 11 包全过（service 3.887s / 16 步全绿）·
+tsc 0 · vitest 124/124 · version-gate 13/13 · 参赛名单页说明文案改成
+自动判位口径。

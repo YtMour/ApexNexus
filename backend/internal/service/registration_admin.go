@@ -752,11 +752,17 @@ func (s *Service) applyRegistrationReview(
 		"green_auto_approved":    false,
 		"manual_review_required": action == ActionReviewRequestInfo,
 	}
-	// 社区赛、单人和混合报名沿用原审核通过后分配席位的规则。
-	reserve := !usesTeamRoster(t) && action == ActionReviewApprove && reg.Status == model.RegPending && s.Alloc != nil
+	// 波 P115.1：官方战队赛也参与「审核通过即判位」（原来 !usesTeamRoster 把它排除在外，
+	// 于是官方赛事的正选只能靠赛管在参赛名单页手勾）。名单已公布时不判——那之后
+	// 是后台那排手动动作的活。用 seatFormEligible 而不是 seatEligible：这次动作
+	// 正在写 approved，reg.ReviewStatus 此刻还是 pending，材料这一半由动作自己保证。
+	// 容量口径统一走 publicTeamCapacity，跟名单页的 Capacity、restore 的
+	// planRegistrationTransition 一致，不再各数各的 MaxTeams。
+	reserve := action == ActionReviewApprove && reg.Status == model.RegPending &&
+		s.Alloc != nil && seatFormEligible(t, reg)
 	next, position := reg.Status, reg.WaitlistPos
 	if reserve {
-		outcome, err := s.Alloc.Reserve(s.ctx(), t.ID, reg.TeamID, t.MaxTeams)
+		outcome, err := s.Alloc.Reserve(s.ctx(), t.ID, reg.TeamID, publicTeamCapacity(t))
 		if err != nil {
 			return nil, E(500, "allocator_error", "名额系统繁忙，请稍后重试")
 		}

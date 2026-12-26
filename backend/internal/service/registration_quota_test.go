@@ -17,16 +17,23 @@ import (
 //
 // 起因：正式服务上一场赛事报满自动截止后，宝宝在后台手动把状态改回「报名中」，
 // 然后问「截止时间之内是不是可以随便报名，不限制 20 队，多的走替补」。
-// 读代码能读出结论，但「重开之后 20 席还判不判」只有真跑一遍才算验过。
+// 先读代码定了结论，再把结论落成测试，最后按他给的需求把缺的那一环补上——
+// 波 P23 池化报名把新报名一律丢进池子等赛管手勾，正选/替补因此不会自己产生。
 //
-// 钉三件事：
+// 定下来的需求：
+//   - 截止时间之前无限报名，报满不停（deadline 模式）；
+//   - 按提交顺序前 N 支自动占正选，第 N+1 支起自动进替补队列；
+//   - 正选有队退赛 / 被取消资格，替补队列第一名自动顶上。
+//
+// 钉四件事：
 //  1. 报名闸只有两道：状态是 registering、时间没到 effectiveRegistrationClose。
-//     满员不是闸——波 P23 池化报名，新报名一律 pending、不向分配器要位。
-//  2. 队伍名额只在「圈定」动作生效：select / bench / restore / 赛管添加
-//     → Alloc.Reserve，满了落候补队列，分配器永不返 error。
-//  3. maybeCloseRegistrationFull 只对 fill 生效，且 used 只数 confirmed
-//     ——所以 fill 的关闸时机是「赛管圈满 20 个正选」，不是「报满 20 队」；
-//     手动重开只吞掉一次报名动作，第二支就被状态闸拦死。
+//     满员不是闸。
+//  2. 判位在报名落库那一刻发生（seatRegistration → Alloc.Reserve），
+//     公开侧不受影响——RegistrationSummary 的队数数的是三态之和。
+//  3. 名单页无草稿时默认勾选就是 confirmed 那批，正好是提交顺序的前 N 支；
+//     赛管仍可以改勾，勾超过 Capacity 在保存草稿时被硬拦。
+//  4. maybeCloseRegistrationFull 只对 fill 生效、只数 confirmed：判位落地之后
+//     fill 才真正变成「报满即停」；deadline 模式靠时间闸，重开无限次有效。
 //
 // 跑法（要一个真 Postgres；场景数据全在事务里，跑完回滚）：
 //
@@ -105,6 +112,24 @@ func (a *quotaArena) countStatus(t *testing.T, want string) int {
 	return int(n)
 }
 
+// regStatus 取第 i 支报名的状态（按提交顺序）。
+func (a *quotaArena) regStatus(t *testing.T, i int) string {
+	t.Helper()
+	var status string
+	checkT(t, a.tx.Model(&model.Registration{}).Where("id = ?", a.regs[i]).
+		Select("status").Scan(&status).Error)
+	return status
+}
+
+// posOf 取第 i 支报名的候补位次（1 起，0 表示不在队列里）。
+func (a *quotaArena) posOf(t *testing.T, i int) int {
+	t.Helper()
+	var pos int
+	checkT(t, a.tx.Model(&model.Registration{}).Where("id = ?", a.regs[i]).
+		Select("waitlist_pos").Scan(&pos).Error)
+	return pos
+}
+
 // roster 读「参赛名单」页那份视图：Version 是乐观锁，Capacity 就是队伍名额。
 func (a *quotaArena) roster(t *testing.T) *TeamRosterView {
 	t.Helper()
@@ -113,7 +138,7 @@ func (a *quotaArena) roster(t *testing.T) *TeamRosterView {
 	return v
 }
 
-// saveDraft 赛管勾正选后点「保存草稿」——队伍名额在这一步硬拦。
+// saveDraft 赛管勾正选后点「保存草稿」——勾超过 Capacity 在这一步硬拦。
 func (a *quotaArena) saveDraft(t *testing.T, version string, ids []string) (*TeamRosterView, error) {
 	t.Helper()
 	return a.svc.SaveTeamRoster(a.admin, a.tid, version, ids)
@@ -125,12 +150,11 @@ func (a *quotaArena) publishDraft(t *testing.T, version string) error {
 	return a.svc.PublishTeamRoster(a.admin, a.tid, version, nil)
 }
 
-func (a *quotaArena) slot(t *testing.T, i int) string {
+// action 走后台单条动作（withdraw / review-approve / restore …）。
+func (a *quotaArena) action(t *testing.T, i int, action string) error {
 	t.Helper()
-	var slot string
-	checkT(t, a.tx.Model(&model.Registration{}).Where("id = ?", a.regs[i]).
-		Select("slot").Scan(&slot).Error)
-	return slot
+	_, err := a.svc.AdminRegistrationAction(a.admin, a.regs[i], action, "")
+	return err
 }
 
 // reopen 模拟后台「手动打开报名」：赛事编辑保存把状态列改回报名中。
@@ -147,7 +171,7 @@ func checkT(t *testing.T, err error) {
 	}
 }
 
-func TestQuotaReopenMatrixPostgres(t *testing.T) {
+func TestQuotaSeatMatrixPostgres(t *testing.T) {
 	dsn := os.Getenv("ROSTER_TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("未指定 ROSTER_TEST_DATABASE_URL")
@@ -159,7 +183,7 @@ func TestQuotaReopenMatrixPostgres(t *testing.T) {
 	checkT(t, err)
 	defer pool.Close()
 
-	newArena := func(t *testing.T, mode string, maxTeams int) *quotaArena {
+	newArena := func(t *testing.T, mode string, maxTeams int, reviewRequired bool) *quotaArena {
 		t.Helper()
 		tx := db.Begin()
 		checkT(t, tx.Error)
@@ -173,7 +197,7 @@ func TestQuotaReopenMatrixPostgres(t *testing.T) {
 			StartsAt: time.Now().Add(24 * time.Hour), CreatedBy: adminID,
 			Kind: model.KindOfficial, Mode: model.ModeBattleRoyale, Format: model.FormatPoints,
 			Status: model.TStatusRegistering, MaxTeams: maxTeams, EntryMode: EntryTeams,
-			ReviewRequired: false, PublicTeamSlots: 0, RegistrationMode: mode,
+			ReviewRequired: reviewRequired, PublicTeamSlots: 0, RegistrationMode: mode,
 		}
 		checkT(t, tx.Create(&event).Error)
 		t.Cleanup(func() { checkT(t, tx.Rollback().Error) })
@@ -183,128 +207,135 @@ func TestQuotaReopenMatrixPostgres(t *testing.T) {
 		}
 	}
 
-	// ── 场景 1：deadline 模式 + 2 席 + 6 支队 ─────────────────────────────
-	t.Run("deadline 模式报满不关闸", func(t *testing.T) {
-		a := newArena(t, RegModeDeadline, 2)
+	// ── 场景 1：deadline + 2 席 + 5 支队 —— 自动判位、名单页默认勾选、自动递补 ──
+	t.Run("deadline 自动判位与自动递补", func(t *testing.T) {
+		a := newArena(t, RegModeDeadline, 2, false)
 		for i := 0; i < 5; i++ {
-			id, err := a.register(t, string(rune('A'+i)))
-			if err != nil {
+			if _, err := a.register(t, string(rune('A'+i))); err != nil {
 				t.Fatalf("第 %d 支队报名被拒（名额只有 2）：%v", i+1, err)
 			}
-			if id == "" {
-				t.Fatalf("第 %d 支队没拿到报名 id", i+1)
+		}
+		// 前 2 支自动正选、后 3 支自动替补，替补位次 1/2/3 按提交顺序。
+		if got := a.countStatus(t, string(model.RegConfirmed)); got != 2 {
+			t.Fatalf("正选应 2，实得 %d", got)
+		}
+		if got := a.countStatus(t, string(model.RegWaitlist)); got != 3 {
+			t.Fatalf("替补应 3，实得 %d", got)
+		}
+		for i, want := range []string{"confirmed", "confirmed", "waitlist", "waitlist", "waitlist"} {
+			if got := a.regStatus(t, i); got != want {
+				t.Fatalf("第 %d 支应为 %s，实得 %s", i+1, want, got)
 			}
 		}
-		for i := range a.regs {
-			var status string
-			checkT(t, a.tx.Model(&model.Registration{}).Where("id = ?", a.regs[i]).
-				Select("status").Scan(&status).Error)
-			if status != string(model.RegPending) {
-				t.Fatalf("第 %d 条应进池子 pending，实得 %s", i+1, status)
+		for i, want := range []int{0, 0, 1, 2, 3} {
+			if got := a.posOf(t, i); got != want {
+				t.Fatalf("第 %d 支替补位次应为 %d，实得 %d", i+1, want, got)
 			}
-		}
-		if got := a.countStatus(t, string(model.RegPending)); got != 5 {
-			t.Fatalf("池子里应 5 条，实得 %d", got)
 		}
 		if a.status(t) != model.TStatusRegistering {
 			t.Fatalf("deadline 模式不该因报满截止，状态实为 %s", a.status(t))
 		}
-		t.Logf("[1] 5 支队挤 2 席：全部进池子，状态仍 %s —— 满员不是报名闸", a.status(t))
+		t.Logf("[1] 5 支队挤 2 席 → 正选 2 · 替补 3（位次 1/2/3），状态仍 %s —— 报名即判位，赛管不用勾", a.status(t))
 
-		// 参赛名单页：Capacity 就是队伍名额，勾超了在保存那一刻硬拦。
+		// 名单页无草稿时默认勾选 = confirmed 那批 = 提交顺序前 2 支。
 		v := a.roster(t)
 		if v.Capacity != 2 {
 			t.Fatalf("名单页 Capacity 应为 2，实得 %d", v.Capacity)
 		}
-		if len(v.EligibleIDs) != 5 {
-			t.Fatalf("合格报名应 5 条，实得 %d", len(v.EligibleIDs))
+		if len(v.SelectedIDs) != 2 {
+			t.Fatalf("默认勾选应 2 支，实得 %d", len(v.SelectedIDs))
 		}
+		if v.SelectedIDs[0] != a.regs[0] || v.SelectedIDs[1] != a.regs[1] {
+			t.Fatalf("默认勾选不是提交顺序前 2 支：%v", v.SelectedIDs)
+		}
+		t.Logf("[2] 名单页默认勾选 = 提交顺序前 2 支，赛管可直接点公布")
+
+		// 勾超过 Capacity 仍然硬拦（赛管想改勾也行，改不超就行）。
 		if _, err := a.saveDraft(t, v.Version, v.EligibleIDs[:3]); err == nil {
 			t.Fatal("勾 3 支挤 2 席竟然保存成功，名额闸失效")
 		} else {
-			t.Logf("[2] 勾 3 支挤 2 席 → %v —— 队伍名额在保存草稿这一刻拦", err)
+			t.Logf("[3] 手勾 3 支挤 2 席 → %v —— 名额闸在保存草稿这一刻", err)
 		}
-		saved, err := a.saveDraft(t, v.Version, v.EligibleIDs[:2])
-		checkT(t, err)
-		if len(saved.SelectedIDs) != 2 {
-			t.Fatalf("草稿应存下 2 支，实得 %d", len(saved.SelectedIDs))
-		}
-		t.Logf("[3] 勾 2 支保存 → 草稿 %d 支，状态仍 %s", len(saved.SelectedIDs), a.status(t))
 
+		// 无草稿时 Saved=false 不能直接公布，先按默认勾选存一次。
+		saved, err := a.saveDraft(t, v.Version, v.SelectedIDs)
+		checkT(t, err)
 		checkT(t, a.publishDraft(t, saved.Version))
 		if got := a.countStatus(t, string(model.RegConfirmed)); got != 2 {
 			t.Fatalf("公布后正选应 2，实得 %d", got)
 		}
 		if got := a.countStatus(t, string(model.RegWaitlist)); got != 3 {
-			t.Fatalf("没勾中的 3 支应自动落候补，实得 %d", got)
+			t.Fatalf("公布后替补应 3，实得 %d", got)
 		}
-		t.Logf("[4] 公布：正选 2 · 候补 3 —— 没勾的合格报名自动进候补队列")
+		t.Logf("[4] 公布：正选 2 · 替补 3 —— 默认勾选直接公布，分布不变")
 
-		// 公布之后还能继续报——deadline 不看 confirmed 数。
+		// 公布之后还能继续报：名单已公布，判位交给后台那排手动动作，新报名留池子。
 		if _, err := a.register(t, "late"); err != nil {
 			t.Fatalf("公布后第 6 支队报名被拒：%v", err)
 		}
 		if a.status(t) != model.TStatusRegistering {
 			t.Fatalf("公布后 deadline 模式仍不该截止，状态实为 %s", a.status(t))
 		}
-		t.Logf("[5] 公布后再报一支：收进来，状态仍 %s（池子 %d / 正选 %d / 候补 %d）",
-			a.status(t), a.countStatus(t, string(model.RegPending)),
-			a.countStatus(t, string(model.RegConfirmed)),
-			a.countStatus(t, string(model.RegWaitlist)))
+		if got := a.regStatus(t, 5); got != string(model.RegPending) {
+			t.Fatalf("公布后进报名池（后台手动处理），第 6 支应 pending，实得 %s", got)
+		}
+		t.Logf("[5] 公布后再报一支 → 进报名池（名单已公布，判位交给后台动作），状态仍 %s", a.status(t))
+
+		// 递补：1 号正选退赛，替补第 1 顺位自动顶上。
+		checkT(t, a.action(t, 0, "withdraw"))
+		if got := a.regStatus(t, 0); got != string(model.RegWithdrawn) {
+			t.Fatalf("1 号正选应已退赛，实得 %s", got)
+		}
+		if got := a.regStatus(t, 2); got != string(model.RegConfirmed) {
+			t.Fatalf("替补第 1 顺位应自动顶上，实得 %s", got)
+		}
+		if got := a.countStatus(t, string(model.RegConfirmed)); got != 2 {
+			t.Fatalf("递补后正选仍应 2，实得 %d", got)
+		}
+		t.Logf("[6] 1 号正选退赛 → 替补第 1 顺位自动顶上，正选仍 %d 支（腾位不重开报名）",
+			a.countStatus(t, string(model.RegConfirmed)))
 	})
 
-	// ── 场景 2：fill 模式，关闸时机到底在哪 + 手动重开 ───────────────────
-	t.Run("fill 模式关闸时机与手动重开", func(t *testing.T) {
-		a := newArena(t, RegModeFill, 2)
-		for i := 0; i < 5; i++ {
-			if _, err := a.register(t, string(rune('A'+i))); err != nil {
-				t.Fatalf("fill 模式第 %d 支队报名被拒：%v", i+1, err)
-			}
+	// ── 场景 2：fill + 2 席 —— 报满即停真的生效 + 手动重开 ────────────────
+	t.Run("fill 模式报满即停与手动重开", func(t *testing.T) {
+		a := newArena(t, RegModeFill, 2, false)
+		if _, err := a.register(t, "first"); err != nil {
+			t.Fatalf("第 1 支队报名被拒：%v", err)
+		}
+		if got := a.regStatus(t, 0); got != string(model.RegConfirmed) {
+			t.Fatalf("第 1 支应自动正选，实得 %s", got)
 		}
 		if a.status(t) != model.TStatusRegistering {
-			t.Fatalf("fill 模式在没人圈定时不该截止，状态实为 %s", a.status(t))
+			t.Fatalf("1 个正选没满 2 席，状态应为 registering，实为 %s", a.status(t))
 		}
-		t.Logf("[6] fill + 2 席 + 5 支队全进池子，状态仍 %s —— 满员闸只数 confirmed", a.status(t))
+		t.Logf("[7] 第 1 支报进来 → 自动正选，状态仍 %s", a.status(t))
 
-		// 公布名单：勾 2 支，其余 3 支落候补。
-		v := a.roster(t)
-		saved, err := a.saveDraft(t, v.Version, v.EligibleIDs[:2])
-		checkT(t, err)
-		checkT(t, a.publishDraft(t, saved.Version))
-		if got := a.countStatus(t, string(model.RegConfirmed)); got != 2 {
-			t.Fatalf("公布后正选应 2，实得 %d", got)
-		}
-		if got := a.countStatus(t, string(model.RegWaitlist)); got != 3 {
-			t.Fatalf("没勾中的 3 支应落候补，实得 %d", got)
-		}
-		t.Logf("[7] 公布：正选 2 · 候补 3，状态 %s —— 公布本身不触发满员闸", a.status(t))
-
-		if _, err := a.register(t, "after-publish"); err != nil {
-			t.Fatalf("公布后报名被拒：%v", err)
+		if _, err := a.register(t, "second"); err != nil {
+			t.Fatalf("第 2 支队报名被拒：%v", err)
 		}
 		if a.status(t) != model.TStatusCheckin {
-			t.Fatalf("公布后再报一支应触发报满截止，状态实为 %s", a.status(t))
+			t.Fatalf("正选满 2 席应触发报满截止，状态实为 %s", a.status(t))
 		}
-		t.Logf("[8] 公布后再报一支：收进来，这一次报名顺手把状态关成 %s —— 单向门落在这", a.status(t))
+		t.Logf("[8] 第 2 支报进来 → 正选满 2，报满即停生效，状态 %s", a.status(t))
 
-		if _, err := a.register(t, "after-close"); err == nil {
-			t.Fatal("已截止后还能报进来，状态闸失效")
+		if _, err := a.register(t, "third"); err == nil {
+			t.Fatal("报满之后还能报进来，状态闸失效")
 		} else {
-			t.Logf("[9] 截止后报名被拦：%v", err)
+			t.Logf("[9] 第 3 支被拦：%v", err)
 		}
 
 		// ── 宝宝踩的那一步：后台手动把状态改回「报名中」 ────────────────
 		a.reopen(t)
-		if a.status(t) != model.TStatusRegistering {
-			t.Fatalf("重开失败，状态实为 %s", a.status(t))
-		}
 		if _, err := a.register(t, "reopened"); err != nil {
-			t.Fatalf("重开后第一支队报名被拒——重开无效：%v", err)
+			t.Fatalf("重开后报名被拒——重开无效：%v", err)
+		}
+		if got := a.regStatus(t, 2); got != string(model.RegWaitlist) {
+			t.Fatalf("重开后挤进来的队应落替补，实得 %s", got)
 		}
 		if a.status(t) != model.TStatusCheckin {
 			t.Fatalf("重开后应被满员闸立刻关回 checkin，状态实为 %s", a.status(t))
 		}
-		t.Logf("[10] 重开后吞掉一支队，状态立刻回到 %s", a.status(t))
+		t.Logf("[10] 重开后吞掉一支 → 落替补第 1 顺位，状态立刻关回 %s", a.status(t))
 
 		if _, err := a.register(t, "second-after-reopen"); err == nil {
 			t.Fatal("关回之后还能报进来，预期状态闸拦死")
@@ -313,20 +344,61 @@ func TestQuotaReopenMatrixPostgres(t *testing.T) {
 		}
 
 		// 单向门的另一半：退赛腾出空位也不回开。
-		checkT(t, a.tx.Model(&model.Registration{}).Where("id = ?", a.regs[0]).
-			Update("status", model.RegWithdrawn).Error)
-		teamConfirmed, soloConfirmed, breakdownErr := confirmedEntryBreakdown(a.svc, a.tid)
+		checkT(t, a.action(t, 0, "withdraw"))
+		teamConfirmed, _, breakdownErr := confirmedEntryBreakdown(a.svc, a.tid)
 		checkT(t, breakdownErr)
-		t.Logf("[9] 移出一支正选后：confirmed 队 %d · 单人 %d · 状态仍 %s —— 腾位不重开",
-			teamConfirmed, soloConfirmed, a.status(t))
+		t.Logf("[12] 移出一支正选：confirmed 队 %d · 状态仍 %s —— 腾位递补但不重开",
+			teamConfirmed, a.status(t))
 		if a.status(t) != model.TStatusCheckin {
 			t.Fatalf("腾出空位不该自动回开，状态实为 %s", a.status(t))
 		}
+		if got := a.regStatus(t, 2); got != string(model.RegConfirmed) {
+			t.Fatalf("替补第 1 顺位应顶上，实得 %s", got)
+		}
 	})
 
-	// ── 场景 3：时间闸（两种模式共用的那道） ──────────────────────────────
+	// ── 场景 3：开了审核闸 —— 材料通过才占位，「前 20 队」按合格报名算 ─────
+	t.Run("审核闸开启时材料通过才判位", func(t *testing.T) {
+		a := newArena(t, RegModeDeadline, 2, true)
+		for i := 0; i < 3; i++ {
+			if _, err := a.register(t, string(rune('A'+i))); err != nil {
+				t.Fatalf("第 %d 支队报名被拒：%v", i+1, err)
+			}
+		}
+		for i := range []int{0, 1, 2} {
+			if got := a.regStatus(t, i); got != string(model.RegPending) {
+				t.Fatalf("材料没过应留池子，第 %d 支实得 %s", i+1, got)
+			}
+		}
+		if got := a.countStatus(t, string(model.RegConfirmed)); got != 0 {
+			t.Fatalf("审核前不该有正选，实得 %d", got)
+		}
+		t.Logf("[13] 审核闸开启：3 支全留池子（正选 0），材料没过不占位")
+
+		checkT(t, a.action(t, 0, "review-approve"))
+		checkT(t, a.action(t, 1, "review-approve"))
+		if got := a.countStatus(t, string(model.RegConfirmed)); got != 2 {
+			t.Fatalf("审核通过 2 支后正选应 2，实得 %d", got)
+		}
+		if got := a.regStatus(t, 2); got != string(model.RegPending) {
+			t.Fatalf("第 3 支材料没过应仍留池子，实得 %s", got)
+		}
+		t.Logf("[14] 审核通过前 2 支 → 正选 2；第 3 支还在池子等审")
+
+		// 第 3 支补审通过：2 席已满，落替补。
+		checkT(t, a.action(t, 2, "review-approve"))
+		if got := a.regStatus(t, 2); got != string(model.RegWaitlist) {
+			t.Fatalf("第 3 支补审通过应落替补，实得 %s", got)
+		}
+		if got := a.posOf(t, 2); got != 1 {
+			t.Fatalf("第 3 支应为替补第 1 顺位，实得 %d", got)
+		}
+		t.Logf("[15] 第 3 支补审通过 → 替补第 1 顺位（正选 2 席已满）")
+	})
+
+	// ── 场景 4：时间闸（两种模式共用的那道） ──────────────────────────────
 	t.Run("时间闸先于满员闸", func(t *testing.T) {
-		a := newArena(t, RegModeDeadline, 2)
+		a := newArena(t, RegModeDeadline, 2, false)
 		checkT(t, a.tx.Model(&model.Tournament{}).Where("id = ?", a.tid).
 			Update("starts_at", time.Now().Add(1*time.Hour)).Error)
 		if _, err := a.register(t, "late-window"); err == nil {
@@ -334,7 +406,7 @@ func TestQuotaReopenMatrixPostgres(t *testing.T) {
 		} else {
 			var ev model.Tournament
 			checkT(t, a.tx.First(&ev, "id = ?", a.tid).Error)
-			t.Logf("[12] %s 开赛 → %s 截止，与名额无关；拒绝原因：%v",
+			t.Logf("[16] %s 开赛 → %s 截止，与名额无关；拒绝原因：%v",
 				ev.StartsAt.Format("15:04"), effectiveRegistrationClose(&ev).Format("15:04"), err)
 		}
 	})

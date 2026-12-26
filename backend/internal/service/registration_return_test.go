@@ -116,8 +116,14 @@ func TestRegistrationReturnPostgres(t *testing.T) {
 		if required {
 			want = model.RegReviewPending
 		}
-		if rejoined.ID != first.ID || rejoined.ReviewNote != "" || rejoined.ReviewStatus != want || rejoined.Status != string(model.RegPending) {
-			t.Fatalf("重新报名异常 %+v", rejoined)
+		// 波 P115.1 自动判位：没开审核闸的官方战队赛报名即占位，重交后直接回正选；
+		// 开了审核闸的仍先落池子，材料通过才由 applyRegistrationReview 判位。
+		wantStatus := model.RegPending
+		if !required {
+			wantStatus = model.RegConfirmed
+		}
+		if rejoined.ID != first.ID || rejoined.ReviewNote != "" || rejoined.ReviewStatus != want || rejoined.Status != string(wantStatus) {
+			t.Fatalf("重新报名异常（期望状态 %s）%+v", wantStatus, rejoined)
 		}
 	}
 	var count int64

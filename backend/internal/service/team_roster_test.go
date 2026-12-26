@@ -110,12 +110,15 @@ func TestTeamRosterPostgres(t *testing.T) {
 	}
 	checkUnassigned := func() {
 		t.Helper()
-		for _, id := range []string{chosen, earlier, later, pending, foreign} {
+		// 波 P115.1：官方战队赛审核通过即占位，chosen 第一次过审就自动进了正选；
+		// 其余四条（未过审的 pending、另一场赛事的 foreign）仍留在池子里。
+		for _, id := range []string{earlier, later, pending, foreign} {
 			checkSeat(id, model.RegPending, 0)
 		}
+		checkSeat(chosen, model.RegConfirmed, 0)
 		snapshot, err := svc.Alloc.Snapshot(t.Context(), tid)
-		if err != nil || snapshot.ConfirmedCount != 0 || len(snapshot.Waitlist) != 0 {
-			t.Fatalf("公布前不应占位或进入候补 %+v, err=%v", snapshot, err)
+		if err != nil || snapshot.ConfirmedCount != 1 || len(snapshot.Waitlist) != 0 {
+			t.Fatalf("公布前应只占 1 个正选、不进候补队列 %+v, err=%v", snapshot, err)
 		}
 	}
 	if _, err := svc.AdminRegistrationAction(admin, chosen, string(ActionReviewApprove), "材料齐全"); err != nil {
@@ -132,7 +135,9 @@ func TestTeamRosterPostgres(t *testing.T) {
 	}
 	checkNotices(0)
 	initial := view()
-	if initial.Capacity != 2 || initial.Saved || initial.Published || initial.Version == "" || len(initial.SelectedIDs) != 0 {
+	// 波 P115.1：无草稿时默认勾选取 confirmed 那批，审核通过自动占位的 chosen 就在里面。
+	if initial.Capacity != 2 || initial.Saved || initial.Published || initial.Version == "" ||
+		!slices.Equal(initial.SelectedIDs, []string{chosen}) {
 		t.Fatalf("初始名单异常 %+v", initial)
 	}
 	if len(initial.EligibleIDs) != 3 || !slices.Contains(initial.EligibleIDs, chosen) || slices.Contains(initial.EligibleIDs, pending) {
