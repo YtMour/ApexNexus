@@ -394,6 +394,16 @@ func TestQuotaSeatMatrixPostgres(t *testing.T) {
 			t.Fatalf("第 3 支应为替补第 1 顺位，实得 %d", got)
 		}
 		t.Logf("[15] 第 3 支补审通过 → 替补第 1 顺位（正选 2 席已满）")
+
+		// 存量赛事：判位上线之前进来的报名全躺在池子里，赛管打开参赛名单页
+		// 就该看见前 Capacity 支按提交顺序预勾好，点保存 + 公布即落位。
+		checkT(t, a.tx.Model(&model.Registration{}).Where("tournament_id = ?", a.tid).
+			Update("status", model.RegPending).Error)
+		legacy := a.roster(t)
+		if len(legacy.SelectedIDs) != 2 || legacy.SelectedIDs[0] != a.regs[0] || legacy.SelectedIDs[1] != a.regs[1] {
+			t.Fatalf("存量报名应预勾提交顺序前 2 支，实得 %v", legacy.SelectedIDs)
+		}
+		t.Logf("[16] 存量 3 条报名打回池子（模拟判位上线前的老数据）→ 名单页预勾前 2 支，赛管点两下即落位")
 	})
 
 	// ── 场景 4：时间闸（两种模式共用的那道） ──────────────────────────────
@@ -406,7 +416,7 @@ func TestQuotaSeatMatrixPostgres(t *testing.T) {
 		} else {
 			var ev model.Tournament
 			checkT(t, a.tx.First(&ev, "id = ?", a.tid).Error)
-			t.Logf("[16] %s 开赛 → %s 截止，与名额无关；拒绝原因：%v",
+			t.Logf("[17] %s 开赛 → %s 截止，与名额无关；拒绝原因：%v",
 				ev.StartsAt.Format("15:04"), effectiveRegistrationClose(&ev).Format("15:04"), err)
 		}
 	})

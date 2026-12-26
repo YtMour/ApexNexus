@@ -24,7 +24,7 @@ const (
 	NotifyTournamentInvite    = "tournament_invite"     // 赛事邀请：主办人把队放进参赛名单（波 P7）
 	NotifyFavoritePublished   = "favorite_published"    // 收藏的赛事发布了（波 P52）
 	NotifyFavoriteTimeChanged = "favorite_time_changed" // 收藏的赛事时间变了（波 P54）
-	NotifyFavoriteCancelled    = "favorite_cancelled"     // 收藏的赛事取消了（波 P56）
+	NotifyFavoriteCancelled   = "favorite_cancelled"    // 收藏的赛事取消了（波 P56）
 	// 选手资料审核结果：赛事组通过 / 驳回后各发一条，玩家从通知中心点进个人资料页。
 	NotifyPlayerVerified       = "player_verified"        // 选手资料审核通过
 	NotifyPlayerVerifyRejected = "player_verify_rejected" // 选手资料审核未通过
@@ -78,12 +78,12 @@ func (s *Service) notifyEntry(userID, notifType, title, body, link, tournamentID
 		return nil
 	}
 	entry := &model.Notification{
-		ID:     uuid.NewString(),
-		UserID: userID,
-		Type:   clipRunes(strings.TrimSpace(notifType), notificationTypeMax),
-		Title:  clipRunes(strings.TrimSpace(title), notificationTitleMax),
-		Body:   clipRunes(strings.TrimSpace(body), notificationBodyMax),
-		Link:   clipRunes(strings.TrimSpace(link), notificationLinkMax),
+		ID:           uuid.NewString(),
+		UserID:       userID,
+		Type:         clipRunes(strings.TrimSpace(notifType), notificationTypeMax),
+		Title:        clipRunes(strings.TrimSpace(title), notificationTitleMax),
+		Body:         clipRunes(strings.TrimSpace(body), notificationBodyMax),
+		Link:         clipRunes(strings.TrimSpace(link), notificationLinkMax),
 		TournamentID: strings.TrimSpace(tournamentID),
 	}
 	if err := s.DB.Create(entry).Error; err != nil {

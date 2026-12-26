@@ -8,7 +8,9 @@
 - **三个判位入口**：① 新报名 ② **重交**（免审重算把材料写成 approved 之后补占位——重交分支的 `Select` 不含 status，状态得由这里决定）③ 审核通过（`applyRegistrationReview` 的 reserve 分支，原来 `!usesTeamRoster` 把官方战队赛整个排除在外，于是官方赛的正选只能靠手勾）。`seatEligible` 拆成 `seatFormEligible` + 材料两半：审核动作跑在「正在写 approved」的当口，`ReviewStatus` 此刻还是 pending，材料那一半由动作自己保证。
 - **公开侧不受影响**：`RegistrationSummary.Count` 数的是 pending+confirmed+waitlist 之和，判位不改队数，P23 去掉的 1/20 压迫感不会回来。名单已公布时不判位——那之后是后台那排手动动作的活。
 - **判位落地咬出三处存量缺口**（全是**既有测试**报出来的，不是新写的测试）：① fill 模式的满员闸 `maybeCloseRegistrationFull` 只数 confirmed，池化下永不触发——判位之后才真正变成「报满即停」；② 重交路径提前 return，绕过判位；③ **`resubmittable` 第四条要求 `ReviewStatus` 是空串或 approved**，于是「免审队被判位成 confirmed → 赛管退回修改 → ReviewStatus 回 pending 而 Status 还占着位」四条准入全不满足，**队长换人重交直接撞 409 卡死**。准入只该看状态与赛前与否——占位与材料态是两条独立的轴。
-- **测试**：`registration_quota_test.go` 重写成 4 场景 16 断言（真 Postgres，事务回滚，没 DSN 就 skip）——deadline 自动判位 + 名单页默认勾选 = 提交顺序前 N + 递补、fill 报满即停 + 手动重开 + 递补、审核闸开启时材料通过才判位、时间闸先于满员闸。
+- **存量赛事追溯**：判位只对「新报名 / 重交」生效，判位上线之前进来的报名还躺在池子里——宝宝那场 Evo 常规赛 #3 的 24 条报名、正选 0/20 就是这个状态，更新完打开还是 0。改 `loadRosterState` 的默认勾选：**没草稿时按提交顺序预勾前 Capacity 支**（rows 已 `ORDER BY created_at ASC`），跟自动判位用同一条规则。赛管打开参赛名单页就看见前 20 支勾好，点「保存草稿」+「公布名单」两下即落位，不必逐条勾。有草稿时仍以草稿为准。
+
+- **测试**：`registration_quota_test.go` 重写成 4 场景 17 断言（真 Postgres，事务回滚，没 DSN 就 skip）——deadline 自动判位 + 名单页默认勾选 = 提交顺序前 N + 递补、fill 报满即停 + 手动重开 + 递补、审核闸开启时材料通过才判位、时间闸先于满员闸。
 - **验收**：go vet 0 · go test **11 包全过**（service 3.887s，16 步全绿）· tsc 0 · vitest 124/124 · 参赛名单页说明文案改成自动判位口径。
 
 ## v35.18.1 — 波 P115：赛事管理「修改报名状态」入口补回参赛名单（2026-12-26）

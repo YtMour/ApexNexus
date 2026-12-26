@@ -247,15 +247,15 @@ type RegistrationInput struct {
 }
 
 type TournamentView struct {
-	PostReviewSettled bool      `json:"postReviewSettled,omitempty"`
-	ID                string    `json:"id"`
-	Slug              string    `json:"slug"`
-	Title             string    `json:"title"`
-	Description       string    `json:"description"`
-	CoverURL          string    `json:"coverUrl"`
+	PostReviewSettled bool   `json:"postReviewSettled,omitempty"`
+	ID                string `json:"id"`
+	Slug              string `json:"slug"`
+	Title             string `json:"title"`
+	Description       string `json:"description"`
+	CoverURL          string `json:"coverUrl"`
 	// Viewers 是当前正在观战该赛事的 SSE 订阅者数（波 P80；无人挂流为 0）。
-	Viewers           int       `json:"viewers"`
-	StartsAt          time.Time `json:"startsAt"`
+	Viewers  int       `json:"viewers"`
+	StartsAt time.Time `json:"startsAt"`
 	// RegistrationClosesAt 报名截止时间（波 P16：设了显式截止时间读它，否则开赛前 3 小时）。
 	RegistrationClosesAt time.Time `json:"registrationClosesAt"`
 	// RegistrationMode / RegistrationDeadline 报名关闭方式（波 P16）。
@@ -1354,7 +1354,7 @@ const (
 	// 于是「每页 50」和「最多 50」是同一个数字——第 2 页起只能靠 offset，
 	// 而 cap 一旦落进可见数据量中间就是功能限制。分页组件接上后这里只留
 	// 「挡住 limit=999999 拖全表」的工程保险职责；缺省仍是 50。
-	maxTournamentLimit = 5000
+	maxTournamentLimit  = 5000
 	maxTournamentOffset = 1000
 )
 

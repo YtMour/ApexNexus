@@ -146,8 +146,8 @@ func TestTournamentScheduleICS(t *testing.T) {
 		ID:           uuid.NewString(),
 		TournamentID: tour.ID,
 		MatchNumber:  2,
-		MapName:       "World's Edge",
-		Status:        model.MatchScheduled,
+		MapName:      "World's Edge",
+		Status:       model.MatchScheduled,
 	}
 	if err := db.Create(&noTime).Error; err != nil {
 		t.Fatalf("创建无时间对局: %v", err)

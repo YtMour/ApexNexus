@@ -135,9 +135,10 @@ func TestTeamRosterPostgres(t *testing.T) {
 	}
 	checkNotices(0)
 	initial := view()
-	// 波 P115.1：无草稿时默认勾选取 confirmed 那批，审核通过自动占位的 chosen 就在里面。
+	// 波 P115.1：无草稿时默认勾选按提交顺序预勾前 Capacity 支。注意变量名的 minutesAgo
+	// 指的是审核队列顺序，created_at 上最早的是 chosen（3 分钟前），later 反而是最晚的。
 	if initial.Capacity != 2 || initial.Saved || initial.Published || initial.Version == "" ||
-		!slices.Equal(initial.SelectedIDs, []string{chosen}) {
+		!slices.Equal(initial.SelectedIDs, []string{chosen, earlier}) {
 		t.Fatalf("初始名单异常 %+v", initial)
 	}
 	if len(initial.EligibleIDs) != 3 || !slices.Contains(initial.EligibleIDs, chosen) || slices.Contains(initial.EligibleIDs, pending) {

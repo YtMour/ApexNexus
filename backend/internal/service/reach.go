@@ -26,11 +26,11 @@ type ReachEntry struct {
 
 // ReachResult 触达历史响应：总数 + 按类型统计 + 最近明细。
 type ReachResult struct {
-	TournamentID string            `json:"tournamentId"`
-	Title         string            `json:"title"`
-	Total         int64             `json:"total"`
-	ByType        map[string]int64 `json:"byType"`
-	Items         []ReachEntry     `json:"items"`
+	TournamentID string           `json:"tournamentId"`
+	Title        string           `json:"title"`
+	Total        int64            `json:"total"`
+	ByType       map[string]int64 `json:"byType"`
+	Items        []ReachEntry     `json:"items"`
 }
 
 // TournamentReach 触达历史：归属闸（AuthorizeTournamentManage，与 update /

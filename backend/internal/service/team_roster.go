@@ -80,7 +80,18 @@ func loadRosterState(tx *gorm.DB, id string, lock bool) (*rosterState, error) {
 		}
 		fmt.Fprintf(h, "/%s/%s/%s/%d", r.ID, r.TeamID, r.Status, r.UpdatedAt.UnixNano())
 		v.EligibleIDs = append(v.EligibleIDs, r.ID)
-		if (draft.Revision == "" && r.Status == model.RegConfirmed) || selected[r.ID] {
+		// 波 P115.1 默认勾选：没草稿时按提交顺序预勾前 Capacity 支，跟自动判位
+		// 用的是同一条规则（rows 已按 created_at ASC 排序）。新报名在落库那刻就判过位、
+		// 本来就在里面；判位上线之前进来的老报名还躺在池子里——按同一条规则预勾上，
+		// 赛管点一次「保存草稿」再「公布名单」就落位，不必逐条勾。
+		// 有草稿时仍以草稿为准（可能只勾了三五支，或故意留空重排）。
+		if draft.Revision == "" {
+			if len(v.SelectedIDs) < v.Capacity {
+				v.SelectedIDs = append(v.SelectedIDs, r.ID)
+			}
+			continue
+		}
+		if selected[r.ID] {
 			v.SelectedIDs = append(v.SelectedIDs, r.ID)
 		}
 	}
