@@ -380,7 +380,57 @@ check(
   );
 }
 
-// ⑫ tag 是否发过（指向别处才算）
+// ⑫ SPEC 形状：围栏不许吞散文 + §2.1 条目序列 1..N 连续
+// 波 P114 抓到的病：补丁脚本插错锚点，§2.1 第 116–133 条整段被塞进 §12.2 的 ```bash
+// 块里渲染成代码；另有第 100–115 条黏成一行 22,531 字的巨行。两种病都难肉眼发现。
+{
+  const specLines = spec.split(/\r?\n/);
+  let inFence = false;
+  const swallowed = [];
+  specLines.forEach((l, i) => {
+    if (/^```/.test(l)) {
+      inFence = !inFence;
+      return;
+    }
+    if (inFence && l.length > 300) swallowed.push(i + 1);
+  });
+  const end = specLines.findIndex((l) => l.startsWith("### 2.2 后续版本"));
+  const nums = [];
+  if (end > 0) {
+    for (let i = 0; i < end; i++) {
+      const m = /^(\d{1,3})\.\s/.exec(specLines[i]);
+      if (m) nums.push(+m[1]);
+    }
+  }
+  let gap = null;
+  for (let k = 0; k < nums.length; k++) {
+    if (nums[k] !== k + 1) {
+      gap = `第 ${k + 1} 位是 ${nums[k]}`;
+      break;
+    }
+  }
+  const shapeOk = swallowed.length === 0 && !gap && nums.length > 0;
+  check(
+    "spec-shape",
+    "SPEC 形状（围栏 / 条目序列）",
+    "fail",
+    shapeOk,
+    shapeOk
+      ? `${nums.length} 条连续（1..${nums.length}）· 围栏内无散文`
+      : [
+          swallowed.length ? `第 ${swallowed.slice(0, 3).join("/")} 行在围栏里却是散文` : "",
+          gap ? `§2.1 序列断：${gap}` : "",
+          !nums.length ? "§2.1 读不到条目" : "",
+        ]
+          .filter(Boolean)
+          .join("；"),
+    "两种老病：① 波次条目被插进 ```bash 围栏里（补丁脚本锚点错位）→ 整段渲染成代码块；\n" +
+      "        ② 多条黏成一行巨行（历史补丁脚本只会往行尾追加）→ 22KB 单行没法读也没法改。\n" +
+      "        修法是搬回 §2.1 + 按连续编号拆行（只动行首空白，字符守恒），然后重跑本闸。",
+  );
+}
+
+// ⑬ tag 是否发过（指向别处才算）
 if (tagStale) {
   check(
     "tag-fresh",
@@ -402,7 +452,7 @@ if (tagStale) {
   );
 }
 
-// ⑬ MINOR / MAJOR 的迁移闸提醒
+// ⑭ MINOR / MAJOR 的迁移闸提醒
 if (shape === "minor" || shape === "major" || shape === "minor-jump") {
   const bumped = /\| *(文档版本|状态) *\|[^|]*v\d/.test(spec);
   check(

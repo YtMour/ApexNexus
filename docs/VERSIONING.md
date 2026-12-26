@@ -68,6 +68,7 @@ node tools/version-gate.mjs --tag v36.0.0 --major-ack "赛季翻篇"   # MAJOR �
 | `changelog-sync` / `badge-sync` / `spec-head-sync` / `changelog-order` | 三处版本必须等于候选版本，节序严格递减 |
 | `versioning-doc` | 本文档存在且进了 [docs/README.md](README.md) 索引 |
 | `cadence-single-source` | SPEC 里「满 9 进 major」「收口时升主版本」两套旧口径必须已收编 |
+| `spec-shape` | SPEC 形状：代码围栏里不许藏散文（波次条目被锚点错位插进 ```bash 块）、§2.1 条目 1..N 连续不黏行 |
 | `tag-fresh` / `migrate-flag` | WARN 级：tag 是否发过、MINOR/MAJOR 的迁移标记提醒 |
 
 **接线**：`tools/ci-local.ps1`「版本节奏闸」步（本地推之前）+ `.github/workflows/release.yml` 的 `version-gate` job
