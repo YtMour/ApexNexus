@@ -17,18 +17,19 @@ import (
 
 // EPRecordRow 是流水翻查的一行。
 type EPRecordRow struct {
-	ID               string    `json:"id"`
-	UserID           string    `json:"userId"`
-	UserName         string    `json:"userName"`
-	Kind             string    `json:"kind"`
-	Reference        string    `json:"reference"`
-	TournamentTitle  string    `json:"tournamentTitle"`
-	Reason           string    `json:"reason"`
-	AvailableDelta   int64     `json:"availableDelta"`
-	AvailableBefore  int64     `json:"availableBefore"`
-	AvailableAfter   int64     `json:"availableAfter"`
-	ActorName        string    `json:"actorName"`
-	CreatedAt        time.Time `json:"createdAt"`
+	ID              string    `json:"id"`
+	UserID          string    `json:"userId"`
+	UserName        string    `json:"userName"`
+	Kind            string    `json:"kind"`
+	Reference       string    `json:"reference"`
+	TournamentTitle string    `json:"tournamentTitle"`
+	SourceLabel     string    `json:"sourceLabel"`
+	Reason          string    `json:"reason"`
+	AvailableDelta  int64     `json:"availableDelta"`
+	AvailableBefore int64     `json:"availableBefore"`
+	AvailableAfter  int64     `json:"availableAfter"`
+	ActorName       string    `json:"actorName"`
+	CreatedAt       time.Time `json:"createdAt"`
 }
 
 type EPRecordsPage struct {
@@ -83,12 +84,26 @@ func (s *Service) EPRecords(actor *model.User, q, tournamentID, userID string, l
 		Scan(&rows).Error; err != nil {
 		return nil, err
 	}
-	// 手动发放的 reference 是客户端生成的请求编号（幂等 key），赛事 ID 只活在
+	// 手动发放的 reference 是客户端生成的请求编号（幂等 key），赛事名只活在
 	// 原因文本的「赛事名」前缀里——tournaments 那个 join 认不出来，从原因里补。
+	// 来源列的语义按 kind 分：结算吃赛事名，手动吃操作人。
 	for i := range rows {
-		if rows[i].Kind == "manual" && rows[i].TournamentTitle == "" {
-			if title, ok := grantTitleFromReason(rows[i].Reason); ok {
-				rows[i].TournamentTitle = title
+		row := &rows[i]
+		if row.Kind == "manual" && row.TournamentTitle == "" {
+			if title, ok := grantTitleFromReason(row.Reason); ok {
+				row.TournamentTitle = title
+			}
+		}
+		if row.Kind == "manual" {
+			if row.ActorName != "" {
+				row.SourceLabel = row.ActorName
+			} else {
+				row.SourceLabel = "手动发放"
+			}
+		} else {
+			row.SourceLabel = row.TournamentTitle
+			if row.SourceLabel == "" {
+				row.SourceLabel = row.Reference
 			}
 		}
 	}
@@ -96,16 +111,18 @@ func (s *Service) EPRecords(actor *model.User, q, tournamentID, userID string, l
 }
 
 // grantTitleFromReason 从「赛事名」手动发放：… 的原因前缀里取赛事名。
+// 「 是 U+300C、三字节——按字节切 reason[1:] 会把半个字漏进去（◆◆ 就是这么来的）。
 func grantTitleFromReason(reason string) (string, bool) {
 	const marker = "」手动发放："
 	if !strings.HasPrefix(reason, "「") {
 		return "", false
 	}
-	if end := strings.Index(reason, marker); end > 1 {
-		return reason[1:end], true
+	tail := reason[3:]
+	if end := strings.Index(tail, marker); end > 0 {
+		return tail[:end], true
 	}
-	if end := strings.Index(reason, "」"); end > 1 {
-		return reason[1:end], true
+	if end := strings.Index(tail, "」"); end > 0 {
+		return tail[:end], true
 	}
 	return "", false
 }
@@ -183,17 +200,23 @@ func (s *Service) EPAudit(actor *model.User) (*EPAudit, error) {
 		LastAt       time.Time
 	}
 	var tours []tourRow
-	s.DB.Table("ep_entries AS e").
-		Select(`e.reference AS tournament_id,
-			COALESCE((SELECT t.title FROM tournaments t WHERE t.id::text = e.reference), '') AS title,
-			COALESCE((SELECT max(s.revision) FROM ep_settlements s WHERE s.tournament_id::text = e.reference), 0) AS revisions,
+	// 分组键：结算行吃 reference（赛事 ID）；手动行吃原因前缀里的赛事名；
+	// 没赛事名的手动行归「手动发放（无赛事）」一组——别再让 requestID 露 hex。
+	groupKey := `CASE WHEN e.kind = 'settlement' THEN e.reference
+		WHEN e.reason LIKE '「%' AND position('」' in e.reason) > 2 THEN substring(e.reason from 2 for position('」' in e.reason) - 2)
+		ELSE 'manual:' || e.reference END`
+	s.DB.Table("(SELECT e.*, "+groupKey+" AS gk FROM ep_entries AS e) AS g").
+		Select(`g.gk AS tournament_id,
+			COALESCE((SELECT t.title FROM tournaments t WHERE t.id::text = g.gk),
+				CASE WHEN g.gk LIKE 'manual:%' THEN '手动发放（无赛事）' ELSE g.gk END) AS title,
+			COALESCE((SELECT max(s.revision) FROM ep_settlements s WHERE s.tournament_id::text = g.gk), 0) AS revisions,
 			count(*) AS entries,
-			coalesce(sum(e.available_delta), 0) AS net,
-			coalesce(sum(abs(e.available_delta)), 0) AS abs,
-			coalesce(sum(CASE WHEN e.kind = 'manual' THEN e.available_delta ELSE 0 END), 0) AS manual_net,
-			COALESCE((SELECT s.multiplier FROM ep_settlements s WHERE s.tournament_id::text = e.reference ORDER BY s.revision DESC LIMIT 1), 1) AS last_multiplier,
-			max(e.created_at) AS last_at`).
-		Group("e.reference").Order("net DESC").Limit(20).Scan(&tours)
+			coalesce(sum(g.available_delta), 0) AS net,
+			coalesce(sum(abs(g.available_delta)), 0) AS abs,
+			coalesce(sum(CASE WHEN g.kind = 'manual' THEN g.available_delta ELSE 0 END), 0) AS manual_net,
+			COALESCE((SELECT s.multiplier FROM ep_settlements s WHERE s.tournament_id::text = g.gk ORDER BY s.revision DESC LIMIT 1), 1) AS last_multiplier,
+			max(g.created_at) AS last_at`).
+		Group("g.gk").Order("net DESC").Limit(20).Scan(&tours)
 	for _, row := range tours {
 		out.Tournaments++
 		out.ByTournament = append(out.ByTournament, EPAuditTournament{

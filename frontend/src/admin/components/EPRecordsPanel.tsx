@@ -12,6 +12,7 @@ interface RecordRow {
   kind: string;
   reference: string;
   tournamentTitle: string;
+  sourceLabel: string;
   reason: string;
   availableDelta: number;
   availableBefore: number;
@@ -236,8 +237,8 @@ export function EPRecordsPanel() {
                 <tr key={row.id} className="border-b border-line/40 align-top">
                   <td className={td + " whitespace-nowrap"}>{formatDateTime(row.createdAt)}</td>
                   <td className={td + " text-ink"}>{row.userName}</td>
-                  <td className={td + " max-w-48 truncate"} title={row.tournamentTitle || row.reference}>
-                    {row.tournamentTitle || (row.kind === "manual" ? "手动发放" : row.reference.slice(0, 8))}
+                  <td className={td + " max-w-48 truncate"} title={row.tournamentTitle || row.sourceLabel || row.reference}>
+                    {row.sourceLabel || (row.kind === "manual" ? "手动发放" : row.reference.slice(0, 8))}
                   </td>
                   <td className={td}>{row.kind === "settlement" ? "结算" : "手动"}</td>
                   <td className={td}>{row.actorName || "—"}</td>

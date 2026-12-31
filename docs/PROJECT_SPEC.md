@@ -3,7 +3,7 @@
 | 项 | 内容 |
 | --- | --- |
 | 项目名称 | ApexNexus（EVO CUP · Apex 枢纽） |
-| 文档版本 | v35.32.9 / 随代码同步（P141.1 流水来源列 + P141/P140.1/P140/P139/P138 同版带） |
+| 文档版本 | v35.32.10 / 随代码同步（P141.2 来源列操作人 + P141/P140.1/P140/P139/P138 同版带） |
 | 状态 | 生产运行（evo.apexcup.xyz，v35.17.19）；277 路由 · 71 张 AutoMigrate 表 · 33 权限键 · 47 个 SQL 迁移 · 25 个后台页 |
 | 技术栈 | React 19 + TypeScript + Vite 6 + Tailwind CSS 4 / Go 1.26 + Gin + GORM / PostgreSQL 16 + Redis 7 |
 | 部署形态 | Docker Compose（web + api + postgres + redis）+ Updater 自更新守护进程，冷门高位端口 |
@@ -238,7 +238,7 @@ ApexNexus 是面向 Apex 玩家的**社区赛报名、小队集结与自动化�
 163. 删队重排 + ELO 重结算（波 P139 · v35.32.5）：`service/reflow.go` 引擎——每局独立过滤 DQ 队、原始名次升序（显式 Orders 优先，空槽占位；否则 Parse 推断序）、从 1 连续编号、新队分 = 击杀 + 名次分、同局重复名次无显式则拒、delete-only 只删不递补；重建总表 / 选手按实际出场 / 破同分（总分→最佳单局→击杀→末局名次）→ 逐局核对 + 队伍核对 + 名次清单 sha256。`reflow_admin.go` + `model.EloReflowVersion`（源文件 jsonb、规则快照、核对、ELO 差异、回滚锚 PrevImportID）：preview = 前缀重放当赛前 + 换 Match 全重放当赛后的差异；apply = advisory 锁内 BatchHash 幂等 → 退役旧行 → 写新行 → writeOverstatStandings 整场替换 → EP 核验（paid 场次）→ rebuildElo 全时间线重放（回原赛前快照 + 后续赛事按时间带上）→ 逐人差异留底；rollback = 旧行请回重写重放。previewEP 导入行查询 `final DESC` 排序（退役行不抢）。路由 /admin/elo/reflow/*。前端 ReflowPanel（ELO 页 tab）：八张表 + 名次表 + 删队勾选 + 预览核对 + 确认 + 版本回滚。测试 TestReflow23727（23727 定稿：清单同序、CTG 75/CRG 72/LPG 56/AG 48、114 行全等、58 人）+ TestReflow23727Elo（58 人对递补后复算 ±0.02、DreamY 2509.01）。
 164. 赛点制定冠不挡 EP 发放（波 P140 · v35.32.6）：evo-1-3718 事故——赛点制冠军第 5 局到线、积分榜冻结第 5 局，EP 预览拿冻结榜核局数（5≠6）早退 → 行空 / 匹配 0 / 发放键死。`scoring.Options.NoFreeze`（定冠不 break，累计到末局）+ `ComputeStandingsFull`（EP / 重排预览吃全局榜；展示口径走默认冻结）；previewEP 局数不一致降级 `EPIssue.Warn` 只提示不挡；三道闸（逐局早退 / sourceFingerprint / canConfirm）改 hasBlockingIssue。前端横幅 warn 灰字 + 「提示」chip。测试 TestComputeNoFreeze。
 165. 冠军队收工局不折 EP（波 P140.1 · v35.32.7）：epAward 分母原为全场局数 p.Played——冠军队第 5 把定冠收工、全队出场 5/6 被折成 5/6（360 → 300）。fillRows 现算 teamGames（队出场局数）当分母：5/5 拿满 base，队打 6 局他出场 5 的板凳席才折。测试 TestEpAwardDenominatorIsTeamGames。
-166. EP 记录子页 + 发放量审计（波 P141 · v35.32.8）：`service/ep_records.go`——EPRecords（ep_entries 翻查 + join 用户/赛事 + 搜索过滤分页）+ EPAudit（净发/条数/结算场数/总局数/每局净发/手动 + 每场账含结算次数与末次倍率 + 收 EP 前 10）；路由 /admin/ep/records|audit；前端 EPRecordsPanel 五 tab 之五（审计卡 + 每场账 + 账号表 + 流水表）。流水两路 kind：settlement（key event:赛事:版本:账号，delta 对上一版本 points）+ manual（key manual:requestID）；幂等靠 key 唯一 + changed=false 冲突。P141.1 补：manual 行 reference 是请求编号（赛事名只在原因前缀「赛事名」手动发放：… 里），EPRecords 扫后从原因补 tournamentTitle；操作人独立列。
+166. EP 记录子页 + 发放量审计（波 P141 · v35.32.8）：`service/ep_records.go`——EPRecords（ep_entries 翻查 + join 用户/赛事 + 搜索过滤分页）+ EPAudit（净发/条数/结算场数/总局数/每局净发/手动 + 每场账含结算次数与末次倍率 + 收 EP 前 10）；路由 /admin/ep/records|audit；前端 EPRecordsPanel 五 tab 之五（审计卡 + 每场账 + 账号表 + 流水表）。流水两路 kind：settlement（key event:赛事:版本:账号，delta 对上一版本 points）+ manual（key manual:requestID）；幂等靠 key 唯一 + changed=false 冲突。P141.1 补：manual 行 reference 是请求编号（赛事名只在原因前缀「赛事名」手动发放：… 里），EPRecords 扫后从原因补 tournamentTitle；操作人独立列。P141.2 补：grantTitleFromReason 按 reason[3:] 起切（「 三字节）；sourceLabel 按 kind 分——结算吃赛事名、手动吃操作人；EPAudit 每场账分组键 CASE（结算 reference / 手动原因赛事名 / 无赛事名归「手动发放（无赛事）」）。
 
 
 

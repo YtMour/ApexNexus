@@ -176,3 +176,18 @@ func TestEpAwardDenominatorIsTeamGames(t *testing.T) {
 		t.Fatalf("板凳席 5/6 应折 200，实际 %d", bench.Points)
 	}
 }
+
+// TestGrantTitleFromReason 波 P141.2：「 三字节，按字节切会漏半个字（◆◆）。
+func TestGrantTitleFromReason(t *testing.T) {
+	title, ok := grantTitleFromReason("「EVO 赛点制常规赛 #1」手动发放：第一名360ep奖励")
+	if !ok || title != "EVO 赛点制常规赛 #1" {
+		t.Fatalf("应取回赛事名：ok=%v title=%q", ok, title)
+	}
+	title, ok = grantTitleFromReason("「金属杯 #3」手动发放：补发缺席")
+	if !ok || title != "金属杯 #3" {
+		t.Fatalf("应取回赛事名：ok=%v title=%q", ok, title)
+	}
+	if _, ok = grantTitleFromReason("没有前缀的原因"); ok {
+		t.Fatal("无前缀不该有赛事名")
+	}
+}
