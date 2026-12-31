@@ -1,5 +1,17 @@
 # ApexNexus 更新记录
 
+## v35.33.5 — 波 P143.9：流式宽度 + 三档断点 + 入场动效（2027-01-01）
+
+用户两条：大分辨率与小分辨率的区别要有自适应；界面太生硬，缺淡入淡出。
+
+- **宽度令牌化**：`--gutter-w` / `--wrap-w` 两个变量接管 hero-media / hero-in / hero-strip / `.wrap` / `.toc` 的宽度，三档阶梯——默认 `min(92%, 1340px)` / `min(94%, 1480px)`，≥1920 走 `1660 / 1700`，≥2400 走 `1920 / 1960`，≤860 回 `100% / 94%`。2560 屏的内容区 gutter 从 533px 收到 300px。hero-copy 的 `max-inline-size` 从写死 620 改成 `clamp(420px, 32vw, 700px)`。
+- **hero 高度上限**：3:2 全幅在 1920 宽下是 1280 高、1.19 屏，数据条被顶到折线以下。`max-block-size: min(68vw, 94dvh)` 取窄边——390 宽算出来 265，图本来就 260 高不触发；1920 屏限到 1015，图退回 `object-fit: cover` 从 42% 处取，冰塔与天空都在上半。四档实测 hero 都是 94% 视口高。
+- **hero 首次入场**：`@starting-style` 给 `.hero-copy > *` 一个首帧起点（`opacity: 0; translate: 0 22px`），配 0.07 / 0.14 / 0.21s 的 nth-child 延迟做 stagger。浏览器会跳过元素首帧的 transition，`@starting-style` 就是补这个洞的，纯 CSS 无 JS。900ms 实测 eyebrow 0.99 → titlemark 0.97 → slogan 0.93 → hero-actions 0.85 → hero-strip 0.46 → toc 0.22，translate 从 22px 一路收到 0。
+- **章节滚动入场**：`view()` timeline 从 `.chapter-body > *` 扩到 `.chapter-head` / `.chapter-note` / `.cup-schedule > *`，外加 `.stages tbody tr` / `.rulebook li` / `.cup-members li` 的行级浮起。`view()` 追踪每个元素自己的位置，靠下的自然晚进入——stagger 是免费的。
+- **卡片 hover**：`.paper` / `.sponsor-card` / `.fact` 抬起 3px，`--lift` 从 `drop-shadow(0 16px 26px #000000b3)` 换到 `drop-shadow(0 24px 38px #000000d1)`。`filter` 走变量才能在 hover 时插值——同函数同参数的 drop-shadow 之间可插值。`transition` 里写的是 `translate, --lift`，自定义属性也能进 transition-property。
+- **章节标题那道金线**从左抹开：`transform-origin: left center` + `@starting-style { transform: scaleX(0) }`。
+- **reduced-motion 分层**：入场与 hover 全在 `@media (prefers-reduced-motion: no-preference)` 里 opt-in，默认静态；`reduce` 分支只把 `transition-property` 收成 `color, background-color, border-color`——颜色过渡留着，只压空间位移。没有全局 `animation-duration: 0.01ms`，那个会让某些动画更刺眼。
+
 ## v35.33.5 — 波 P143.8：边框复查——宿主自己切角 + 删星芒与侧翼（2027-01-01）
 
 用户三条：内容挪右让出冰塔、抠图背景删掉、斜切别加星星且背景要收进去。

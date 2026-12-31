@@ -39,6 +39,10 @@
   --num: 900 1rem/1 "Alibaba PuHuiTi", Impact, "Microsoft YaHei", sans-serif;
 
   /* 面板：金线折角卡（clip-path 切两角） */
+  /* 内容区宽度：2547 屏上写死 1340/1480 就是两侧各 500px 死白。
+     三档阶梯 + hero 的 media 同宽，超宽屏 hero 另有限高（见 3 节）。 */
+  --gutter-w: min(92%, 1340px);
+  --wrap-w: min(94%, 1480px);
   --cut: 22px;
   /* 斜切复用 EVO 皮的比例：竖向 bevel、横向 bevel × 0.571
      （见 index.css 的 .evo-slant-right / .evo-slant-left）。
@@ -202,6 +206,18 @@
   inline-size: 100%;
   block-size: auto;
 }
+/* 高度上限：3:2 全幅在 1920 宽下是 1280 高、1.19 屏——数据条被顶到折线以下。
+   min(68vw, 94dvh) 取两者的窄边：手机 390 宽算出来 265，图本来就 260 高，
+   不触发；1920 屏限到 1015，图退回 cover 从 42% 处取，冰塔与天空都在上半。 */
+.worlds-edge .hero-media {
+  max-block-size: min(68vw, 94dvh);
+  overflow: clip;
+}
+.worlds-edge .hero-media img {
+  block-size: 100%;
+  object-fit: cover;
+  object-position: 50% 42%;
+}
 /* 压暗：顶部给吸顶导航留暗、左右收边、底部沉进页底。
    同时是景深——四角比中心暗一档，视线自己落到中间的字上 */
 .worlds-edge .hero-media::after {
@@ -225,7 +241,7 @@
   z-index: 7;
   display: grid;
   align-content: center;
-  inline-size: min(92%, 1340px);
+  inline-size: var(--gutter-w);
   margin-inline: auto;
   padding-inline: clamp(1.1rem, 4vw, 3.4rem);
 }
@@ -244,7 +260,7 @@
 @media (min-width: 900px) {
   .worlds-edge .hero-copy {
     justify-self: end;
-    max-inline-size: 620px;
+    max-inline-size: clamp(420px, 32vw, 700px);
   }
 }
 .worlds-edge .hero-copy {
@@ -367,7 +383,7 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: 1px;
   margin: clamp(-3.6rem, -4vw, -2.2rem) auto 0;
-  inline-size: min(92%, 1340px);
+  inline-size: var(--gutter-w);
   border: 1px solid var(--line-soft);
   border-radius: 0;
   overflow: clip;
@@ -412,7 +428,7 @@
   z-index: 20;
   display: flex;
   align-items: stretch;
-  inline-size: min(92%, 1340px);
+  inline-size: var(--gutter-w);
   margin: 0 auto clamp(1.6rem, 3vw, 2.6rem);
   border: 1px solid var(--line-soft);
   border-radius: 0;
@@ -544,7 +560,7 @@
 .worlds-edge .wrap {
   position: relative;
   z-index: 1;
-  inline-size: min(94%, 1480px);
+  inline-size: var(--wrap-w);
   margin-inline: auto;
 }
 .worlds-edge .wrap > .chapter {
@@ -2169,9 +2185,22 @@
 }
 
 /* ============================== 14. 窄屏 ============================== */
+@media (min-width: 1920px) {
+  .worlds-edge {
+    --gutter-w: min(90%, 1660px);
+    --wrap-w: min(92%, 1700px);
+  }
+}
+@media (min-width: 2400px) {
+  .worlds-edge {
+    --gutter-w: min(88%, 1920px);
+    --wrap-w: min(88%, 1960px);
+  }
+}
 @media (max-width: 860px) {
-  .worlds-edge .wrap {
-    inline-size: 94%;
+  .worlds-edge {
+    --gutter-w: 100%;
+    --wrap-w: 94%;
   }
   /* 赛程表转卡片堆 */
   .worlds-edge .stages thead {
@@ -2330,13 +2359,57 @@
 }
 
 /* ============================== 15. 动效与偏好 ============================== */
-/* 入场：滚动驱动。纯装饰 → 不做 JS fallback（渐进增强） */
+/* 三套：hero 首次入场（@starting-style）、章节滚动入场（view timeline）、
+   卡片 hover。全部只动 opacity 与 translate，留在合成线程。
+   一律 opt-in——默认静态，@media (prefers-reduced-motion: no-preference) 里挂。 */
 @media (prefers-reduced-motion: no-preference) {
+  /* ---- hero 首次入场 ----
+     浏览器会跳过元素首帧的 transition，@starting-style 给出那个起点。
+     纯 CSS 无 JS，禁用动效的人直接看到最终态。 */
+  .worlds-edge .hero-copy > * {
+    transition:
+      opacity 0.55s cubic-bezier(0.22, 0.61, 0.36, 1),
+      translate 0.55s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+  .worlds-edge .hero-copy > *:nth-child(2) {
+    transition-delay: 0.07s;
+  }
+  .worlds-edge .hero-copy > *:nth-child(3) {
+    transition-delay: 0.14s;
+  }
+  .worlds-edge .hero-copy > *:nth-child(4) {
+    transition-delay: 0.21s;
+  }
+  @starting-style {
+    .worlds-edge .hero-copy > * {
+      opacity: 0;
+      translate: 0 22px;
+    }
+  }
+  .worlds-edge .hero-strip {
+    transition:
+      opacity 0.6s ease-out 0.28s,
+      translate 0.6s ease-out 0.28s;
+    @starting-style {
+      opacity: 0;
+      translate: 0 18px;
+    }
+  }
+  .worlds-edge .toc {
+    transition: opacity 0.5s ease-out 0.4s;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  /* ---- 章节滚动入场 ----
+     view() 追踪每个元素自己的位置，靠下的自然晚进入——stagger 是免费的。
+     (animation-range: entry) 那个检查不能省，只支持一半的浏览器会漏进来。 */
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
     @keyframes cup-rise {
       entry 0% {
         opacity: 0;
-        translate: 0 22px;
+        translate: 0 26px;
       }
       entry 100%,
       exit 0% {
@@ -2344,29 +2417,89 @@
         translate: 0 0;
       }
     }
-    .worlds-edge .chapter-body > .paper,
-    .worlds-edge .chapter-body > .facts > .fact,
-    .worlds-edge .chapter-body > .prize > .tier,
-    .worlds-edge .chapter-body > .cup-schedule > * {
+    .worlds-edge .chapter-head,
+    .worlds-edge .chapter-note,
+    .worlds-edge .chapter-body > *,
+    .worlds-edge .cup-schedule > * {
       animation: cup-rise auto linear both;
       animation-timeline: view();
-      animation-range: entry 0% entry 60%;
+      animation-range: entry 0% entry 65%;
     }
-    .worlds-edge .hero-in > * {
+    /* 表格行逐条浮起，比整块淡入有层次 */
+    .worlds-edge .stages tbody tr,
+    .worlds-edge .rulebook li,
+    .worlds-edge .cup-members li {
       animation: cup-rise auto linear both;
       animation-timeline: view();
-      animation-range: entry 0% cover 30%;
+      animation-range: entry 0% entry 55%;
+    }
+  }
+
+  /* ---- 卡片 hover：抬起 + 金线亮起 ----
+     filter 走 --lift 变量，hover 换值才能插值（drop-shadow 同函数同参数） */
+  .worlds-edge :is(.paper, .sponsor-card, .fact) {
+    transition:
+      translate 0.26s cubic-bezier(0.22, 0.61, 0.36, 1),
+      --lift 0.26s ease-out;
+  }
+  @media (hover: hover) {
+    .worlds-edge :is(.paper, .sponsor-card, .fact):hover {
+      translate: 0 -3px;
+      --lift: drop-shadow(0 24px 38px #000000d1);
+    }
+    .worlds-edge .tier:hover {
+      translate: 0 -3px;
+    }
+    .worlds-edge .sponsors-grid .sponsor-card:hover .sponsor-count {
+      filter: brightness(1.08);
+    }
+  }
+  .worlds-edge .tier,
+  .worlds-edge .sponsor-count {
+    transition:
+      translate 0.22s cubic-bezier(0.22, 0.61, 0.36, 1),
+      filter 0.22s ease-out,
+      border-color 0.22s ease-out;
+  }
+
+  /* ---- 行 hover ---- */
+  .worlds-edge .stages tbody tr,
+  .worlds-edge .rulebook li,
+  .worlds-edge .cup-schedule-rows li,
+  .worlds-edge .cup-members li {
+    transition: background-color 0.2s ease-out;
+  }
+  @media (hover: hover) {
+    .worlds-edge .stages tbody tr:hover > * {
+      background-color: #14406b80;
+    }
+    .worlds-edge .rulebook li:hover {
+      background-color: #123a63;
+    }
+  }
+
+  /* ---- 章节标题下那道金线：进场时从左抹开 ---- */
+  .worlds-edge .chapter-head::after {
+    transition: transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
+    transform-origin: left center;
+    @starting-style {
+      transform: scaleX(0);
     }
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  /* 只压空间位移与持续动画，颜色过渡留着 */
   .worlds-edge a,
   .worlds-edge button {
-    transition: none;
+    transition-property: color, background-color, border-color;
   }
   .worlds-edge a:active,
   .worlds-edge button:active {
     scale: 1;
+  }
+  .worlds-edge :is(.paper, .sponsor-card, .fact):hover,
+  .worlds-edge .tier:hover {
+    translate: none;
   }
 }
 
