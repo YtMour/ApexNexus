@@ -622,41 +622,42 @@
   --evo-hairline: color-mix(in srgb, var(--bg) 34%, transparent);
 }
 
-/* 波 P118.6：杯赛页的导航——浅色系配套。整条 nav 全走 token
+/* 波 P142.2：杯赛页的导航并入冰蓝皮。整条 nav 全走 token
    （bg-void / text-ink / text-muted / border-line），只换变量不动结构：
-   void=天空玻璃、ink=墨蓝、muted=蓝灰、line=杯浅蓝。text-white 是硬编码
+   void=深海军蓝、ink=雪白、muted=蓝灰、line=冰蓝。text-white 是硬编码
    的品牌字标，单独点名。 */
 header[data-cup] {
   /* @theme inline：工具类构建期直接内联 var(--bg)/var(--fg)——--color-*
      映射层被绕过，覆盖必须打在基础 token 上。bg-void→--bg、text-ink/
      text-white→--fg、text-muted→--muted、border-line→--line 全部命中。
      --panel/--panel2 收通知铃铛、刷新、设置那几个 bg-panel/60 深色 chip。 */
-  --bg: #f1faff;
-  --fg: #11386e;
-  --panel: #ffffff;
-  --panel2: #eaf5fd;
-  --muted: #456282;
-  --line: rgb(16 97 213 / 0.2);
-  --line-strong: rgb(16 97 213 / 0.42);
+  --bg: #061a2c;
+  --fg: #e9f5ff;
+  --panel: #0b2b4a;
+  --panel2: #10385f;
+  --muted: #a3c1dc;
+  --line: rgb(127 216 245 / 0.18);
+  --line-strong: rgb(127 216 245 / 0.44);
 }
-/* bar 不用玻璃也不用格纹：不透明纯色 #f1faff，跟页面同色但更干净。 */
+/* bar 半透磨砂 + 一道金线收底——金线跟章节标题下那条同源。 */
 header[data-cup] > div:first-child {
-  background: #f1faff;
-  border-bottom-color: #bbdefb;
+  background: #061a2cf5;
+  border-bottom-color: #c99a3c80;
+  backdrop-filter: blur(10px);
 }
 header[data-cup] .bg-white\/\[0\.03\] {
   background-color: rgb(16 97 213 / 0.06);
 }
 
-/* 波 P118.6：杯赛页的页脚——直接用世界尽头杯的背景样式（天空格纹纸）。
-   三平面全部透明，内容坐在格纸上，格纹整幅连续；墨蓝字、杯浅蓝分隔。
-   （上一版三块实色平面压在浅色页面下太突兀。）容器放开 1680 上限。 */
+/* 波 P142.2：站点页脚并进深蓝。杯页自己的 .cup-footer 已经铺了 footer-band
+   冰晶带，站点页脚接在它下面——所以这里用纯深蓝细格纹，不再铺第二张冰晶图
+   免得上下两条冰晶打架。顶边一道金线接住页脚带。容器放开 1680 上限。 */
 footer[data-cup] {
   background:
-    linear-gradient(90deg, #97c7eb1f 1px, transparent 1px) center top/32px 32px,
-    linear-gradient(#97c7eb1f 1px, transparent 1px) center top/32px 32px,
-    #f1faff;
-  border-top-color: #bbdefb;
+    linear-gradient(90deg, #7fd8f50d 1px, transparent 1px) center top/40px 40px,
+    linear-gradient(#7fd8f50d 1px, transparent 1px) center top/40px 40px,
+    #04121f;
+  border-top-color: #c99a3c80;
 }
 footer[data-cup] > div {
   max-width: none;
@@ -666,17 +667,17 @@ footer[data-cup] .evo-plane-ink,
 footer[data-cup] .evo-plane-paper,
 footer[data-cup] .evo-plane-blue {
   background: transparent;
-  color: #11386e;
+  color: #e9f5ff;
 }
 footer[data-cup] .evo-plane-ink {
-  border-color: rgb(16 97 213 / 0.18);
-  --evo-hairline: rgb(16 97 213 / 0.28);
+  border-color: rgb(127 216 245 / 0.16);
+  --evo-hairline: rgb(127 216 245 / 0.26);
 }
 footer[data-cup] .evo-plane-paper {
-  --evo-hairline: rgb(16 97 213 / 0.22);
+  --evo-hairline: rgb(127 216 245 / 0.2);
 }
 footer[data-cup] .evo-plane-blue {
-  --evo-hairline: rgb(16 97 213 / 0.28);
+  --evo-hairline: rgb(127 216 245 / 0.26);
 }
 
 /* 平面内部的分隔线：永远用当前平面的对置色，不会在纸上画出看不见的线 */
@@ -687,6 +688,10 @@ footer[data-cup] .evo-plane-blue {
 /* CountUp 的单位后缀自带 text-muted，在纸面平面上要换成对置色，否则白底浅灰看不清 */
 .evo-plane-paper .tabular-nums > .text-muted {
   color: color-mix(in srgb, var(--bg) 62%, transparent);
+}
+/* 杯赛页三平面全是深蓝，浅 muted 本来就看得清，别跟着换成深色 */
+footer[data-cup] .evo-plane-paper .tabular-nums > .text-muted {
+  color: color-mix(in srgb, #e9f5ff 62%, transparent);
 }
 
 /* 0.571 斜切：竖向倒角 34px → 横向 34 × 0.571 ≈ 19.4px */

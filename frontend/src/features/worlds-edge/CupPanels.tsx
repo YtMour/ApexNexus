@@ -24,6 +24,7 @@ import { useAuthStore } from "@/store/auth";
 import { api } from "@/lib/api";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { formatDateTime } from "@/lib/format";
+import { Chapter } from "./Chapter";
 
 import exampleRank from "./assets/example-rank.webp";
 import exampleHistory from "./assets/example-history.webp";
@@ -597,16 +598,6 @@ export function CupPlayerPanels() {
   );
 }
 
-function Heading({ children }: { children: string }) {
-  return (
-    <h2 className="heading">
-      <i />
-      {children}
-      <i />
-    </h2>
-  );
-}
-
 /**
  * 赛程安排（波 P124）：按 stage 分组渲染系列赛事。
  * 有赛事的阶段才画组——25 场没建完之前不会铺一屏空轮次。
@@ -654,8 +645,7 @@ export function CupScheduleCard() {
   }
 
   return (
-    <section id="schedule">
-      <Heading>赛程安排</Heading>
+    <Chapter id="schedule" no="08" title="赛程安排" sub="系列赛按阶段分组">
       {groups.length === 0 ? (
         <div className="paper note">
           <img className="mine-mark" src={ammoBadge} alt="" width={320} height={320} loading="lazy" />
@@ -695,6 +685,6 @@ export function CupScheduleCard() {
           ))}
         </div>
       )}
-    </section>
+    </Chapter>
   );
 }

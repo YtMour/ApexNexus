@@ -2,7 +2,7 @@ import { ArrowRight, CalendarDays } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cupPath, cupTitle, teamLimit } from "./event";
 import hero from "./assets/cover-portrait.webp";
-import logo from "./assets/logo.webp";
+import logo from "./assets/brand-cup.webp";
 import "./ticket.css";
 
 export function CupTicket() {

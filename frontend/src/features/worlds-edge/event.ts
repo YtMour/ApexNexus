@@ -18,20 +18,22 @@ export const signupDeadline = "2027 年 1 月 7 日";
 export const handbook = "《世界尽头杯 × Evo 玩家社区 赛事手册》V2.5";
 
 /** 顶部速览四联卡。 */
+/** 波 P143：hero 那条数据条已经报了日期/规模/奖池/截止，这里再摆一遍就是
+ *  重复。四联卡改成 hero 没说的四件事——场次、构成、奖金、赛制。 */
 export const cupFacts = [
   {
-    key: "date",
-    label: "比赛日程",
-    value: "01.08 – 01.17",
-    unit: "2027 年 1 月 · 北京时间",
-    note: "决赛前共 25 场次、150 局",
+    key: "matches",
+    label: "场次与局数",
+    value: "25 场 · 150 局",
+    unit: "决赛前总计",
+    note: "海选到总决赛共 7 个阶段",
   },
   {
-    key: "scale",
-    label: "参赛规模",
-    value: "320 队",
-    unit: "960 名首发",
-    note: "3 名首发 + 最多 1 名替补",
+    key: "squad",
+    label: "战队构成",
+    value: "3 + 1",
+    unit: "首发 + 替补",
+    note: "每人限报一队，账号高于 100 级",
   },
   {
     key: "prize",

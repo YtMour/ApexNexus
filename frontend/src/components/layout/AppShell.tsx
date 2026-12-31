@@ -27,7 +27,7 @@ import { toast } from "sonner";
 
 import { LiveDot } from "@/components/hud";
 import { cupPath, cupTitle } from "@/features/worlds-edge/event";
-import cupLogo from "@/features/worlds-edge/assets/logo.webp";
+import cupLogo from "@/features/worlds-edge/assets/brand-cup.webp";
 import { AnnouncementPopup } from "@/components/layout/AnnouncementPopup";
 import { InvitePopup } from "@/components/layout/InvitePopup";
 import { Button } from "@/components/ui/button";
@@ -388,7 +388,7 @@ function EvoFooter({ cupPage = false }: { cupPage?: boolean }) {
 function CupLink({ mobile = false }: { mobile?: boolean }) {
   return (
     <Link to={cupPath} className={mobile ? "flex min-h-[50px] items-center px-3" : "flex h-16 shrink-0 items-center px-2"}>
-      <img src={cupLogo} alt={cupTitle} width={mobile ? 110 : 104} height={35}
+      <img src={cupLogo} alt={cupTitle} width={mobile ? 116 : 128} height={36}
         className="-rotate-3 motion-safe:transition-transform motion-safe:hover:scale-105" />
     </Link>
   );

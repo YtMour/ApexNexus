@@ -173,8 +173,9 @@
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
-  /* 3:2 源图；窄屏换竖裁版本，尺寸写死防 CLS */
+  /* 3:2 源图；尺寸写死防 CLS。偏右取，让文字压在左侧暗雪坡上 */
   aspect-ratio: 3 / 2;
+  object-position: 58% 44%;
 }
 /* 三层压暗：顶部给吸顶导航留暗、左右收边、底部沉进页底 */
 .worlds-edge .hero::before {
@@ -190,10 +191,23 @@
   position: relative;
   z-index: 2;
   display: grid;
-  justify-items: center;
+  /* 文字占左侧一条，右列空着露城市高架；不再整块居中 */
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(0.9rem, 2vw, 1.6rem);
-  padding: clamp(4.5rem, 9vw, 8rem) clamp(1rem, 5vw, 3rem) clamp(2.6rem, 5vw, 4.4rem);
-  text-align: center;
+  inline-size: min(92%, 1340px);
+  margin-inline: auto;
+  padding: clamp(4.4rem, 8vw, 7rem) 0 clamp(2.4rem, 4.4vw, 3.8rem);
+}
+@media (min-width: 900px) {
+  .worlds-edge .hero-in {
+    grid-template-columns: minmax(0, 620px) minmax(0, 1fr);
+  }
+}
+.worlds-edge .hero-copy {
+  display: grid;
+  justify-items: start;
+  gap: clamp(0.7rem, 1.4vw, 1.15rem);
+  text-align: start;
 }
 .worlds-edge .eyebrow {
   display: inline-flex;
@@ -214,7 +228,7 @@
 }
 .worlds-edge .titlemark {
   position: relative;
-  inline-size: min(90%, 780px);
+  inline-size: min(100%, 620px);
 }
 .worlds-edge .titlemark img {
   display: block;
@@ -263,8 +277,8 @@
 .worlds-edge .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 0.8rem;
+  margin-block-start: 0.3rem;
 }
 
 /* 按钮：金为主、冰为辅 */
@@ -316,7 +330,7 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: 1px;
   margin: 0 auto;
-  inline-size: min(94%, 1080px);
+  inline-size: min(92%, 1340px);
   border: 1px solid var(--line-soft);
   border-radius: 12px;
   overflow: clip;
@@ -428,18 +442,114 @@
   }
 }
 
-/* ============================== 5. 容器与面板 ============================== */
+/* ============================== 5. 容器与章节骨架 ============================== */
+/* 波 P142.2：1120 容器 + 居中 h2 在 1600 屏两侧各留 240px 死白，废掉。
+   现在 1340 容器，章节走「左 sticky 说明栏 + 右满幅内容」两栏——照宣传册
+   04/05 那张分栏表的路子，标题不再居中，编号压在左边。 */
 .worlds-edge .wrap {
-  inline-size: min(94%, 1120px);
+  inline-size: min(92%, 1340px);
   margin-inline: auto;
 }
-.worlds-edge .wrap > section {
-  margin-block-start: clamp(2.6rem, 5vw, 4.6rem);
-  scroll-margin-top: 132px;
+.worlds-edge .wrap > .chapter {
+  margin-block-start: clamp(2.2rem, 4vw, 3.6rem);
+  scroll-margin-top: 128px;
 }
-.worlds-edge #facts {
-  scroll-margin-top: 88px;
+.worlds-edge .wrap > .chapter + .chapter {
+  position: relative;
+  padding-block-start: clamp(2rem, 3.6vw, 3.2rem);
 }
+/* 分隔线：左端一点金、往右渐隐进底色——硬一条灰线太像分割符 */
+.worlds-edge .wrap > .chapter + .chapter::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  block-size: 1px;
+  background: linear-gradient(90deg, #f6bd4a99, #3f86c473 26%, #2b5c8f4d 62%, transparent);
+}
+.worlds-edge .chapter {
+  display: grid;
+  gap: clamp(1.2rem, 2.4vw, 2.2rem);
+}
+@media (min-width: 1080px) {
+  .worlds-edge .chapter--split {
+    grid-template-columns: minmax(230px, 296px) minmax(0, 1fr);
+    align-items: start;
+  }
+  .worlds-edge .chapter--split > .chapter-aside {
+    position: sticky;
+    top: 128px;
+  }
+}
+.worlds-edge .chapter-aside {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-inline-size: 0;
+}
+.worlds-edge .chapter-head {
+  position: relative;
+  display: grid;
+  gap: 0.1rem;
+  padding-block-end: 0.9rem;
+}
+.worlds-edge .chapter-head::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  block-size: 2px;
+  background: linear-gradient(90deg, var(--gold), #c99a3c55 34%, transparent);
+}
+.worlds-edge .chapter-no {
+  font:
+    900 clamp(2.4rem, 4.4vw, 3.6rem)/0.86 Impact,
+    "Alibaba PuHuiTi", sans-serif;
+  letter-spacing: -0.03em;
+  color: transparent;
+  -webkit-text-stroke: 1px #f6bd4a73;
+  text-stroke: 1px #f6bd4a73;
+}
+@supports not (-webkit-text-stroke: 1px red) {
+  .worlds-edge .chapter-no {
+    color: #f6bd4a3d;
+  }
+}
+.worlds-edge .chapter-head h2 {
+  font-size: clamp(1.32rem, 1rem + 1.1vw, 2.05rem);
+  letter-spacing: 0.05em;
+  color: var(--ice-hi);
+  text-shadow: 0 0 22px #2f9adba8;
+}
+.worlds-edge .subline {
+  margin: 0.25em 0 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  letter-spacing: 0.04em;
+}
+.worlds-edge .chapter-body {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-inline-size: 0;
+}
+.worlds-edge .chapter-note {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: #0b2b4a70;
+}
+.worlds-edge .chapter-note h3 {
+  color: var(--ice);
+  font: var(--display);
+  font-size: 0.84rem;
+  letter-spacing: 0.14em;
+}
+.worlds-edge .chapter-note h3:not(:first-child) {
+  margin-block-start: 0.3rem;
+}
+
+/* ============================== 6. 面板 ============================== */
 
 /* 金线折角面板：::before 画 1px 描边（clip-path 会吃掉 border） */
 .worlds-edge .paper {
@@ -476,7 +586,7 @@
 .worlds-edge .facts {
   display: grid;
   gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 236px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 224px), 1fr));
 }
 .worlds-edge .fact {
   container-type: inline-size;
@@ -566,12 +676,36 @@
   color: var(--gold);
 }
 
-/* 赛程：宽屏是真 table，窄屏用 data-label 堆成卡 */
+/* 赛程：宽屏真 table + sticky 表头，窄屏堆成卡。
+   wrapper 拿 overflow 与 container-type——表在自己的宽度里适配，不看视口。 */
+.worlds-edge .tablewrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  border-radius: 10px;
+}
+.worlds-edge .tablewrap:focus-visible {
+  outline: 3px solid var(--ice);
+  outline-offset: 3px;
+}
 .worlds-edge .stages {
   inline-size: 100%;
+  min-inline-size: 720px;
   border-collapse: separate;
   border-spacing: 0 6px;
   font-size: 0.95rem;
+}
+.worlds-edge .stages thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: var(--ink-800);
+}
+.worlds-edge .stages tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: #0d2a47;
 }
 .worlds-edge .stages caption {
   position: absolute;
@@ -602,6 +736,18 @@
   font: var(--num);
   color: var(--gold);
   white-space: nowrap;
+}
+/* 阶段名列给足宽度，「淘汰赛·败者组次轮」不再折两行 */
+.worlds-edge .stages tbody td:nth-child(2) {
+  min-inline-size: 12rem;
+}
+.worlds-edge .stages tbody td .phase {
+  white-space: nowrap;
+}
+@media (max-width: 1180px) {
+  .worlds-edge .stages tbody td .phase {
+    white-space: normal;
+  }
 }
 .worlds-edge .stages tbody th time {
   display: block;
@@ -693,8 +839,7 @@
 /* 名次分 + 地图轮换 */
 .worlds-edge .points {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(52px, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
   margin: 0;
   padding: 0;
@@ -758,8 +903,20 @@
 .worlds-edge .prize {
   display: grid;
   gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  /* 冠军占更宽的一列——不是三张一样大的卡横过去 */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   align-items: stretch;
+}
+@media (min-width: 760px) {
+  .worlds-edge .prize {
+    grid-template-columns: 1.5fr 1fr 1fr;
+  }
+  .worlds-edge .tier--gold {
+    padding-block: 2rem;
+  }
+  .worlds-edge .tier--gold strong {
+    font-size: clamp(2.2rem, 1.4rem + 3vw, 3.4rem);
+  }
 }
 .worlds-edge .tier {
   container-type: inline-size;
@@ -858,42 +1015,53 @@
 }
 
 /* ============================== 9. 参赛须知 ============================== */
-.worlds-edge .rules {
+/* 六张等宽卡改成「左标签 + 右内容」的条目表，照宣传册 05 那张参赛须知。
+   行与行之间只留 1px 缝，缝色就是线色——不再一排圆角盒子。 */
+.worlds-edge .rulebook {
   display: grid;
-  gap: 0.8rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 1px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.worlds-edge .rules li {
-  container-type: inline-size;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.2rem 0.9rem;
-  padding: 1rem 1.1rem;
-  border: 1px solid var(--line-soft);
   border-radius: 12px;
-  background: #0b2b4a66;
+  overflow: clip;
+  background: var(--line-soft);
 }
-.worlds-edge .rules img {
-  grid-row: span 2;
-  inline-size: 46px;
-  block-size: 46px;
-  object-fit: contain;
-  filter: drop-shadow(0 3px 6px #02101ecc);
+.worlds-edge .rulebook li {
+  display: grid;
+  gap: 0.3rem 1.4rem;
+  padding: 1rem 1.15rem;
+  background: #0b2b4a;
 }
-.worlds-edge .rules h3 {
-  align-self: center;
-  font-size: 1.02rem;
+.worlds-edge .rulebook li:nth-child(even) {
+  background: #0d2f52;
+}
+@container (min-width: 640px) {
+  .worlds-edge .rulebook li {
+    grid-template-columns: 11rem minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.worlds-edge .rulebook h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  font-size: 1rem;
   color: var(--ice-hi);
   letter-spacing: 0.05em;
 }
-.worlds-edge .rules p {
+.worlds-edge .rulebook img {
+  inline-size: 34px;
+  block-size: 34px;
+  flex: none;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px #02101ecc);
+}
+.worlds-edge .rulebook p {
   margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
-  line-height: 1.8;
+  font-size: 0.92rem;
+  line-height: 1.85;
 }
 .worlds-edge .signup-rules {
   display: grid;
@@ -1006,20 +1174,30 @@
   letter-spacing: 0.16em;
 }
 .worlds-edge .sponsors img {
-  inline-size: clamp(88px, 12vw, 138px);
-  block-size: auto;
-  opacity: 0.86;
+  inline-size: clamp(96px, 11vw, 146px);
+  block-size: clamp(34px, 4vw, 46px);
+  object-fit: contain;
+  opacity: 0.88;
   transition:
     opacity 0.2s,
     filter 0.2s;
+}
+/* Pulsar 官方标是黑字，深底上反相成白；EPZ 与致动本身是彩色/白字，不动 */
+.worlds-edge .sponsors .sponsor--mono {
+  filter: brightness(0) invert(1);
+}
+@media (hover: hover) {
+  .worlds-edge .sponsors li:hover .sponsor--mono {
+    filter: brightness(0) invert(1) drop-shadow(0 0 12px #7fd8f5aa);
+  }
 }
 .worlds-edge .sponsors li:hover img {
   opacity: 1;
   filter: drop-shadow(0 0 12px #7fd8f5aa);
 }
-/* EVO 方标比长条致动标窄，单独给宽度免得被拉扁 */
-.worlds-edge .sponsors .sponsors-mark:has(img[alt^="Evo"]) img {
-  inline-size: clamp(56px, 6vw, 72px);
+/* EVO 方标接近正方形，单独给高度免得被压扁 */
+.worlds-edge .sponsors li:has(img[alt^="Evo"]) img {
+  inline-size: clamp(40px, 4.4vw, 52px);
 }
 .worlds-edge .sponsors .sponsors-text {
   padding-block: 0.5rem;
@@ -1658,6 +1836,9 @@
     top: 56px;
     inline-size: 96%;
   }
+  .worlds-edge .wrap {
+    inline-size: 94%;
+  }
   /* 赛程表转卡片堆 */
   .worlds-edge .stages thead {
     position: absolute;
@@ -1741,16 +1922,18 @@
     flex-direction: column;
     text-align: center;
   }
-  .worlds-edge .rules li {
+  .worlds-edge .rulebook li {
     grid-template-columns: 1fr;
   }
-  .worlds-edge .rules img {
-    grid-row: auto;
-    inline-size: 40px;
-    block-size: 40px;
+  .worlds-edge .rulebook h3 img {
+    inline-size: 28px;
+    block-size: 28px;
   }
-  .worlds-edge .wrap > section {
-    scroll-margin-top: 116px;
+  .worlds-edge .wrap > .chapter {
+    scroll-margin-top: 112px;
+  }
+  .worlds-edge .chapter-no {
+    font-size: 2.2rem;
   }
 }
 @media (max-width: 400px) {
@@ -1777,10 +1960,10 @@
         translate: 0 0;
       }
     }
-    .worlds-edge .wrap > section > .paper,
-    .worlds-edge .wrap > section > .facts > .fact,
-    .worlds-edge .wrap > section > .cup-schedule > *,
-    .worlds-edge .band {
+    .worlds-edge .chapter-body > .paper,
+    .worlds-edge .chapter-body > .facts > .fact,
+    .worlds-edge .chapter-body > .prize > .tier,
+    .worlds-edge .chapter-body > .cup-schedule > * {
       animation: cup-rise auto linear both;
       animation-timeline: view();
       animation-range: entry 0% entry 60%;
