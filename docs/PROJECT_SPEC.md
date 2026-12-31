@@ -3,7 +3,7 @@
 | 项 | 内容 |
 | --- | --- |
 | 项目名称 | ApexNexus（EVO CUP · Apex 枢纽） |
-| 文档版本 | v35.33.4 / 随代码同步（波 P143.1：杯赛子导航重做 + 演示数据折叠审计 + P143 界面重铸 + P142 拆 cup-checkin 同版带） |
+| 文档版本 | v35.33.5 / 随代码同步（P144 CI 提速 + P143.x 界面重铸同版带） |
 | 状态 | 生产运行（evo.apexcup.xyz，v35.17.19）；277 路由 · 71 张 AutoMigrate 表 · 33 权限键 · 47 个 SQL 迁移 · 25 个后台页 |
 | 技术栈 | React 19 + TypeScript + Vite 6 + Tailwind CSS 4 / Go 1.26 + Gin + GORM / PostgreSQL 16 + Redis 7 |
 | 部署形态 | Docker Compose（web + api + postgres + redis）+ Updater 自更新守护进程，冷门高位端口 |
@@ -241,6 +241,7 @@ ApexNexus 是面向 Apex 玩家的**社区赛报名、小队集结与自动化�
 166. EP 记录子页 + 发放量审计（波 P141 · v35.32.8）：`service/ep_records.go`——EPRecords（ep_entries 翻查 + join 用户/赛事 + 搜索过滤分页）+ EPAudit（净发/条数/结算场数/总局数/每局净发/手动 + 每场账含结算次数与末次倍率 + 收 EP 前 10）；路由 /admin/ep/records|audit；前端 EPRecordsPanel 五 tab 之五（审计卡 + 每场账 + 账号表 + 流水表）。流水两路 kind：settlement（key event:赛事:版本:账号，delta 对上一版本 points）+ manual（key manual:requestID）；幂等靠 key 唯一 + changed=false 冲突。P141.1 补：manual 行 reference 是请求编号（赛事名只在原因前缀「赛事名」手动发放：… 里），EPRecords 扫后从原因补 tournamentTitle；操作人独立列。P141.2 补：grantTitleFromReason 按 reason[3:] 起切（「 三字节）；sourceLabel 按 kind 分——结算吃赛事名、手动吃操作人；EPAudit 每场账分组键 CASE（结算 reference / 手动原因赛事名 / 无赛事名归「手动发放（无赛事）」）。
 167. 逐局 "-" 与总表 0 同义（波 P141.3 · v35.33.1）：23732 金属杯 #1 导入被拒——overstat 核对的 wrong 名单第三源 statsEqual 比 DamageTaken/DmgDiff 两个指针列：逐局表没人挨打的列写 "-"（nil），总表聚合写 0，optionalEqual 判 nil ≠ ptr(0)。改零即零：任一侧 nil 或 0 都算无观测。真解析器跑十份文件 19 队 59 人 8 局干净过。
 168. 拆 /cup-checkin 收集页（波 P142 · v35.33.2）：世界尽头杯战队报名收集页退役——队长改站点自注册。只清界面：App.tsx 两条路由 + lazyPage 摘除，删 CupCheckin.tsx / CupCheckinSubmissions.tsx / checkin.css。后端 /api/cup/checkin 四路由 + cup_entries 全留（历史提交、队列查、CSV 导出还在）。
+169. CI 提速（波 P144 · v35.33.5）：release.yml api/web 镜像 needs 改 [version-gate]（构建看 gate），manifest 收 api+web+e2e+四测试 job（部署看 manifest）——关键路径 10m46 → ~5m30；ci.yml push branches [main] 回挂预检 + api-e2e 起栈前 docker login GHCR（私仓 :latest）+ permissions packages:read。
 
 
 

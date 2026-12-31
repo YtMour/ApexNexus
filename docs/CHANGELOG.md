@@ -1,5 +1,13 @@
 # ApexNexus 更新记录
 
+## v35.33.5 — 波 P144：CI 提速——镜像脱离测试 gate + push 预检（2027-01-01）
+
+PATCH：release 一趟 10m46，关键路径全串在测试后面。镜像是纯构建，正确性靠测试不靠构建顺序。
+
+- **release.yml**：api/web 镜像 needs 从五个 gate/test 改 [version-gate]（构建看 gate）；manifest 收 api+web+e2e+四个测试 job 全绿才写 release.json（部署看 manifest，deploy-prod 手动触发读它）——坏 tag 配镜像但不部署，人肉 gate 还在。关键路径 10m46 → ~5m30。
+- **ci.yml**：push branches [main] 回挂预检（波 O 的邮件噪音按老办法 UI 关通知）；api-e2e 起栈前 docker login GHCR + permissions packages:read——私仓 :latest 不登录拉不动，首跑 10 秒死在这。
+- **实测**：push 预检三 job 全绿（前端 60s / 后端 115s / compose e2e）；release 新关键路径下一趟 tag 实测。
+
 ## v35.33.4 — 波 P143.1：子导航重做 + 演示数据折叠审计（2027-01-01）
 
 - **页内子导航重做**：原来是一条 1120 宽药丸，7 个链接只占左半，右边 400px 空着——用户点名「右侧有很大空白，观感不好」。现在宽度跟内容区对齐（1340），每项 `flex: 1 1 0` 均分 + `li + li` 竖线分隔，圆角 999px→12px（药丸放在满宽条上本来就不对）。右端补一块 `02 / 07` 进度：`aria-hidden` 的装饰块，从 IntersectionObserver 的 active 反查 `cupSections` 编号，既填空白又告诉读者读到第几章。当前章三个线索——底色渐变 + 顶边 2px 金 + 编号点亮，不靠颜色单独表意（WCAG 1.4.1）。每项前面挂 `01`–`07` 描边编号，跟章节大编号同源。≤900px 回落横滚、进度块让位。
