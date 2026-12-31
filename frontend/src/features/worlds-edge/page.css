@@ -1066,7 +1066,9 @@
 .worlds-edge .podium {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1.24fr 1fr;
+  /* minmax(0, …)：1fr 的默认最小值是 min-content，「另加鼠标 / 鼠标垫 /
+     手柄各 1 只」那行会把列撑破纸卡。0 下限才让 fr 真的按剩余空间分。 */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.24fr) minmax(0, 1fr);
   align-items: end;
   gap: clamp(0.45rem, 1vw, 0.75rem);
   padding-block-end: 12px;
@@ -1083,6 +1085,7 @@
   position: relative;
   display: grid;
   justify-items: center;
+  min-inline-size: 0;
   gap: 0.3rem;
   padding: 1rem 0.7rem 1.1rem;
   border: 1px solid var(--line-soft);
@@ -1096,7 +1099,7 @@
   margin-block-start: -1.1rem;
   padding-block: 1.5rem 1.3rem;
   border-color: #e0b45aa8;
-  background: linear-gradient(180deg, #59420f, #241a05 88%);
+  background: linear-gradient(180deg, #6b5015, #2b1f06 88%);
   box-shadow:
     inset 0 1px 0 #ffffff1f,
     0 0 0 1px #f6bd4a2e,
@@ -1113,27 +1116,9 @@
 .worlds-edge .tier--bronze {
   grid-column: 3;
 }
-.worlds-edge .tier-laurels {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-}
-/* 右支镜像左支，两支朝外张 */
-.worlds-edge .tier-laurels > .laurel:last-child {
-  scale: -1 1;
-}
-/* 桂冠：四片叶沿弧排，左右各一支。冠军那支亮一档 */
-.worlds-edge .tier .laurel {
-  inline-size: clamp(46px, 5.4vw, 66px);
-  block-size: auto;
-  color: #b98c3a;
-}
-.worlds-edge .tier--gold .laurel {
-  color: var(--gold-hi);
-}
-.worlds-edge .tier--bronze .laurel {
-  color: #a8763f;
+/* 台子顶部的名次徽章 */
+.worlds-edge .tier-place {
+  justify-self: center;
 }
 .worlds-edge .tier-place {
   padding: 0.16em 0.75em;
@@ -1147,15 +1132,17 @@
 }
 .worlds-edge .tier strong {
   font: var(--num);
-  font-size: clamp(1.35rem, 1rem + 1.2vw, 1.95rem);
+  font-size: clamp(1.2rem, 0.95rem + 1vw, 1.8rem);
   line-height: 1.1;
   color: #dceaff;
+  white-space: nowrap;
 }
 .worlds-edge .tier-note {
   color: var(--muted);
   font-size: 0.72rem;
   line-height: 1.5;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 .worlds-edge .tier strong i {
   margin-inline-start: 0.15em;
@@ -1179,7 +1166,7 @@
 }
 .worlds-edge .tier--gold strong {
   color: var(--gold-hi);
-  font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.4rem);
+  font-size: clamp(1.5rem, 1.1rem + 1.4vw, 2.1rem);
 }
 .worlds-edge .tier--bronze strong {
   color: #f0b98a;

@@ -1,5 +1,10 @@
 # ApexNexus 更新记录
 
+## v35.33.5 — 波 P143.7：奖台列宽治溢出 + 删桂冠（2027-01-01）
+
+- **溢出**：`.podium` 的列写 `1fr 1.24fr 1fr`——grid 的 `1fr` 默认是 `minmax(auto, 1fr)`，最小值取 min-content。「另加鼠标 / 鼠标垫 / 手柄各 1 只」那行把列撑破纸卡，季军的「元」被切到卡外。改 `minmax(0, 1fr) minmax(0, 1.24fr) minmax(0, 1fr)`，0 下限 fr 才真按剩余空间分。`.tier` 补 `min-inline-size: 0`，金额 `white-space: nowrap`，note 缩成「另含实物奖品」——三档各写一遍同一句话本来就是冗余，实物明细在下面的赞助卡里。`.podium` 的 `scrollWidth - clientWidth` 1600 与 390 两档都归零。
+- **删桂冠**：`.tier-laurels` 那两支 SVG 月桂枝撤掉，只留名次徽章。0.571 斜切的折角框已经是这一版的形状语言，台子上再挂两支金色弧枝是第二套装饰。`Laurel` 组件与四条 `.laurel` 规则一起走。冠军台底色从 `#59420f` 提到 `#6b5015`。
+
 ## v35.33.5 — 波 P143.6：折角复用 EVO 皮 0.571 斜切（2027-01-01）
 
 - **斜切比例复用 EVO 皮**：45° 是宣传册那种等腰切口，站点 EVO 皮一直用的是 `bevel × 0.571`（index.css 的 `.evo-slant-right` / `.evo-slant-left`）。杯页折角改成同一套：`--bevel: 40px`、`--bevel-x: calc(var(--bevel) * 0.571)`，多边形收进 `--corner-frame` 一个变量。`.paper` 与 `.sponsor-card` 的 `border-radius` 归零——EVO 皮 0 圆角，形状全靠斜边。

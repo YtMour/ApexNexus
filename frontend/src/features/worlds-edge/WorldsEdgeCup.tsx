@@ -326,23 +326,6 @@ function Stages() {
 
 /* ---------------------------------- 奖池 --------------------------------- */
 
-/** 桂冠：四片叶沿弧排的一支，左右各镜像一支。SVG 直接进 JSX。 */
-function Laurel() {
-  return (
-    <svg className="laurel" viewBox="0 0 44 26" aria-hidden focusable="false">
-      <g fill="currentColor">
-        {/* 主枝：一条从右上扫到左下的弧 */}
-        <path d="M42.5 2.4C31 3.6 19.5 8.6 11.4 17.6c-2.1 2.3-3.3 4.6-3.9 6.9l2.3.5c.6-2 1.6-3.9 3.4-5.9 7.7-8.6 18.6-13.3 29.6-14.5z" />
-        {/* 四片朝内的水滴叶，沿枝分布 */}
-        <path d="M13.6 18.9c2.9-3.5 6.9-5.6 11-6-1.6 4-5.4 6.9-11 6z" />
-        <path d="M19 13.4c2.9-3.5 6.9-5.6 11-6-1.6 4-5.4 6.9-11 6z" />
-        <path d="M25.4 8.6c2.9-3.3 6.7-5.3 10.6-5.7-1.5 3.9-5.2 6.6-10.6 5.7z" />
-        <path d="M32.4 4.6c2.6-2.6 5.9-4.1 9.3-4.4-1.3 3.4-4.6 5.7-9.3 4.4z" />
-      </g>
-    </svg>
-  );
-}
-
 function Prize() {
   return (
     <Chapter id="prize" no="03" title="奖金与奖品" sub="现金奖池 3,150 元 · 前十均有奖金">
@@ -357,11 +340,7 @@ function Prize() {
           <div className="podium">
             {cupPrizes.map((p) => (
               <article className={`tier tier--${p.tier}`} key={p.place}>
-                <span className="tier-laurels" aria-hidden>
-                  <Laurel />
-                  <span className="tier-place">{p.place}</span>
-                  <Laurel />
-                </span>
+                <span className="tier-place">{p.place}</span>
                 <strong>
                   {p.amount}
                   <i>{p.unit}</i>

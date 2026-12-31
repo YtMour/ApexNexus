@@ -147,9 +147,9 @@ export const cupPoints = [
 
 /** 奖金档位。 */
 export const cupPrizes = [
-  { place: "冠军", amount: "1,200", unit: "元", tier: "gold" as const, note: "另加鼠标 / 鼠标垫 / 手柄各 1 只" },
-  { place: "亚军", amount: "800", unit: "元", tier: "silver" as const, note: "另加鼠标 / 鼠标垫 / 手柄各 1 只" },
-  { place: "季军", amount: "600", unit: "元", tier: "bronze" as const, note: "另加鼠标 / 鼠标垫 / 手柄各 1 只" },
+  { place: "冠军", amount: "1,200", unit: "元", tier: "gold" as const, note: "另含实物奖品" },
+  { place: "亚军", amount: "800", unit: "元", tier: "silver" as const, note: "另含实物奖品" },
+  { place: "季军", amount: "600", unit: "元", tier: "bronze" as const, note: "另含实物奖品" },
 ];
 
 /** 4 名之后的奖金。 */
