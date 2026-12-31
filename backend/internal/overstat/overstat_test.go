@@ -116,3 +116,21 @@ func TestParseWithoutGames(t *testing.T) {
 		t.Fatalf("应提醒有偏差，got %v", notes)
 	}
 }
+
+// TestOptionalEqualZeroIsDash 波 P141.3：逐局表 "-"（nil）与总表聚合 0 同义。
+func TestOptionalEqualZeroIsDash(t *testing.T) {
+	zero := 0
+	five := 5
+	if !optionalEqual(nil, &zero) || !optionalEqual(&zero, nil) {
+		t.Fatal("nil 与 0 应判等")
+	}
+	if !optionalEqual(nil, nil) || !optionalEqual(&zero, &zero) {
+		t.Fatal("nil/nil 与 0/0 应判等")
+	}
+	if optionalEqual(nil, &five) || optionalEqual(&five, nil) {
+		t.Fatal("nil 与 5 不该判等")
+	}
+	if !optionalEqual(&five, &five) || optionalEqual(&five, &zero) {
+		t.Fatal("5/5 等、5/0 不等")
+	}
+}

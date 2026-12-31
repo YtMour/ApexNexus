@@ -313,8 +313,11 @@ func statsEqual(a, b Stats) bool {
 }
 
 func optionalEqual(a, b *int) bool {
+	// 波 P141.3：nil（逐局表的 "-"）和 0 是一回事——总表把没人挨打的列聚合
+	// 成 0，逐局表写 "-"。23732 金属杯 #1 就卡在这：五个人的逐局 Damage Taken
+	// 全 "-"、总表 0，旧实现 nil ≠ ptr(0) 判成对不上，整场导入被拒。
 	if a == nil || b == nil {
-		return a == nil && b == nil
+		return (a == nil || *a == 0) && (b == nil || *b == 0)
 	}
 	return *a == *b
 }

@@ -3,7 +3,7 @@
 | 项 | 内容 |
 | --- | --- |
 | 项目名称 | ApexNexus（EVO CUP · Apex 枢纽） |
-| 文档版本 | v35.33.0 / 随代码同步（P141.2 来源列操作人 + P141/P140.1/P140/P139/P138 同版带） |
+| 文档版本 | v35.33.1 / 随代码同步（P141.3 "-" 与 0 同义 + P141/P140.1/P140/P139/P138 同版带） |
 | 状态 | 生产运行（evo.apexcup.xyz，v35.17.19）；277 路由 · 71 张 AutoMigrate 表 · 33 权限键 · 47 个 SQL 迁移 · 25 个后台页 |
 | 技术栈 | React 19 + TypeScript + Vite 6 + Tailwind CSS 4 / Go 1.26 + Gin + GORM / PostgreSQL 16 + Redis 7 |
 | 部署形态 | Docker Compose（web + api + postgres + redis）+ Updater 自更新守护进程，冷门高位端口 |
@@ -239,6 +239,7 @@ ApexNexus 是面向 Apex 玩家的**社区赛报名、小队集结与自动化�
 164. 赛点制定冠不挡 EP 发放（波 P140 · v35.32.6）：evo-1-3718 事故——赛点制冠军第 5 局到线、积分榜冻结第 5 局，EP 预览拿冻结榜核局数（5≠6）早退 → 行空 / 匹配 0 / 发放键死。`scoring.Options.NoFreeze`（定冠不 break，累计到末局）+ `ComputeStandingsFull`（EP / 重排预览吃全局榜；展示口径走默认冻结）；previewEP 局数不一致降级 `EPIssue.Warn` 只提示不挡；三道闸（逐局早退 / sourceFingerprint / canConfirm）改 hasBlockingIssue。前端横幅 warn 灰字 + 「提示」chip。测试 TestComputeNoFreeze。
 165. 冠军队收工局不折 EP（波 P140.1 · v35.32.7）：epAward 分母原为全场局数 p.Played——冠军队第 5 把定冠收工、全队出场 5/6 被折成 5/6（360 → 300）。fillRows 现算 teamGames（队出场局数）当分母：5/5 拿满 base，队打 6 局他出场 5 的板凳席才折。测试 TestEpAwardDenominatorIsTeamGames。
 166. EP 记录子页 + 发放量审计（波 P141 · v35.32.8）：`service/ep_records.go`——EPRecords（ep_entries 翻查 + join 用户/赛事 + 搜索过滤分页）+ EPAudit（净发/条数/结算场数/总局数/每局净发/手动 + 每场账含结算次数与末次倍率 + 收 EP 前 10）；路由 /admin/ep/records|audit；前端 EPRecordsPanel 五 tab 之五（审计卡 + 每场账 + 账号表 + 流水表）。流水两路 kind：settlement（key event:赛事:版本:账号，delta 对上一版本 points）+ manual（key manual:requestID）；幂等靠 key 唯一 + changed=false 冲突。P141.1 补：manual 行 reference 是请求编号（赛事名只在原因前缀「赛事名」手动发放：… 里），EPRecords 扫后从原因补 tournamentTitle；操作人独立列。P141.2 补：grantTitleFromReason 按 reason[3:] 起切（「 三字节）；sourceLabel 按 kind 分——结算吃赛事名、手动吃操作人；EPAudit 每场账分组键 CASE（结算 reference / 手动原因赛事名 / 无赛事名归「手动发放（无赛事）」）。
+167. 逐局 "-" 与总表 0 同义（波 P141.3 · v35.33.1）：23732 金属杯 #1 导入被拒——overstat 核对的 wrong 名单第三源 statsEqual 比 DamageTaken/DmgDiff 两个指针列：逐局表没人挨打的列写 "-"（nil），总表聚合写 0，optionalEqual 判 nil ≠ ptr(0)。改零即零：任一侧 nil 或 0 都算无观测。真解析器跑十份文件 19 队 59 人 8 局干净过。
 
 
 
