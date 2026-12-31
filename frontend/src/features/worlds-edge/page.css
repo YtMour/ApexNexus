@@ -1286,28 +1286,48 @@
   position: relative;
   z-index: 1;
 }
-.worlds-edge .sponsor-card-head {
+/* 产品图位：固定 16/10 的坑，图后面补进来直接换 src，卡片高度不跳 */
+.worlds-edge .sponsor-media {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  margin: -0.2rem -0.2rem 0.15rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 0;
+  background:
+    radial-gradient(120% 100% at 50% 0, #123c64, transparent 72%),
+    #061a2c;
+  overflow: hidden;
+}
+.worlds-edge .sponsor-media img {
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: 72%;
+  max-block-size: 46%;
+  object-fit: contain;
+}
+/* Pulsar 官方标是黑字，深蓝底上反相成白；致动本身是白标、EPZ 是绿字，不动 */
+.worlds-edge .sponsor-media .sponsor-logo--mono {
+  filter: brightness(0) invert(1);
+}
+.worlds-edge .sponsor-wordmark {
+  color: var(--paper);
+  font: var(--display);
+  font-size: clamp(1.1rem, 1.6vw, 1.5rem);
+  letter-spacing: 0.22em;
+}
+.worlds-edge .sponsor-line {
   display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding-block-end: 0.6rem;
+  align-items: baseline;
+  gap: 0.7rem;
+  padding-block-end: 0.5rem;
   border-block-end: 1px solid #c99a3c4d;
 }
 .worlds-edge .sponsor-brand {
-  display: flex;
-  align-items: center;
-  min-inline-size: 0;
-}
-.worlds-edge .sponsor-brand img {
-  inline-size: auto;
-  block-size: 26px;
-  object-fit: contain;
-}
-.worlds-edge .sponsor-brand b {
-  color: var(--paper);
+  color: var(--muted);
   font: var(--display);
-  font-size: 1.02rem;
-  letter-spacing: 0.18em;
+  font-size: 0.84rem;
+  letter-spacing: 0.16em;
 }
 /* 数量徽章：右上角金块 */
 .worlds-edge .sponsor-count {
@@ -1346,49 +1366,6 @@
   margin: 0;
   color: var(--gold);
   font-size: 0.88rem;
-}
-.worlds-edge .sponsor-models {
-  display: grid;
-  gap: 0.4rem;
-  margin: 0.2rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-.worlds-edge .sponsor-models li {
-  display: grid;
-  gap: 0.1rem;
-  padding: 0.5rem 0.65rem;
-  border: 1px solid var(--line-soft);
-  border-radius: 0;
-  background: #04121f66;
-}
-.worlds-edge .sponsor-models b {
-  color: var(--ice-hi);
-  font: var(--display);
-  font-size: 0.9rem;
-}
-.worlds-edge .sponsor-models span {
-  color: var(--muted);
-  font-size: 0.84rem;
-  line-height: 1.7;
-}
-.worlds-edge .sponsor-perk,
-.worlds-edge .sponsor-spec {
-  margin: 0;
-  padding: 0.6rem 0.7rem;
-  border-radius: 0;
-  font-size: 0.85rem;
-  line-height: 1.8;
-}
-.worlds-edge .sponsor-perk {
-  border: 1px solid #c99a3c59;
-  background: #2a220a66;
-  color: #ffe293;
-}
-.worlds-edge .sponsor-spec {
-  border: 1px solid var(--line-soft);
-  background: #04121f66;
-  color: var(--muted);
 }
 .worlds-edge .sponsors-note {
   margin-block-start: 1rem;

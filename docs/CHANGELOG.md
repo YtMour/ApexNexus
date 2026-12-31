@@ -1,5 +1,14 @@
 # ApexNexus 更新记录
 
+## v35.33.6 — 波 P143.10：赞助卡做减法 + 图片位（2027-01-01）
+
+四张卡各带 models 候选清单 + spec 参数 + perk 长文，一张三段字、高度还各不一样，`.sponsors-grid` 被最高的那张撑开，纸卡下半截空着。产品图后面补，现在只留图片位 + 品名 + 数量 + 发给谁。
+
+- **数据减法**：`cupSponsors` 从「brand / mark / item / count / pick / who / models[] / spec / perk」砍到六个字段。`.sponsor-models` / `.sponsor-perk` / `.sponsor-spec` 三段 CSS 一起走。
+- **图片位**：`.sponsor-media` 是 `aspect-ratio: 16/10` 的固定坑，logo 先占着（`max-block-size: 46%` 居中），后面补产品图直接换 `src`，卡片高度不跳。WALLHACK 没有 logo 素材，落 `.sponsor-wordmark` 字标。
+- **Pulsar 反相**：官方标是黑字，深蓝底上看不清，`.sponsor-logo--mono` 走 `brightness(0) invert(1)`。致动本身是白标、EPZ 是绿字，不动。
+- 品牌名与数量徽章合成一行 `.sponsor-line`，下面压一道金线。「实物奖品」那句副题收成「四家金主，实物奖品共 12 件。」
+
 ## v35.33.5 — 波 P143.9：流式宽度 + 三档断点 + 入场动效（2027-01-01）
 
 用户两条：大分辨率与小分辨率的区别要有自适应；界面太生硬，缺淡入淡出。

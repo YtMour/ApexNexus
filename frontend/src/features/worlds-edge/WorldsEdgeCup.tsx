@@ -359,36 +359,27 @@ function Prize() {
 
       <div className="paper">
         <h3>实物奖品</h3>
-        <p className="cup-sub">四家金主，实物奖品共 12 件。成绩核定后主办方私信获奖队长。</p>
+        <p className="cup-sub">四家金主，实物奖品共 12 件。</p>
         <div className="sponsors-grid">
           {cupSponsors.map((sp) => (
             <article className="sponsor-card" key={sp.brand}>
-              <header className="sponsor-card-head">
-                <span className="sponsor-brand">
-                  {sp.mark === "pulsar" && <img src={sponsorPulsar} alt={sp.brand} width={640} height={220} loading="lazy" />}
-                  {sp.mark === "zd" && <img src={zdMark} alt={sp.brand} width={620} height={191} loading="lazy" />}
-                  {sp.mark === "epz" && <img src={sponsorEpz} alt={sp.brand} width={560} height={175} loading="lazy" />}
-                  {sp.mark === null && <b>{sp.brand}</b>}
-                </span>
+              <span className="sponsor-media">
+                {sp.mark === "pulsar" && (
+                  <img className="sponsor-logo--mono" src={sponsorPulsar} alt={sp.brand} width={640} height={220} loading="lazy" />
+                )}
+                {sp.mark === "zd" && <img src={zdMark} alt={sp.brand} width={620} height={191} loading="lazy" />}
+                {sp.mark === "epz" && <img src={sponsorEpz} alt={sp.brand} width={560} height={175} loading="lazy" />}
+                {sp.mark === null && <b className="sponsor-wordmark">{sp.brand}</b>}
+              </span>
+              <div className="sponsor-line">
+                <span className="sponsor-brand">{sp.brand}</span>
                 <span className="sponsor-count">{sp.count}</span>
-              </header>
+              </div>
               <h4>
                 {sp.item}
                 {sp.pick && <em>{sp.pick}</em>}
               </h4>
               <p className="sponsor-who">{sp.who}</p>
-              {"models" in sp && (
-                <ul className="sponsor-models">
-                  {sp.models.map((m) => (
-                    <li key={m.name}>
-                      <b>{m.name}</b>
-                      <span>{m.note}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {"perk" in sp && <p className="sponsor-perk">{sp.perk}</p>}
-              {"spec" in sp && <p className="sponsor-spec">{sp.spec}</p>}
             </article>
           ))}
         </div>
