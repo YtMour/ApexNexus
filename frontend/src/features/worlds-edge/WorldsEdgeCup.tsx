@@ -9,11 +9,12 @@ import {
   cupCrew,
   cupEdition,
   cupFacts,
-  cupGifts,
   cupMaps,
   cupPoints,
+  cupPrizeNotes,
   cupPrizeTail,
   cupPrizes,
+  cupSponsors,
   cupRules,
   cupSections,
   cupSignupChecklist,
@@ -130,12 +131,9 @@ function Hero({ onCta, ctaLabel }: { onCta: () => void; ctaLabel: string }) {
           fetchPriority="high"
           decoding="async"
         />
-      </div>
-      {/* 左右各一件装饰，不 repeat——左边冰塔右边火山 */}
-      <span className="hero-wing hero-wing--l" aria-hidden />
-      <span className="hero-wing hero-wing--r" aria-hidden />
-
-      <div className="hero-in">
+        {/* 内容住在 media 里，absolute inset:0 才对得上图的垂直中心——
+            挂在 hero 下会被数据条与底部留白拉偏 150px */}
+        <div className="hero-in">
         <div className="hero-copy">
           <p className="eyebrow">
             世界尽头电竞俱乐部 <b>×</b> Evo 玩家社区
@@ -156,8 +154,13 @@ function Hero({ onCta, ctaLabel }: { onCta: () => void; ctaLabel: string }) {
               <span>看赛程</span>
             </a>
           </div>
+          </div>
         </div>
       </div>
+
+      {/* 左右各一件装饰，不 repeat——左边冰塔右边火山 */}
+      <span className="hero-wing hero-wing--l" aria-hidden />
+      <span className="hero-wing hero-wing--r" aria-hidden />
 
       <dl className="hero-strip">
         <div>
@@ -342,29 +345,69 @@ function Prize() {
         </div>
       </div>
 
-      <div className="prize">
-        {cupPrizes.map((p) => (
+      {/* 领奖台：三块台子底边对齐、顶边按名次错开——不是一排一样大的卡 */}
+      <div className="podium">
+        {cupPrizes.map((p, i) => (
           <article className={`tier tier--${p.tier}`} key={p.place}>
-            <b>{p.place}</b>
+            <span className="tier-place">{p.place}</span>
             <strong>
               {p.amount}
               <i>{p.unit}</i>
             </strong>
+            <span className="tier-note">{p.note}</span>
+            <span className="tier-step" aria-hidden>
+              {i + 1}
+            </span>
           </article>
         ))}
       </div>
 
       <div className="paper">
         <h3>实物奖品</h3>
-        <ul className="gifts">
-          {cupGifts.map((g) => (
-            <li key={g.name}>
-              <b>{g.brand}</b>
-              <strong>{g.name}</strong>
-              <span>{g.note}</span>
-            </li>
+        <p className="cup-sub">四家金主，实物奖品共 12 件。成绩核定后主办方私信获奖队长。</p>
+        <div className="sponsors-grid">
+          {cupSponsors.map((sp) => (
+            <article className="sponsor-card" key={sp.brand}>
+              <header className="sponsor-card-head">
+                <span className="sponsor-brand">
+                  {sp.mark === "pulsar" && <img src={sponsorPulsar} alt={sp.brand} width={640} height={220} loading="lazy" />}
+                  {sp.mark === "zd" && <img src={zdMark} alt={sp.brand} width={620} height={191} loading="lazy" />}
+                  {sp.mark === "epz" && <img src={sponsorEpz} alt={sp.brand} width={560} height={175} loading="lazy" />}
+                  {sp.mark === null && <b>{sp.brand}</b>}
+                </span>
+                <span className="sponsor-count">{sp.count}</span>
+              </header>
+              <h4>
+                {sp.item}
+                {sp.pick && <em>{sp.pick}</em>}
+              </h4>
+              <p className="sponsor-who">{sp.who}</p>
+              {"models" in sp && (
+                <ul className="sponsor-models">
+                  {sp.models.map((m) => (
+                    <li key={m.name}>
+                      <b>{m.name}</b>
+                      <span>{m.note}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {"perk" in sp && <p className="sponsor-perk">{sp.perk}</p>}
+              {"spec" in sp && <p className="sponsor-spec">{sp.spec}</p>}
+            </article>
           ))}
-        </ul>
+        </div>
+      </div>
+
+      <div className="paper">
+        <dl className="prize-notes">
+          {cupPrizeNotes.map((n) => (
+            <div key={n.label}>
+              <dt>{n.label}</dt>
+              <dd>{n.body}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </Chapter>
   );
@@ -443,22 +486,10 @@ function Crew() {
             );
           })}
         </dl>
-        {/* 真 logo 素材到齐：EVO / PULSAR / 致动 / EPZ 四家，WALLHACK 只留字标 */}
-        <ul className="sponsors">
-          <li>
-            <img src={EVO_LOGO} alt="Evo 玩家社区" width={64} height={64} loading="lazy" />
-          </li>
-          <li>
-            <img className="sponsor--mono" src={sponsorPulsar} alt="Pulsar" width={640} height={220} loading="lazy" />
-          </li>
-          <li>
-            <img src={zdMark} alt="致动 ZD · FIGHT FOR ME" width={620} height={191} loading="lazy" />
-          </li>
-          <li>
-            <img src={sponsorEpz} alt="EPZ" width={560} height={175} loading="lazy" />
-          </li>
-          <li className="sponsors-text">WALLHACK</li>
-        </ul>
+        {/* 赞助商的 logo 与奖品明细在 03 那节，这里只留赛事方 */}
+        <p className="cup-note sponsors-note">
+          实物赞助 <b>Pulsar</b> · <b>WALLHACK</b> · <b>致动 ZD</b> · <b>EPZ</b> —— 明细见上方「奖金与奖品」。
+        </p>
       </div>
     </Chapter>
   );

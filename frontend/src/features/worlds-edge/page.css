@@ -175,19 +175,14 @@
 }
 .worlds-edge .hero-media {
   position: relative;
-  inline-size: min(92%, 1340px);
-  margin-inline: auto;
-  aspect-ratio: 3 / 2;
-  overflow: clip;
-  border-radius: 6px;
+  /* 全宽拉伸适配：宽度铺满视口，高度跟 3:2 的源图走——
+     不设 aspect-ratio 也不 object-fit，图自己按比例撑，一张不裁 */
+  inline-size: 100%;
 }
 .worlds-edge .hero-media img {
-  position: absolute;
-  inset: 0;
+  display: block;
   inline-size: 100%;
-  block-size: 100%;
-  /* 容器就是 3:2，fill 才跟源图坐标一一对应 */
-  object-fit: fill;
+  block-size: auto;
 }
 /* 压暗：顶部给吸顶导航留暗、左右收边、底部沉进页底。
    同时是景深——四角比中心暗一档，视线自己落到中间的字上 */
@@ -206,26 +201,27 @@
 .worlds-edge .hero-wing {
   position: absolute;
   inset-block: 0;
-  inline-size: max(0px, calc((100% - min(92%, 1340px)) / 2));
-  z-index: 0;
+  z-index: 3;
   pointer-events: none;
   background-repeat: no-repeat;
-  /* 挂在外面的近景：比主图糊一档、暗一档 */
-  filter: blur(1.6px) brightness(0.76) saturate(0.86);
+  /* 挂在主图边缘的近景：比主图糊一档、暗一档 */
+  filter: blur(1.6px) brightness(0.78) saturate(0.86);
 }
 .worlds-edge .hero-wing--l {
   inset-inline-start: 0;
+  inline-size: clamp(140px, 17vw, 300px);
   background-image: url(./assets/wing/ice-tower.webp);
-  background-position: center bottom 6%;
-  background-size: min(104%, 320px) auto;
-  mask-image: linear-gradient(90deg, #000 40%, transparent 98%);
+  background-position: left bottom 4%;
+  background-size: auto 74%;
+  mask-image: linear-gradient(90deg, #000 34%, transparent 96%);
 }
 .worlds-edge .hero-wing--r {
   inset-inline-end: 0;
+  inline-size: clamp(150px, 19vw, 340px);
   background-image: url(./assets/wing/volcano.webp);
-  background-position: center top 12%;
-  background-size: min(104%, 360px) auto;
-  mask-image: linear-gradient(270deg, #000 40%, transparent 98%);
+  background-position: right top 8%;
+  background-size: auto 46%;
+  mask-image: linear-gradient(270deg, #000 34%, transparent 96%);
 }
 
 /* ---- 内容：叠在主图上，限宽居中、文字左对齐 ---- */
@@ -238,6 +234,15 @@
   inline-size: min(92%, 1340px);
   margin-inline: auto;
   padding-inline: clamp(1.1rem, 4vw, 3.4rem);
+}
+/* 窄屏图高不够撑内容，hero-in 回到正常流 */
+@media (max-width: 900px) {
+  .worlds-edge .hero-in {
+    position: relative;
+    inset: auto;
+    inline-size: 100%;
+    padding-block: 1.2rem 0.2rem;
+  }
 }
 @media (min-width: 900px) {
   .worlds-edge .hero-in {
@@ -652,7 +657,9 @@
 
 /* ============================== 6. 面板 ============================== */
 
-/* 金线折角面板：::before 画 1px 描边（clip-path 会吃掉 border） */
+/* 折角金线面板：照宣传册那种框——左上角与右下角斜切，切口上压一道金丝。
+   ::before 画 1px 描边（clip-path 会吃掉 border），::after 用两条 45° 色带
+   正好盖住切口——不然斜切那两段是缺线的。 */
 .worlds-edge .paper {
   position: relative;
   container-type: inline-size;
@@ -661,22 +668,34 @@
   background: var(--panel-bg);
   box-shadow: var(--glow);
 }
-.worlds-edge .paper::before {
+.worlds-edge :is(.paper, .sponsor-card)::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 0;
-  border: 1px solid var(--line-soft);
+  border: 1px solid #c99a3c6b;
   border-radius: inherit;
   clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
   pointer-events: none;
+}
+.worlds-edge :is(.paper, .sponsor-card)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(45deg, transparent 0 44%, #f6bd4ac7 44% 56%, transparent 56%) left top /
+      calc(var(--cut) * 1.42) calc(var(--cut) * 1.42) no-repeat,
+    linear-gradient(45deg, transparent 0 44%, #f6bd4ac7 44% 56%, transparent 56%) right bottom /
+      calc(var(--cut) * 1.42) calc(var(--cut) * 1.42) no-repeat;
 }
 .worlds-edge .paper > * {
   position: relative;
   z-index: 1;
 }
 .worlds-edge .paper--gold::before {
-  border-color: var(--line-gold);
+  border-color: #e0b45aa8;
 }
 .worlds-edge .paper--flat {
   box-shadow: none;
@@ -1001,36 +1020,170 @@
 }
 
 /* ============================== 8. 奖金与奖品 ============================== */
-.worlds-edge .prize {
-  display: grid;
-  gap: 1rem;
-  /* 冠军占更宽的一列——不是三张一样大的卡横过去 */
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
-  align-items: stretch;
-}
-@media (min-width: 760px) {
-  .worlds-edge .prize {
-    grid-template-columns: 1.5fr 1fr 1fr;
-  }
-  .worlds-edge .tier--gold {
-    padding-block: 2rem;
-  }
-  .worlds-edge .tier--gold strong {
-    font-size: clamp(2.2rem, 1.4rem + 3vw, 3.4rem);
-  }
-}
-.worlds-edge .tier {
-  container-type: inline-size;
+/* 领奖台：三块台子 align-items:end 底边对齐，顶边按名次错开——
+   冠军中列最宽最高，亚军左、季军右。grid-column 显式放置，
+   不用 order 反着排（源序仍是金/银/铜的重要度顺序）。 */
+.worlds-edge .podium {
   position: relative;
   display: grid;
-  gap: 0.3rem;
-  align-content: start;
-  padding: 1.3rem 1.1rem;
+  grid-template-columns: 1fr 1.36fr 1fr;
+  align-items: end;
+  gap: clamp(0.6rem, 1.4vw, 1rem);
+  padding-block-end: 16px;
+}
+/* 台子落地的那道金线 */
+.worlds-edge .podium::after {
+  content: "";
+  position: absolute;
+  inset: auto 4% 0 4%;
+  block-size: 2px;
+  background: linear-gradient(90deg, transparent, #c99a3c99 22%, #f6bd4ad9 50%, #c99a3c99 78%, transparent);
+}
+.worlds-edge .tier {
+  position: relative;
+  /* 三行：名次徽章顶到台子上沿、金额坐中间、备注压台面。
+     用 grid-template-rows 的 1fr 撑开中间那行——align-content: end 配
+     margin-block-end: auto 抢不过彼此，行轨道才是确定的。 */
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  align-content: stretch;
+  gap: 0.35rem;
+  padding: 1.5rem 1rem 1.7rem;
   border: 1px solid var(--line-soft);
-  border-radius: 12px;
-  background: var(--panel-bg);
+  border-radius: 12px 12px 3px 3px;
+  background: linear-gradient(180deg, #103a62, #081f38 86%);
+  box-shadow:
+    0 18px 34px -22px #000000e6,
+    inset 0 1px 0 #ffffff12;
+  overflow: hidden;
+}
+.worlds-edge .tier--gold {
+  grid-column: 2;
+  min-block-size: clamp(260px, 24vw, 320px);
+  border-color: #e0b45aa8;
+  background: linear-gradient(180deg, #4d3812, #201704 84%);
+}
+.worlds-edge .tier--silver {
+  grid-column: 1;
+  min-block-size: clamp(186px, 17vw, 226px);
+}
+.worlds-edge .tier--bronze {
+  grid-column: 3;
+  min-block-size: clamp(154px, 14vw, 190px);
+}
+.worlds-edge .tier-place {
+  padding: 0.2em 0.9em;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--muted);
+  font: var(--display);
+  font-size: 0.82rem;
+  letter-spacing: 0.2em;
+}
+.worlds-edge .tier strong {
+  align-self: center;
+  font: var(--num);
+  font-size: clamp(1.7rem, 1.2rem + 2vw, 2.6rem);
+  line-height: 1.1;
+  color: #dceaff;
+}
+.worlds-edge .tier-note {
+  color: var(--muted);
+  font-size: 0.8rem;
   text-align: center;
-  box-shadow: var(--glow);
+}
+.worlds-edge .tier strong i {
+  margin-inline-start: 0.15em;
+  font: 700 0.4em/1 inherit;
+  font-style: normal;
+  color: var(--muted);
+}
+/* 台座正面的大号码，半透明压在下面当刻度 */
+.worlds-edge .tier-step {
+  position: absolute;
+  inset: auto -0.06em -0.24em auto;
+  font:
+    900 clamp(5rem, 9vw, 8rem)/0.8 Impact,
+    "Alibaba PuHuiTi", sans-serif;
+  color: #ffffff0d;
+  pointer-events: none;
+}
+.worlds-edge .tier--gold .tier-place {
+  color: var(--gold-hi);
+}
+.worlds-edge .tier--gold strong {
+  color: var(--gold-hi);
+  font-size: clamp(2.3rem, 1.5rem + 3vw, 3.5rem);
+}
+.worlds-edge .tier--gold .tier-step {
+  color: #f6bd4a14;
+}
+.worlds-edge .tier--bronze strong {
+  color: #f0b98a;
+}
+@media (max-width: 620px) {
+  .worlds-edge .podium {
+    grid-template-columns: 1fr;
+    padding-block-end: 0;
+  }
+  .worlds-edge .podium::after {
+    display: none;
+  }
+  .worlds-edge .tier {
+    grid-column: 1 !important;
+    min-block-size: 0 !important;
+    padding: 1.1rem 1rem;
+    border-radius: 12px 12px 3px 3px;
+  }
+  /* 窄屏没有台阶高低差，用左边的金条标名次 */
+  .worlds-edge .tier::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    inline-size: 3px;
+    background: var(--line);
+  }
+  .worlds-edge .tier--gold::before {
+    background: var(--gold);
+  }
+}
+
+/* 图 03 页尾那两条 */
+.worlds-edge .prize-notes {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  border-radius: 12px;
+  overflow: clip;
+  background: var(--line-soft);
+}
+.worlds-edge .prize-notes > div {
+  display: grid;
+  gap: 0.3rem 1.4rem;
+  padding: 1rem 1.15rem;
+  background: #0b2b4a;
+}
+.worlds-edge .prize-notes > div:nth-child(even) {
+  background: #0d2f52;
+}
+@container (min-width: 620px) {
+  .worlds-edge .prize-notes > div {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.worlds-edge .prize-notes dt {
+  color: var(--gold);
+  font: var(--display);
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+}
+.worlds-edge .prize-notes dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.85;
 }
 .worlds-edge .tier b {
   color: var(--muted);
@@ -1086,32 +1239,136 @@
   color: var(--gold);
 }
 
-/* 实物奖品 */
-.worlds-edge .gifts {
+/* ---- 赞助卡（照宣传册 02/03 的头部条 + 明细结构）---- */
+.worlds-edge .sponsors-grid {
   display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  margin-block-start: 0.9rem;
+}
+.worlds-edge .sponsor-card {
+  position: relative;
+  display: grid;
+  gap: 0.55rem;
+  align-content: start;
+  padding: 1.1rem 1.15rem 1.2rem;
+  border-radius: var(--cut);
+  background: #0b2b4a8c;
+}
+.worlds-edge .sponsor-card > * {
+  position: relative;
+  z-index: 1;
+}
+.worlds-edge .sponsor-card-head {
+  display: flex;
+  align-items: center;
   gap: 0.8rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  padding-block-end: 0.6rem;
+  border-block-end: 1px solid #c99a3c4d;
+}
+.worlds-edge .sponsor-brand {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+.worlds-edge .sponsor-brand img {
+  inline-size: auto;
+  block-size: 26px;
+  object-fit: contain;
+}
+.worlds-edge .sponsor-brand b {
+  color: var(--paper);
+  font: var(--display);
+  font-size: 1.02rem;
+  letter-spacing: 0.18em;
+}
+/* 数量徽章：右上角金块 */
+.worlds-edge .sponsor-count {
+  margin-inline-start: auto;
+  flex: none;
+  padding: 0.2em 0.7em;
+  border-radius: 4px;
+  background: linear-gradient(160deg, var(--gold-hi), var(--gold) 55%, #e0912a);
+  color: #40260a;
+  font: var(--display);
+  font-size: 0.86rem;
+  letter-spacing: 0.06em;
+}
+.worlds-edge .sponsor-card h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5em;
   margin: 0;
+  font: var(--display);
+  font-size: 1.12rem;
+  color: var(--ice-hi);
+  letter-spacing: 0.03em;
+}
+.worlds-edge .sponsor-card h4 em {
+  padding: 0.1em 0.6em;
+  border: 1px solid var(--line-gold);
+  border-radius: 999px;
+  color: var(--gold);
+  font:
+    400 0.72rem/1.5 "Microsoft YaHei",
+    sans-serif;
+  font-style: normal;
+}
+.worlds-edge .sponsor-who {
+  margin: 0;
+  color: var(--gold);
+  font-size: 0.88rem;
+}
+.worlds-edge .sponsor-models {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.2rem 0 0;
   padding: 0;
   list-style: none;
 }
-.worlds-edge .gifts li {
+.worlds-edge .sponsor-models li {
   display: grid;
-  gap: 0.3rem;
-  padding: 1rem 1.1rem;
+  gap: 0.1rem;
+  padding: 0.5rem 0.65rem;
   border: 1px solid var(--line-soft);
-  border-radius: 10px;
-  background: #0b2b4a70;
+  border-radius: 8px;
+  background: #04121f66;
 }
-.worlds-edge .gifts b {
-  color: var(--ice);
+.worlds-edge .sponsor-models b {
+  color: var(--ice-hi);
   font: var(--display);
-  font-size: 0.8rem;
-  letter-spacing: 0.14em;
+  font-size: 0.9rem;
 }
-.worlds-edge .gifts strong {
-  font: var(--display);
-  font-size: 1.05rem;
+.worlds-edge .sponsor-models span {
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.7;
+}
+.worlds-edge .sponsor-perk,
+.worlds-edge .sponsor-spec {
+  margin: 0;
+  padding: 0.6rem 0.7rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  line-height: 1.8;
+}
+.worlds-edge .sponsor-perk {
+  border: 1px solid #c99a3c59;
+  background: #2a220a66;
+  color: #ffe293;
+}
+.worlds-edge .sponsor-spec {
+  border: 1px solid var(--line-soft);
+  background: #04121f66;
+  color: var(--muted);
+}
+.worlds-edge .sponsors-note {
+  margin-block-start: 1rem;
+  padding-block-start: 0.9rem;
+  border-block-start: 1px dashed var(--line-soft);
+}
+.worlds-edge .sponsors-note b {
   color: var(--ice-hi);
 }
 
@@ -1253,64 +1510,6 @@
   font: var(--display);
   font-size: 1.05rem;
   color: var(--paper);
-}
-.worlds-edge .sponsors {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.9rem 2.2rem;
-  margin: 1.2rem 0 0;
-  padding: 1.2rem 0 0;
-  border-top: 1px dashed var(--line-soft);
-  list-style: none;
-}
-.worlds-edge .sponsors li {
-  display: grid;
-  place-items: center;
-  gap: 0.35rem;
-  color: var(--muted);
-  font: var(--display);
-  font-size: 0.86rem;
-  letter-spacing: 0.16em;
-}
-.worlds-edge .sponsors img {
-  inline-size: clamp(96px, 11vw, 146px);
-  block-size: clamp(34px, 4vw, 46px);
-  object-fit: contain;
-  opacity: 0.88;
-  transition:
-    opacity 0.2s,
-    filter 0.2s;
-}
-/* Pulsar 官方标是黑字，深底上反相成白；EPZ 与致动本身是彩色/白字，不动 */
-.worlds-edge .sponsors .sponsor--mono {
-  filter: brightness(0) invert(1);
-}
-@media (hover: hover) {
-  .worlds-edge .sponsors li:hover .sponsor--mono {
-    filter: brightness(0) invert(1) drop-shadow(0 0 12px #7fd8f5aa);
-  }
-}
-.worlds-edge .sponsors li:hover img {
-  opacity: 1;
-  filter: drop-shadow(0 0 12px #7fd8f5aa);
-}
-/* EVO 方标接近正方形，单独给高度免得被压扁 */
-.worlds-edge .sponsors li:has(img[alt^="Evo"]) img {
-  inline-size: clamp(40px, 4.4vw, 52px);
-}
-.worlds-edge .sponsors .sponsors-text {
-  padding-block: 0.5rem;
-  color: var(--muted);
-  font: var(--display);
-  font-size: clamp(0.95rem, 0.85rem + 0.5vw, 1.3rem);
-  letter-spacing: 0.2em;
-}
-@media (hover: hover) {
-  .worlds-edge .sponsors .sponsors-text:hover {
-    color: var(--ice-hi);
-  }
 }
 
 /* 奖池头卡：左文右杯 */
@@ -2000,15 +2199,11 @@
     border-radius: 0;
   }
   .worlds-edge .hero-media img {
-    position: relative;
-    inset: auto;
-    display: block;
-    /* 手机上按 4:3 取，3:2 全图在 390 宽下只有 260px 高，
-       标题与按钮排不下；4:3 高一点，图还是同一张不裁边 */
+    /* 手机上也是拉伸适配：390 宽的 3:2 只有 260px 高，
+       但内容已经回到图下方正常流，不裁也不压 */
     block-size: auto;
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
-    object-position: 52% 40%;
+    aspect-ratio: auto;
+    object-fit: fill;
   }
   .worlds-edge .hero-in {
     position: relative;

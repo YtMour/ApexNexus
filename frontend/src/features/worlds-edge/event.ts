@@ -147,9 +147,9 @@ export const cupPoints = [
 
 /** 奖金档位。 */
 export const cupPrizes = [
-  { place: "冠军", amount: "1,200", unit: "元", tier: "gold" as const },
-  { place: "亚军", amount: "800", unit: "元", tier: "silver" as const },
-  { place: "季军", amount: "600", unit: "元", tier: "bronze" as const },
+  { place: "冠军", amount: "1,200", unit: "元", tier: "gold" as const, note: "另加鼠标 / 鼠标垫 / 手柄各 1 只" },
+  { place: "亚军", amount: "800", unit: "元", tier: "silver" as const, note: "另加鼠标 / 鼠标垫 / 手柄各 1 只" },
+  { place: "季军", amount: "600", unit: "元", tier: "bronze" as const, note: "另加鼠标 / 鼠标垫 / 手柄各 1 只" },
 ];
 
 /** 4 名之后的奖金。 */
@@ -219,13 +219,71 @@ export const cupCrew = [
   { role: "转播平台", name: "抖音「世界尽头电竞俱乐部」", icon: "video" as const },
 ] as const;
 
-export const cupSponsors = ["WALLHACK", "Pulsar", "致动 ZD", "EPZ"] as const;
+/**
+ * 赛事赞助（抖音图 02 / 03）——四家金主，实物奖品共 12 件。
+ *
+ * 照宣传册那两张的结构抄：每家一张卡，头部是 logo + 品名 + 数量徽章，
+ * 中间是可选项与规格，底部是发给谁。models 是「任选一」的候选项。
+ */
+export const cupSponsors = [
+  {
+    brand: "Pulsar",
+    mark: "pulsar" as const,
+    item: "派世电竞鼠标",
+    count: "× 3",
+    pick: "三款任选一",
+    who: "冠军、亚军、季军每队 1 只",
+    models: [
+      { name: "X5", note: "右手人体工学大鼠标，宽拇指托，适合中大手趴握" },
+      { name: "eS X2", note: "Pulsar × VAXEE 联合开发，双实体按键接收器，一键开关 Turbo 模式" },
+      { name: "LA-2 CrazyLight", note: "LA-2 轻量化首选，延续经典模具血统，适配抓握、趴握等多种握姿" },
+    ],
+    spec: "全系搭载 XS-2 旗舰传感器，最高 8,000 Hz 回报率——42,000 DPI / 800 IPS / 70 G / 32 位 ARM",
+  },
+  {
+    brand: "WALLHACK",
+    mark: null,
+    item: "玻璃鼠标垫",
+    count: "× 3",
+    pick: "两款任选一",
+    who: "冠军、亚军、季军每队 1 张",
+    models: [
+      { name: "CR-005 控制型", note: "脊状陨石坑纹理，摩擦力更大，高敏追踪、开镜瞄准时急停更稳" },
+      { name: "SP-005 速度型", note: "微细表面纹理，摩擦力极低，大范围滑动时也很顺畅" },
+    ],
+    spec: "厚 3.3 mm，CNC 倒角，防水防污易擦洗。赠 8 颗静音鼠标脚贴、硬质收纳包及超细纤维保养布。",
+  },
+  {
+    brand: "致动 ZD",
+    mark: "zd" as const,
+    item: "经典方程 Ultra 竞技版",
+    count: "× 3",
+    /** 没有「任选一」的写 null——四条同形状，TS 才不会在 sp.pick 上收窄失败 */
+    pick: null,
+    who: "冠军、亚军、季军每队 1 个手柄",
+    perk: "天猫「ZD 致动旗舰店」买「终极传奇」或「经典方程 Ultra 竞技版」任意一款并确认收货，额外获赠 FPS 款蘑菇头套装一份。可与店铺其他活动叠加，每个 ID 限参与一次，符合条件的选手联系赛事组登记。",
+    spec: "模块化精调摇杆（12 位 ADC、4096 级采样）· ABXY 胶垫 × 微动 500 万次 · 霍尔线性与微动双切扳机 · 2 小肩键 + 4 背键支持映射",
+  },
+  {
+    brand: "EPZ",
+    mark: "epz" as const,
+    item: "G30 入耳式电竞耳机",
+    count: "× 3",
+    pick: null,
+    who: "3 副全部颁给冠军队伍，表彰队员间的默契沟通",
+    models: [
+      { name: "圈铁双单元", note: "9.2 mm 动圈搭配 29689 动铁" },
+      { name: "模拟 7.1 环绕", note: "通过脚步声和枪声判断对手方位" },
+      { name: "8 段 PEQ 调音", note: "支持手机 App 和电脑网页调节" },
+      { name: "可拆卸麦克风", note: "支持 AI ENC 环境降噪" },
+    ],
+  },
+] as const;
 
-/** 实物奖品共 12 件（抖音图 02）。 */
-export const cupGifts = [
-  { brand: "Pulsar", name: "电竞鼠标 × 3", note: "冠军、亚军、季军每队 1 只 · X5 / eS X2 / LA-2 CrazyLight 三款任选一" },
-  { brand: "WALLHACK", name: "玻璃鼠标垫 × 3", note: "冠亚季军每队 1 张 · CR-005 控制型 / SP-005 速度型 两款任选一" },
-  { brand: "冰塔熔岩", name: "杯赛纪念周边", note: "冰晶金杯同系列 · 明细随赛事手册发布" },
+/** 图 03 页尾那两条。 */
+export const cupPrizeNotes = [
+  { label: "奖品领取", body: "领取赛事奖品无需购物。成绩核定后，主办方将私信获奖队长。获奖名单及寄送安排以赛事公告为准。" },
+  { label: "赛事 MVP", body: "赛事组与解说参考 ELO 排名和全赛程表现评选 MVP。获奖选手将获颁虚拟奖牌，不影响战队名次及奖金。" },
 ] as const;
 
 /** 页内锚点导航。 */

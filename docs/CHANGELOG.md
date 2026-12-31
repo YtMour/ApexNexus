@@ -1,5 +1,16 @@
 # ApexNexus 更新记录
 
+## v35.33.5 — 波 P143.4：导航黄标 + 全宽拉伸 + 领奖台 + 赞助卡（2027-01-01）
+
+- **顶栏字标换回黄标**：从 `9c9e0b9` 取回 `logo.webp`（2172×724，蓝白 + 黄「杯」）存成 `logo-cup.webp`，AppShell 的 `CupLink` 改用它，132×40。hero 里仍是 SJ Cup 透明底那版全蓝白 `brand-cup.webp`——五图标题本来就没有黄字，两处各用各的。
+- **hero 全宽拉伸适配**：`hero-media` 去掉 `min(92%, 1340px)` 与 `aspect-ratio`，图 `inline-size: 100%; block-size: auto`——宽度铺满视口，高度跟 3:2 的源图走，一张不裁也不定死。1600 屏实测 media 1600×1067、rendered 1600×1067。移动端同样取消 4:3 + `object-fit: cover`（P143.3 那版为塞标题裁过），改回 `block-size: auto`，内容回图下方正常流。
+- **hero-in 搬进 hero-media**：absolute `inset: 0` 挂在 hero 下会被数据条与底部留白拉偏 150px——内容垂直中心 749，图中心 599。搬进 media 后两者都是 599。
+- **侧翼贴边一件**：hero 全宽后没有 gutter 了，侧翼改成贴 hero 边缘——左 `ice-tower`（`clamp(140px, 17vw, 300px)`、高 74%、左下对齐）、右 `volcano`（19vw、高 46%、右上对齐），各自 mask 向内侧渐隐。
+- **奖金改领奖台**：三块台子 `align-items: end` 底边对齐，冠军中列 `1.36fr` 最宽最高（320/226/190），`grid-column` 显式放置不动源序。台内 `grid-template-rows: auto 1fr auto`——名次徽章顶上台面、金额坐中间、备注压底，中间那段空着就是台阶立面。`align-content: end` 配 `margin-block-end: auto` 抢不过彼此，行轨道才是确定的。底座一道金线，台座右下角压半透明号码 1/2/3。
+- **赞助卡照宣传册 02/03**：`cupGifts` 三条换成 `cupSponsors` 四家（Pulsar 派世电竞鼠标 ×3 三款任选一 / WALLHACK 玻璃鼠标垫 ×3 两款任选一 / 致动 经典方程 Ultra 竞技版 ×3 + 报名福利 / EPZ G30 入耳式耳机 ×3 全给冠军队）。头部条是 logo + 右上角金块数量徽章，中间是可选项与规格，底部是发给谁。图 03 页尾「奖品领取 / 赛事 MVP」两条进 `.prize-notes`。四家同形状才不炸 TS——没有「任选一」的写 `pick: null`。
+- **框体改宣传册那种折角金线**：`.paper` 与 `.sponsor-card` 共用一套——`::before` 画 1px 金边 + `clip-path` 切左上与右下两角，`::after` 用两条 45° 色带正好盖住切口（不然斜切那两段是缺线的）。
+- 清掉 Crew 里那条 `ul.sponsors` logo 墙与它的 60 行 CSS（明细搬到 03 那节了）、`.gifts` 与 `example-rank/history.webp`（跟着 AccountPanel 走的）。
+
 ## v35.33.5 — 波 P143.3：hero 回单张全幅 + 报名区只留报名（2027-01-01）
 
 P143.2 那版六层分层被否：「恢复成以前的版本，只不过显示全部的图片内容」，侧翼素材也不该一直拿同样的重复填充。
