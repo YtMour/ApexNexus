@@ -40,6 +40,23 @@
 
   /* 面板：金线折角卡（clip-path 切两角） */
   --cut: 22px;
+  /* 斜切复用 EVO 皮的比例：竖向 bevel、横向 bevel × 0.571
+     （见 index.css 的 .evo-slant-right / .evo-slant-left）。
+     斜边向量 (bevel-x, -bevel)，色带要平行它 → 轴 ⊥ 斜边。
+     (24, 13.7) 归一化 (0.868, 0.496) → sin A = 0.868、cos A = -0.496
+     → A = 119.75deg。写 330.25 得到 dy/dx = +1.75 的反向斜线，跟斜边交叉。 */
+  --bevel: 40px;
+  --bevel-x: calc(var(--bevel) * 0.571);
+  --slant: 119.75deg;
+  /* 左上 + 右下两处斜切的折角框：EVO 皮 0 圆角，形状全靠斜边 */
+  --corner-frame: polygon(
+    var(--bevel-x) 0,
+    100% 0,
+    100% calc(100% - var(--bevel)),
+    calc(100% - var(--bevel-x)) 100%,
+    0 100%,
+    0 var(--bevel)
+  );
   /* 斜切中点的四角星芒。SVG 直接进 data URI，省一次请求 */
   --spark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0c.9 6.4 4.7 10.2 12 12-7.3 1.8-11.1 5.6-12 12-.9-6.4-4.7-10.2-12-12 7.3-1.8 11.1-5.6 12-12z' fill='%23ffd977'/%3E%3C/svg%3E");
   --panel-bg: linear-gradient(168deg, var(--ink-700), var(--ink-850) 72%);
@@ -666,21 +683,22 @@
   position: relative;
   container-type: inline-size;
   padding: clamp(1.1rem, 2.6vw, 2.1rem);
-  border-radius: var(--cut);
+  /* EVO 皮：0 圆角、形状全靠 0.571 斜切 */
+  border-radius: 0;
   background: var(--panel-bg);
   box-shadow: var(--glow);
 }
-.worlds-edge :is(.paper, .sponsor-card)::before {
+.worlds-edge :is(.paper, .sponsor-card, .fact)::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 0;
   border: 1px solid #e6bb62c4;
-  border-radius: inherit;
-  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  border-radius: 0;
+  clip-path: var(--corner-frame);
   pointer-events: none;
 }
-.worlds-edge :is(.paper, .sponsor-card)::after {
+.worlds-edge :is(.paper, .sponsor-card, .fact)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -689,18 +707,21 @@
   background-image:
     var(--spark),
     var(--spark),
-    linear-gradient(45deg, transparent calc(50% - 1px), #f7d07a calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
-    linear-gradient(45deg, transparent calc(50% - 1px), #f7d07a calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
+    linear-gradient(var(--slant), transparent calc(50% - 1px), #f7d07a calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(var(--slant), transparent calc(50% - 1px), #f7d07a calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
+  /* 斜边金丝的块 = 斜边的包围盒：横向 bevel-x、纵向 bevel。
+     linear-gradient 的轴长跟块尺寸与角度都有关，色带按轴长百分比定位——
+     停点写 calc(50% ± 1px) 绝对值，线宽才不随块尺寸漂。 */
   background-size:
-    19px 19px,
-    19px 19px,
-    var(--cut) var(--cut),
-    var(--cut) var(--cut);
-  /* 块 = --cut 时，45° 渐变的轴正好从 (0,cut) 走到 (cut,0)——
-     跟 clip-path 切掉的那段切口重合，多一分少一分都露缝 */
+    17px 17px,
+    17px 17px,
+    var(--bevel-x) var(--bevel),
+    var(--bevel-x) var(--bevel);
+  /* 星芒层坐标相对整个盒（inset: 0），不受斜线块限制。
+     bevel-x/2 只有 6.85px，减 8.5 溢出 1.65px——尖朝上，裁一点看不出来 */
   background-position:
-    calc(var(--cut) / 2 - 9.5px) calc(var(--cut) / 2 - 9.5px),
-    calc(100% - var(--cut) / 2 - 9.5px) calc(100% - var(--cut) / 2 - 9.5px),
+    calc(var(--bevel-x) / 2 - 8.5px) calc(var(--bevel) / 2 - 8.5px),
+    calc(100% - var(--bevel-x) / 2 - 8.5px) calc(100% - var(--bevel) / 2 - 8.5px),
     left top,
     right bottom;
   background-repeat: no-repeat;
@@ -729,10 +750,13 @@
   flex-direction: column;
   gap: 0.5rem;
   padding: 1.2rem 1.25rem;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--cut) 6px var(--cut) 6px;
+  /* 形状交给 --corner-frame，边框由 ::before 画 */
   background: var(--panel-bg);
   box-shadow: var(--glow);
+}
+.worlds-edge .fact > * {
+  position: relative;
+  z-index: 1;
 }
 .worlds-edge .fact dt {
   display: flex;
@@ -780,7 +804,8 @@
   place-items: center;
   min-block-size: clamp(120px, 16vw, 210px);
   margin-block-end: 1.2rem;
-  border-radius: var(--cut);
+  /* 图容器不需要金边环，直接切角 */
+  clip-path: var(--corner-frame);
   overflow: clip;
   background: linear-gradient(180deg, #0b2b4a, #061a2c);
   background-image: url(./assets/village.webp);
@@ -1279,7 +1304,7 @@
   gap: 0.55rem;
   align-content: start;
   padding: 1.1rem 1.15rem 1.2rem;
-  border-radius: var(--cut);
+  border-radius: 0;
   background: #0b2b4a8c;
 }
 .worlds-edge .sponsor-card > * {

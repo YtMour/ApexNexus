@@ -1,5 +1,12 @@
 # ApexNexus 更新记录
 
+## v35.33.5 — 波 P143.6：折角复用 EVO 皮 0.571 斜切（2027-01-01）
+
+- **斜切比例复用 EVO 皮**：45° 是宣传册那种等腰切口，站点 EVO 皮一直用的是 `bevel × 0.571`（index.css 的 `.evo-slant-right` / `.evo-slant-left`）。杯页折角改成同一套：`--bevel: 40px`、`--bevel-x: calc(var(--bevel) * 0.571)`，多边形收进 `--corner-frame` 一个变量。`.paper` 与 `.sponsor-card` 的 `border-radius` 归零——EVO 皮 0 圆角，形状全靠斜边。
+- **斜边金丝的角度**：斜边向量 `(bevel-x, -bevel)`，色带要平行它 → 轴 ⊥ 斜边。`(40, 22.8)` 归一化 `(0.868, 0.496)` → `sin A = 0.868`、`cos A = -0.496` → **`A = 119.75deg`**。第一版写 330.25deg，得到 `dy/dx = +1.75` 的反向斜线，正好跟斜边交叉，肉眼就是「斜线没了」。金丝的块 = 斜边的包围盒 `bevel-x × bevel`，停点写 `calc(50% ± 1px)` 绝对值。
+- **星芒落点**：星芒层的坐标相对整个盒（`inset: 0`），不受斜线块限制——`bevel-x/2` 只有 11.4px，减 8.5 溢出 2.9px，尖朝上裁一点看不出来。17px。
+- **折角框统一宿主**：`:is(.paper, .sponsor-card, .fact)` 共用一套 `::before`（金边 + clip）与 `::after`（斜边金丝 + 两个星芒）。`.fact` 去掉自己的 `border` 与 `border-radius`，形状交给折角框，子元素补 `position: relative; z-index: 1` 免得被伪元素压住。`.band` 是图容器不需要边框环，直接 `clip-path: var(--corner-frame)`。`--cut` 全页归零。
+
 ## v35.33.5 — 波 P143.5：折角金线补星芒 + 奖台并进头卡（2027-01-01）
 
 - **斜切金线**：P143.4 那版用两条 45° 色带盖切口，块尺寸写的 `calc(var(--cut) * 1.42)`——45° 渐变的轴长是块的 √2 倍，色带宽度按轴长百分比算，块放大 1.42 倍就把 1px 的线拉成 3px 粗斜杠，跟 1px 的 border 对不上。改成块 = `var(--cut)`：`linear-gradient(45deg)` 的轴正好从 (0,cut) 走到 (cut,0)，跟 clip-path 切掉的那段重合。停点从百分比改 `calc(50% ± 1px)` 绝对值，宽度不随块尺寸漂。斜线提亮到 `#f7d07a`、border 提到 `#e6bb62c4`，折角才连成一条线。`--cut` 18→22px。
