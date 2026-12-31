@@ -76,7 +76,14 @@ export default defineConfig({
             );
             data = { items, total: items.length };
           } else if (pathname === "/public/settings") {
-            data = { evoDomains: ["127.0.0.1", "localhost"], evoLock: true, defaultSkin: "evo" };
+            // cupEnabled 必须显式 true，否则 CupGate 直接把杯页判成 404。
+            data = {
+              evoDomains: ["127.0.0.1", "localhost"],
+              evoLock: true,
+              defaultSkin: "evo",
+              cupEnabled: true,
+              cupRoles: [],
+            };
           } else if (pathname === "/site-stats") {
             data = null;
           }

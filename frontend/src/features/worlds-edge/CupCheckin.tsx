@@ -3,8 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
 import cupLogo from "./assets/logo.webp";
-import exampleRank from "./assets/example-rank.png";
-import exampleHistory from "./assets/example-history.png";
+import exampleRank from "./assets/example-rank.webp";
+import exampleHistory from "./assets/example-history.webp";
 import { CupCheckinSubmissionsPanel } from "./CupCheckinSubmissions";
 import { CupLightbox, useCupLightbox } from "./CupLightbox";
 import "./checkin.css";
@@ -13,7 +13,7 @@ import "./checkin.css";
  * 世界尽头杯 · 队长收集页（波 P126，P126.6 主题对齐杯赛页）
  *
  * 身份直接抄 WorldsEdgeCup 的 .worlds-edge：天空底 + 白卡 2px 蓝边 28px
- * 圆角 + 底部厚影、黄渐变立即报名钮、pack.webp 恐龙贴纸、波底 SVG。
+ * 波 P140：折角金线纸卡、雪村 hero、ammo/rounds 杯徽。
  * 作用域换成 .cup-checkin（独立单页，不借 AppShell）。
  * 表单规范来自 modern-web-guidance(forms)：label 关联、form+submit、
  * fieldset/legend、role=alert、46px 触控。
@@ -105,9 +105,9 @@ function ImageSlot({
   return (
     <div className="min-w-0">
       {(label || example) && (
-        <span className="mb-1.5 flex items-center gap-2 text-[12.5px] font-bold text-[#1d4c86]">
+        <span className="mb-1.5 flex items-center gap-2 text-[12.5px] font-bold text-[#7fd8f5]">
           {label}
-          {hint && <em className="truncate text-[11.5px] font-normal not-italic text-[#7d9dc4]">{hint}</em>}
+          {hint && <em className="truncate text-[11.5px] font-normal not-italic text-[#8fb0cd]">{hint}</em>}
           {example && (
             <button type="button" className="example" title="放大看示例" onClick={() => onView?.(example)}>
               <img src={example} alt="示例" />
@@ -149,13 +149,6 @@ function ImageSlot({
     </div>
   );
 }
-
-const Wave = () => (
-  <svg className="wave" preserveAspectRatio="none" viewBox="0 0 1440 64" aria-hidden>
-    <path fill="#ffffffc9" d="M0 10Q250 71 540 33T1010 31T1440 8V64H0Z" />
-    <path fill="#f1faff" d="M0 24Q180 58 410 39T822 38T1160 40T1440 21V64H0Z" />
-  </svg>
-);
 
 function StandaloneFrame({ children, tab, onTab }: { children: React.ReactNode; tab?: Tab; onTab?: (t: Tab) => void }) {
   return (
@@ -202,7 +195,6 @@ function CupHero({ children }: { children?: React.ReactNode }) {
         </div>
         <div className="tagline">✦ 同队标重复提交 = 覆盖更新</div>
       </div>
-      <Wave />
       {children}
     </div>
   );
@@ -280,8 +272,8 @@ export default function CupCheckin({ initialTab = "form" }: { initialTab?: Tab }
         <div className="wrap">
           <div className="paper mx-auto max-w-[620px] text-center">
             <div className="text-5xl">🏆</div>
-            <h1 className="mt-3 text-[26px] text-[#083b86]">报名已提交</h1>
-            <p className="mt-1 text-sm text-[#456282]">
+            <h1 className="mt-3 text-[26px] text-[#cdf0ff]">报名已提交</h1>
+            <p className="mt-1 text-sm text-[#a3c1dc]">
               {result.teamName}（{result.teamTag}）已进赛事组名单池。
             </p>
             <div className="notice mx-auto mt-5 max-w-[460px] text-left">
@@ -290,7 +282,7 @@ export default function CupCheckin({ initialTab = "form" }: { initialTab?: Tab }
                 <b>接下来会发生什么</b>
                 <p>
                   · 队长 {result.captainNick}，状态「已收集」等赛事组开通
-                  <br />· 查账号：切「提交查询」输队标 <b className="text-[#1061d5]">{result.teamTag}</b> 拿账号密码
+                  <br />· 查账号：切「提交查询」输队标 <b className="text-[#f6bd4a]">{result.teamTag}</b> 拿账号密码
                   <br />· 改名单：回本页用同一个队标重新提交即可覆盖
                 </p>
               </div>
@@ -392,7 +384,7 @@ export default function CupCheckin({ initialTab = "form" }: { initialTab?: Tab }
             {/* 右列 */}
             <div className="stack">
               <Section no="④" title="队员分配" sub="每人一行 · 账号 + 三图 · 最多 6 人">
-                <p className="mb-3 text-[12.5px] text-[#5d86b5]">队长自动占 1 号位（账号在左侧①）。空行提交时自动忽略；账号撞名时开通退回随机账号。</p>
+                <p className="mb-3 text-[12.5px] text-[#8fb0cd]">队长自动占 1 号位（账号在左侧①）。空行提交时自动忽略；账号撞名时开通退回随机账号。</p>
                 <div className="stack gap-3">
                   {members.map((m, i) => (
                     <fieldset key={i} className="member">
@@ -470,7 +462,7 @@ export default function CupCheckin({ initialTab = "form" }: { initialTab?: Tab }
               🚩 {mut.isPending ? "提交中…" : "立即提交报名"}
             </button>
           </div>
-          <p className="mt-3 text-center text-[12.5px] text-[#5d86b5]">开通完成后到顶部「提交查询」输队标查账号密码。</p>
+          <p className="mt-3 text-center text-[12.5px] text-[#8fb0cd]">开通完成后到顶部「提交查询」输队标查账号密码。</p>
         </div>
       </form>
       <CupLightbox src={lightbox.src} onClose={lightbox.close} />

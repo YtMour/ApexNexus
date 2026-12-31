@@ -95,10 +95,6 @@ export function CupCheckinSubmissionsPanel() {
             </div>
             <div className="tagline">✦ 共 {total} 份提交</div>
           </div>
-          <svg className="wave" preserveAspectRatio="none" viewBox="0 0 1440 64" aria-hidden>
-            <path fill="#ffffffc9" d="M0 10Q250 71 540 33T1010 31T1440 8V64H0Z" />
-            <path fill="#f1faff" d="M0 24Q180 58 410 39T822 38T1160 40T1440 21V64H0Z" />
-          </svg>
         </div>
 
         {/* 统计 */}
@@ -128,7 +124,7 @@ export function CupCheckinSubmissionsPanel() {
                     ✦
                   </span>
                 </h2>
-                <p className="text-[12.5px] text-[#5d86b5]">队长输队标（或队长账号）查自己的账号密码。开通完成后才显示凭据。</p>
+                <p className="text-[12.5px] text-[#8fb0cd]">队长输队标（或队长账号）查自己的账号密码。开通完成后才显示凭据。</p>
               </div>
               <form
                 className="ml-auto flex flex-wrap items-center gap-2"
@@ -157,10 +153,10 @@ export function CupCheckinSubmissionsPanel() {
             </div>
 
             {lk && (
-              <div className="mt-4 border-t-2 border-[#e6f2fd] pt-4">
-                <p className="text-[15px] font-black text-[#083b86]">
+              <div className="mt-4 border-t-2 border-[#2b5c8f] pt-4">
+                <p className="text-[15px] font-black text-[#cdf0ff]">
                   {lk.teamName} <span className="badge tag ml-1">{lk.teamTag}</span>
-                  <span className="ml-2 text-[12px] font-normal text-[#5d86b5]">{lk.status === "provisioned" ? "已开通" : "未开通——暂无凭据"}</span>
+                  <span className="ml-2 text-[12px] font-normal text-[#8fb0cd]">{lk.status === "provisioned" ? "已开通" : "未开通——暂无凭据"}</span>
                 </p>
                 {lk.credentials.length > 0 && (
                   <div className="mt-3 overflow-x-auto">
@@ -191,7 +187,7 @@ export function CupCheckinSubmissionsPanel() {
               </div>
             )}
             {lookup.isError && (
-              <p role="alert" className="mt-3 text-sm text-[#c04545]">
+              <p role="alert" className="mt-3 text-sm text-[#ff9b8c]">
                 {typeof lookup.error === "object" && lookup.error && "message" in lookup.error
                   ? String((lookup.error as { message: string }).message)
                   : "查询失败"}
@@ -208,27 +204,27 @@ export function CupCheckinSubmissionsPanel() {
           </span>
         </h2>
         <div className="stack">
-          {q.isLoading && <p className="text-sm text-[#5d86b5]">读取中…</p>}
+          {q.isLoading && <p className="text-sm text-[#8fb0cd]">读取中…</p>}
           {q.isError && <div className="alert">读取失败</div>}
-          {q.data?.total === 0 && <p className="text-sm text-[#5d86b5]">还没有提交。</p>}
+          {q.data?.total === 0 && <p className="text-sm text-[#8fb0cd]">还没有提交。</p>}
           {items.map((e) => {
             const meta = statusMeta[e.status] ?? { label: e.status, cls: "tag" };
             return (
               <div key={e.id} className="entry">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-[16px] font-black text-[#083b86]">{e.teamName}</h3>
+                  <h3 className="text-[16px] font-black text-[#cdf0ff]">{e.teamName}</h3>
                   <span className="badge tag">{e.teamTag}</span>
                   <span className={`badge ${meta.cls}`}>{meta.label}</span>
-                  <span className="ml-auto text-[12px] text-[#7d9dc4]">{timeText(e.createdAt)}</span>
+                  <span className="ml-auto text-[12px] text-[#8fb0cd]">{timeText(e.createdAt)}</span>
                 </div>
                 <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-                  <div className="rounded-[16px] border-2 border-[#e6f2fd] bg-[#f8fcff] px-3 py-2">
-                    <span className="text-[11.5px] text-[#7d9dc4]">队长</span>
-                    <p className="text-[#11386e]">{e.captainNick}</p>
+                  <div className="rounded-[16px] border-2 border-[#2b5c8f] bg-[#0b2b4a] px-3 py-2">
+                    <span className="text-[11.5px] text-[#8fb0cd]">队长</span>
+                    <p className="text-[#e9f5ff]">{e.captainNick}</p>
                   </div>
-                  <div className="rounded-[16px] border-2 border-[#e6f2fd] bg-[#f8fcff] px-3 py-2">
-                    <span className="text-[11.5px] text-[#7d9dc4]">队员（{e.players.length}）</span>
-                    <p className="text-[#11386e]">{e.players.length === 0 ? "—" : e.players.map((p) => p.nick).join("、")}</p>
+                  <div className="rounded-[16px] border-2 border-[#2b5c8f] bg-[#0b2b4a] px-3 py-2">
+                    <span className="text-[11.5px] text-[#8fb0cd]">队员（{e.players.length}）</span>
+                    <p className="text-[#e9f5ff]">{e.players.length === 0 ? "—" : e.players.map((p) => p.nick).join("、")}</p>
                   </div>
                 </div>
                 {IMG_LABELS.some(({ key }) => e[key]) && (
@@ -238,9 +234,9 @@ export function CupCheckinSubmissionsPanel() {
                         <img
                           src={String(e[key])}
                           alt={label}
-                          className="h-16 w-16 rounded-[14px] border-2 border-[#d6ebfd] object-cover transition group-hover:border-[#1061d5] group-hover:shadow-[0_4px_12px_#1262b22b]"
+                          className="h-16 w-16 rounded-[14px] border-2 border-[#2b5c8f] object-cover transition group-hover:border-[#f6bd4a] group-hover:shadow-[0_4px_12px_#02101f2b]"
                         />
-                        <span className="mt-1 block text-center text-[10.5px] text-[#7d9dc4]">{label}</span>
+                        <span className="mt-1 block text-center text-[10.5px] text-[#8fb0cd]">{label}</span>
                       </button>
                     ))}
                   </div>
@@ -258,7 +254,7 @@ export function CupCheckinSubmissionsPanel() {
 /** 深链壳: /cup-checkin/submissions（tab 版由 CupCheckin 承载）。 */
 export default function CupCheckinSubmissions() {
   return (
-    <div className="min-h-dvh bg-[#f1faff]">
+    <div className="min-h-dvh bg-[#08203a]">
       <header className="cup-checkin">
         <div className="topbar" style={{ position: "static" }}>
           <div className="in">

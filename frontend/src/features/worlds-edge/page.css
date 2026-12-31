@@ -1,33 +1,67 @@
+/**
+ * 世界尽头杯 · 页面样式（波 P140 重铸）
+ *
+ * 配色照抖音五图 V40 与 maps/cover-original 取：深海军蓝底 + 冰蓝高光
+ * + 金杯金强调，火山橙只留给「第一届」与总决赛行。
+ * 可爱恐龙风（浅蓝白岛 + pack.webp 贴纸 + 波浪 svg）整段作废。
+ *
+ * 分节：tokens → 基元 → hero → 锚点导航 → 面板 → 速览 → 赛程 →
+ *       奖池 → 须知 → 阵容 → 报名/名单 → 玩家面板 → 页脚带 → 动效
+ */
+
+/* ============================== 1. tokens ============================== */
 .worlds-edge {
-  --ink: #11386e;
-  --deep: #083b86;
-  --blue: #1061d5;
-  --sky: #f1faff;
-  --muted: #456282;
-  --display: 900 1rem/1.35 "Alibaba PuHuiTi", "Microsoft YaHei", sans-serif;
-  --border: #bbdefb;
-  --shadow: 0 5px 0 #b8dcfa80, 0 10px 25px #1262b20e;
-}
-/* 波 P118.6 定稿：合作方的可爱风就是这页的身份，不跟 EVO 皮走——
-   100dvh 独立页收进 AppShell 内容区（去 min-height / flex 列 / margin 归零），
-   圆角描边成一座蓝白岛。P118.5 试过整页重铸成站点暗色皮，合作方风格回退。 */
-/* 波 P118.6：合作方可爱风整页主题——AppShell main 对杯赛路由满宽让位
-   （去 1680 容器与内衬），蓝白通栏从 nav 底铺到页脚顶，左右零留白。 */
-.worlds-edge {
-  background:
-    linear-gradient(90deg, #97c7eb1f 1px, transparent 1px) center top/32px 32px,
-    linear-gradient(#97c7eb1f 1px, transparent 1px) center top/32px 32px,
-    var(--sky);
-  color: var(--ink);
+  /* 底色阶梯：越往下越亮，面板浮在页底之上 */
+  --ink-900: #04121f;
+  --ink-850: #061a2c;
+  --ink-800: #08203a;
+  --ink-700: #0b2b4a;
+  --ink-600: #103a62;
+  --ink-500: #16497a;
+
+  /* 线：#3f86c4 对 --ink-800 约 4.2:1，过 WCAG 1.4.11 的 3:1 */
+  --line: #3f86c4;
+  --line-soft: #2b5c8f;
+  --line-gold: #c99a3c;
+
+  /* 强调 */
+  --ice: #7fd8f5;
+  --ice-hi: #cdf0ff;
+  --gold: #f6bd4a;
+  --gold-hi: #ffe293;
+  --flame: #ff8f3a;
+
+  /* 文字 */
+  --paper: #e9f5ff;
+  --muted: #a3c1dc;
+
+  --display: 900 1rem/1.28 "Alibaba PuHuiTi 3.0", "Alibaba PuHuiTi", "Microsoft YaHei", sans-serif;
+  --num: 900 1rem/1 "Alibaba PuHuiTi", Impact, "Microsoft YaHei", sans-serif;
+
+  /* 面板：金线折角卡（clip-path 切两角） */
+  --cut: 18px;
+  --panel-bg: linear-gradient(168deg, var(--ink-700), var(--ink-850) 72%);
+  --panel-edge: 1px solid var(--line-soft);
+  --glow: 0 18px 40px -22px #000000cc, inset 0 1px 0 #ffffff0f;
+
+  color-scheme: dark;
+  color: var(--paper);
   font:
-    16px/1.6 "Microsoft YaHei",
+    16px/1.7 "Microsoft YaHei",
+    system-ui,
     sans-serif;
-  /* 波 P118.6：底边衔接——天空背景往下延一段留白，再干净切进页脚 */
-  padding-bottom: 4rem;
+  /* 深蓝铺底，页脚带接下去 */
+  background:
+    radial-gradient(120% 60% at 50% 0, #0d3a63 0%, transparent 62%),
+    linear-gradient(180deg, var(--ink-850), var(--ink-900));
+  background-color: var(--ink-900);
 }
-.worlds-edge button,
+
+/* ============================== 2. 基元 ============================== */
 .worlds-edge a,
-.worlds-edge input {
+.worlds-edge button,
+.worlds-edge input,
+.worlds-edge select {
   font: inherit;
   color: inherit;
 }
@@ -43,739 +77,1776 @@
 .worlds-edge a,
 .worlds-edge button {
   transition:
-    transform 0.18s,
-    filter 0.18s,
-    color 0.18s;
+    translate 0.18s,
+    scale 0.18s,
+    color 0.18s,
+    background-color 0.18s,
+    border-color 0.18s;
   touch-action: manipulation;
 }
-.worlds-edge a:focus-visible,
-.worlds-edge button:focus-visible,
-.worlds-edge input:focus-visible {
-  outline: 3px solid #004cd8;
-  outline-offset: 4px;
+.worlds-edge :is(a, button, input, select, [tabindex]):focus-visible {
+  outline: 3px solid var(--ice);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 .worlds-edge a:active,
 .worlds-edge button:active {
-  transform: scale(0.97);
+  scale: 0.98;
 }
-.worlds-edge svg:not(.drift):not(.wave-bottom) {
-  width: 1.18em;
-  height: 1.18em;
+.worlds-edge svg:not(.deco) {
+  inline-size: 1.15em;
+  block-size: 1.15em;
+  flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.3;
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.worlds-edge .actions,
-.worlds-edge .btn,
-.worlds-edge .heading,
-.worlds-edge .eyebrow,
-.worlds-edge .slogan,
-.worlds-edge .note,
-.worlds-edge .team,
-.worlds-edge .search,
-.worlds-edge .listtop,
-.worlds-edge #mine {
-  display: flex;
-  align-items: center;
-}
-.worlds-edge .btn,
-.worlds-edge .eyebrow,
-.worlds-edge .heading,
-.worlds-edge .slogan,
+
 .worlds-edge h1,
 .worlds-edge h2,
 .worlds-edge h3,
-.worlds-edge legend,
-.worlds-edge .team strong {
-  font: var(--display);
-}
-.worlds-edge .sticker {
-  display: block;
-  flex: none;
-  width: 54px;
-  aspect-ratio: 1;
-  background: url(./assets/pack.webp) 0 50%/300% 100% no-repeat;
-  filter: drop-shadow(0 3px 2px #08378321);
-}
-.worlds-edge .dino {
-  background-position: 50% 50%;
-}
-.worlds-edge .cup {
-  background-position: 100% 50%;
-}
-.worlds-edge .hero {
-  position: relative;
-  background: url(./assets/hero.webp) center/100% 100% no-repeat #91cfff;
-}
-.worlds-edge .hero {
-  height: 40vw;
-  isolation: isolate;
-}
-.worlds-edge .intro {
-  position: absolute;
-  inset: 0 auto 3% 6.8%;
-  width: 44%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.worlds-edge .intro {
-  flex-direction: column;
-}
-.worlds-edge .eyebrow {
-  gap: 0.7em;
-  font-size: clamp(14px, 1.3vw, 32px);
-  color: #114790;
-  font-style: italic;
-  letter-spacing: 0.11em;
-  text-shadow: 0 1px white !important;
-}
-.worlds-edge .eyebrow i {
-  width: 2.25em;
-  height: 0.65em;
-  transform: skew(-30deg);
-  background: repeating-linear-gradient(90deg, #166bd4 0 18%, transparent 18% 30%);
-  mask-image: linear-gradient(90deg, #0003, black);
-}
-.worlds-edge .eyebrow i:last-child {
-  transform: skew(-30deg) scaleX(-1);
-}
-.worlds-edge h1 {
-  margin: 0.65vw 0 0;
-  width: 100%;
-}
-.worlds-edge h1 img {
-  display: block;
-  width: 100%;
-  filter: drop-shadow(0 0.38vw 0 #0d6ce077) drop-shadow(0 0.55vw 0.8vw #075fad2e);
-  transform: rotate(-3deg);
-}
-.worlds-edge .slogan {
-  margin: 0.65vw 0 2.2vw;
-  color: #0b3a7e;
-  font-size: clamp(19px, 1.85vw, 45px);
-  letter-spacing: 0.055em;
-  text-shadow:
-    0 2px 0 white,
-    0 0 8px white !important;
-}
-.worlds-edge .slogan strong {
-  font:
-    italic 1000 1.47em/1.3 Arial,
-    sans-serif;
-  color: #065acc;
-  letter-spacing: -0.04em;
-  margin-right: 0.24em;
-}
-.worlds-edge .actions {
-  justify-content: center;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-.worlds-edge .btn {
-  justify-content: center;
-  min-height: 50px;
-  gap: 0.65em;
-  padding: 0.65em 1.6em;
-  border: 2px solid white;
-  background: var(--blue);
-  color: white;
-  border-radius: 99px !important;
-  box-shadow:
-    0 4px #094db2,
-    0 8px 13px #1757ab25 !important;
-  font-size: 18px;
-}
-.worlds-edge .light {
-  background: white;
-  color: #0d57b9;
-  box-shadow:
-    0 4px #90c6f7,
-    0 8px 13px #1757ab25 !important;
-  border-color: #c0e7ff;
-}
-.worlds-edge .gold {
-  background: linear-gradient(#ffe872, #ffbf28);
-  border-color: #fff9cc;
-  color: #623200;
-  box-shadow:
-    0 5px #ed8a13,
-    0 9px 14px #62551625 !important;
-}
-.worlds-edge .hero .btn {
-  font-size: clamp(17px, 1.53vw, 36px);
-  min-width: 13vw;
-  min-height: 4vw;
-  padding: 0.65em 1.4em;
-}
-.worlds-edge .hero .gold {
-  min-width: max(19vw, 200px);
-}
-.worlds-edge .gold svg:first-child {
-  fill: currentColor;
-}
-.worlds-edge .hero .actions {
-  gap: 1.5vw;
-}
-.worlds-edge .drift {
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  width: 100%;
-  height: 9%;
-  z-index: -1;
-}
-.worlds-edge .heading {
-  justify-content: center;
-  gap: 0.65em;
-  font-size: clamp(28px, 2.45vw, 42px);
-  color: var(--deep);
-  letter-spacing: 0.045em;
-  margin: 0 auto 0.88em;
-  text-shadow: 0 3px white !important;
-}
-.worlds-edge .heading i {
-  width: 2em;
-  height: 0.8em;
-  position: relative;
-  background:
-    linear-gradient(90deg, transparent, #5caef5) left 40%/51% 10% no-repeat,
-    linear-gradient(90deg, transparent, #5caef5) 25% 65%/38% 10% no-repeat;
-}
-.worlds-edge .heading i:after {
-  content: "";
-  background: #ffbc20;
-  position: absolute;
-  inset: 0 0 0 60%;
-  clip-path: polygon(50% 0, 65% 36%, 100% 50%, 65% 63%, 50% 100%, 34% 63%, 0 50%, 34% 36%);
-}
-.worlds-edge .heading i:last-child {
-  transform: scaleX(-1);
-}
-.worlds-edge .team-shield {
-  flex: none;
-  width: 52px;
-  height: 56px;
-  color: white;
-  font: italic 900 20px/50px Arial;
-  text-align: center;
-  clip-path: polygon(50% 0, 98% 12%, 92% 72%, 50% 100%, 8% 72%, 2% 12%);
-  background: linear-gradient(125deg, #ffffff45 45%, transparent 45%), transparent;
-}
-
-.worlds-edge .wrap {
-  width: min(92%, 1100px);
-  margin: auto;
-}
-.worlds-edge section:not(#home),
-.worlds-edge #mine {
-  /* 让开吸顶导航（h-16 = 64px）——锚点滚动不再钻到导航底下 */
-  scroll-margin-top: 88px;
-}
-.worlds-edge .wrap section {
-  margin-top: clamp(42px, 4.2vw, 72px);
-}
-.worlds-edge #lineup {
-  margin-top: clamp(16px, 1.6vw, 30px);
-}
-.worlds-edge .credits {
-  display: flex;
-  margin: 0;
-  background: white;
-  border: 2px solid var(--border);
-  border-radius: 26px !important;
-  padding: 22px 0;
-  box-shadow: var(--shadow) !important;
-}
-.worlds-edge .credits > div {
-  flex: 1;
-  min-width: 0;
-  text-align: center;
-  padding: 0 12px;
-}
-.worlds-edge .credits > div + div {
-  border-left: 2px dashed var(--border);
-}
-.worlds-edge .credits dt {
-  color: var(--muted);
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-}
-.worlds-edge .credits dd,
-.worlds-edge .sponsors span {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-}
-.worlds-edge .credits dd {
-  margin: 6px 0 0;
-  font: var(--display);
-  font-size: 24px;
-  min-height: 34px;
-  color: var(--deep);
-}
-.worlds-edge .credits dd svg {
-  color: var(--blue);
-  stroke-width: 2;
-}
-.worlds-edge .sponsors {
-  flex-wrap: wrap;
-  overflow-wrap: anywhere;
-}
-.worlds-edge .sponsors img {
-  width: clamp(110px, 16vw, 158px);
-  height: auto;
-  object-fit: contain;
-}
-.worlds-edge .sponsors small {
-  white-space: nowrap;
-  background: #fff1c1;
-  color: #814509;
-  padding: 4px 9px;
-  border-radius: 8px !important;
-  font:
-    700 13px/1.35 "Microsoft YaHei",
-    sans-serif;
-}
-.worlds-edge .paper {
-  background: white;
-  border: 2px solid var(--border);
-  border-radius: 28px !important;
-  padding: clamp(20px, 3vw, 40px);
-  box-shadow: var(--shadow) !important;
-}
-.worlds-edge .note {
-  gap: 5%;
-  background: linear-gradient(110deg, #dcf1ff, white 78%);
-  border: 3px solid white;
-  box-shadow:
-    0 0 0 2px #9dd4ff,
-    0 6px #9dd4ff !important;
-}
-.worlds-edge .note .sticker {
-  width: 16%;
-  transform: rotate(-9deg);
-}
-.worlds-edge #schedule .paper {
-  background: linear-gradient(110deg, #ffedb8, #fffdf6);
-  box-shadow:
-    0 0 0 2px #ffda88,
-    0 6px #ffda88 !important;
-}
-.worlds-edge #schedule h3 {
-  color: #974415;
-}
-.worlds-edge h3,
+.worlds-edge h4,
 .worlds-edge legend {
-  font-size: clamp(20px, 1.6vw, 26px);
-  color: var(--deep);
+  font: var(--display);
   margin: 0;
 }
 .worlds-edge p {
-  margin: 0.55em 0;
+  margin: 0.5em 0;
   line-height: 1.85;
-  font-size: 17px;
 }
-.worlds-edge small,
-.worlds-edge .players,
-.worlds-edge #progress {
+.worlds-edge small {
+  font-size: 0.86rem;
   color: var(--muted);
-  font-size: 15px;
 }
-.worlds-edge fieldset {
-  padding: 0;
-  margin: 0;
-  border: none;
-  min-width: 0;
-}
-.worlds-edge legend {
-  padding: 0 0 18px;
-}
-.worlds-edge .team {
-  gap: 18px;
-  padding: 15px 12px;
-  min-height: 80px;
-}
-.worlds-edge .team strong {
-  font-size: 19px;
-}
-.worlds-edge .players {
-  margin-left: auto;
+
+/* 章节标题：金色菱形 + 双向渐隐线，照五图「赛制与日程」那顶帽子 */
+.worlds-edge .heading {
   display: flex;
-  gap: 26px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7em;
+  margin: 0 auto 1.1em;
+  font-size: clamp(1.5rem, 1.1rem + 1.1vw, 2.5rem);
+  letter-spacing: 0.06em;
+  color: var(--ice-hi);
+  text-shadow: 0 0 22px #2f9adba8;
 }
-.worlds-edge .players span {
-  min-width: 108px;
+.worlds-edge .heading i {
+  position: relative;
+  inline-size: clamp(38px, 5vw, 76px);
+  block-size: 0.5em;
+  background: linear-gradient(90deg, transparent, var(--line));
+  mask-image: linear-gradient(90deg, #0000, black);
 }
-.worlds-edge .teamlist .team {
-  border-top: 1px solid #d9eafa;
+.worlds-edge .heading i::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 0 62%;
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  background: var(--gold);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
 }
-.worlds-edge label.team {
-  border: 2px solid transparent;
-  border-radius: 18px !important;
-  background: var(--sky);
-  margin-bottom: 12px;
-  cursor: pointer;
-  padding-inline: 20px;
+.worlds-edge .heading i:last-child {
+  scale: -1 1;
 }
-.worlds-edge label.team:has(:checked) {
-  background: #eaf5ff;
-  border-color: var(--blue);
-}
-.worlds-edge input[type="radio"] {
-  margin: 0;
-  width: 21px;
-  height: 21px;
-  accent-color: var(--blue);
-  cursor: pointer;
-}
-.worlds-edge form {
+.worlds-edge .heading + .subline {
+  margin: -0.6em auto 1.4em;
   text-align: center;
-  padding-bottom: 32px;
+  color: var(--muted);
+  font-size: 0.95rem;
 }
-.worlds-edge form small {
+
+/* ============================== 3. hero ============================== */
+.worlds-edge .hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background: var(--ink-900);
+}
+/* LCP：真 <img>，preload scanner 能看见（CSS 背景图看不见） */
+.worlds-edge .hero > img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  /* 3:2 源图；窄屏换竖裁版本，尺寸写死防 CLS */
+  aspect-ratio: 3 / 2;
+}
+/* 三层压暗：顶部给吸顶导航留暗、左右收边、底部沉进页底 */
+.worlds-edge .hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(180deg, #04121fe6 0%, transparent 26%, transparent 52%, #061a2ce0 88%),
+    linear-gradient(90deg, #04121fd9, transparent 34%, transparent 66%, #04121fb8);
+}
+.worlds-edge .hero-in {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: clamp(0.9rem, 2vw, 1.6rem);
+  padding: clamp(4.5rem, 9vw, 8rem) clamp(1rem, 5vw, 3rem) clamp(2.6rem, 5vw, 4.4rem);
+  text-align: center;
+}
+.worlds-edge .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75em;
+  padding: 0.4em 1.1em;
+  border: 1px solid #7fd8f566;
+  border-radius: 999px;
+  background: #06203ab3;
+  backdrop-filter: blur(6px);
+  color: var(--ice-hi);
+  font: var(--display);
+  font-size: clamp(0.78rem, 0.7rem + 0.35vw, 1rem);
+  letter-spacing: 0.14em;
+}
+.worlds-edge .eyebrow b {
+  color: var(--gold);
+}
+.worlds-edge .titlemark {
+  position: relative;
+  inline-size: min(90%, 780px);
+}
+.worlds-edge .titlemark img {
   display: block;
-  margin: 10px 0 18px;
+  inline-size: 100%;
+  block-size: auto;
+  filter:
+    drop-shadow(0 6px 0 #063a72d9)
+    drop-shadow(0 16px 26px #02101ecc);
 }
-.worlds-edge #submit {
-  margin: auto;
+/* 「第一届」金色角标压在字标左上 */
+.worlds-edge .edition {
+  position: absolute;
+  inset: -0.1em auto auto -0.4em;
+  display: grid;
+  place-items: center;
+  padding: 0.28em 0.72em;
+  rotate: -8deg;
+  border: 1px solid var(--gold-hi);
+  border-radius: 6px;
+  background: linear-gradient(160deg, var(--flame), #e0621a);
+  box-shadow: 0 6px 18px -6px #ff8f3a99;
+  color: #fff6e8;
+  font: var(--display);
+  font-size: clamp(0.8rem, 0.7rem + 0.5vw, 1.35rem);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
 }
-.worlds-edge #mine {
-  gap: 20px;
-  outline: none;
-  text-align: left;
+.worlds-edge .slogan {
+  margin: 0;
+  font: var(--display);
+  font-size: clamp(1rem, 0.85rem + 0.9vw, 1.9rem);
+  letter-spacing: 0.05em;
+  color: var(--paper);
+  text-shadow: 0 2px 14px #04121fcc;
 }
-.worlds-edge form + #mine {
-  border-top: 2px dashed var(--border);
-  padding-top: 24px;
+.worlds-edge .slogan em {
+  font-style: normal;
+  color: var(--gold);
 }
-.worlds-edge #mine .sticker {
-  width: 84px;
+.worlds-edge .slogan-sub {
+  margin: -0.35em 0 0;
+  color: var(--muted);
+  font-size: clamp(0.86rem, 0.78rem + 0.4vw, 1.05rem);
+  letter-spacing: 0.12em;
 }
-.worlds-edge #mine h3 {
-  color: #086d64;
-  margin-bottom: 5px;
+.worlds-edge .hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8rem;
 }
-.worlds-edge #reset {
-  margin-left: auto;
+
+/* 按钮：金为主、冰为辅 */
+.worlds-edge .btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  min-block-size: 50px;
+  padding: 0.7em 1.7em;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: linear-gradient(170deg, #10385f, #0a2540);
+  color: var(--ice-hi);
+  font: var(--display);
+  font-size: 1.02rem;
+  letter-spacing: 0.06em;
 }
-.worlds-edge .listtop {
-  gap: 15px;
-  justify-content: space-between;
-  margin-bottom: 20px;
+.worlds-edge .btn svg:first-child {
+  fill: currentColor;
+  stroke: none;
 }
-.worlds-edge .search {
-  gap: 10px;
-  border-radius: 28px !important;
-  border: 2px solid var(--border);
-  padding-inline: 15px;
+.worlds-edge .btn.gold {
+  border-color: var(--gold-hi);
+  background: linear-gradient(170deg, var(--gold-hi), var(--gold) 45%, #e0912a);
+  color: #40260a;
+  box-shadow:
+    0 4px 0 #a9631a,
+    0 14px 26px -10px #f6bd4a80;
 }
-.worlds-edge .search input {
-  width: 100%;
-  min-width: 0;
-  min-height: 44px;
-  border: 0;
-  background: transparent;
-  outline: none;
-}
-.worlds-edge .search:focus-within {
-  border-color: var(--blue);
+.worlds-edge .btn.ghost {
+  border-color: #7fd8f573;
+  background: #06203a99;
+  color: var(--ice-hi);
 }
 @media (hover: hover) {
   .worlds-edge .btn:hover {
-    transform: translateY(-3px);
-    filter: brightness(1.035);
-  }
-  .worlds-edge label.team:hover {
-    border-color: #78bcff;
-  }
-}
-@media (max-width: 1050px) {
-  .worlds-edge .intro {
-    width: 48%;
-    left: 4%;
-  }
-}
-@media (max-width: 860px) {
-  .worlds-edge .hero .btn {
-    font-size: 16px;
-    min-height: 46px;
-    padding: 8px 16px;
-  }
-  .worlds-edge .hero {
-    height: 44vw;
-    background-size: cover;
-    background-position: 66% center;
-  }
-  .worlds-edge .intro {
-    left: 2%;
-    width: 50%;
-  }
-  .worlds-edge .slogan {
-    font-size: 2.3vw;
-  }
-}
-@media (max-width: 650px) {
-  .worlds-edge .wrap {
-    width: 91%;
-  }
-  .worlds-edge .hero {
-    height: calc(76vw + min(28vw, 118px) + 179px);
-    background: #479ff9;
-    overflow: hidden;
-  }
-  .worlds-edge .hero:before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: calc(100% - 76vw);
-    background: url(./assets/hero.webp) left top/330% auto;
-    mask-image: linear-gradient(black 60%, transparent);
-    z-index: -2;
-  }
-  .worlds-edge .hero:after {
-    content: "";
-    position: absolute;
-    inset: auto 0 0;
-    height: 76.1vw;
-    background: url(./assets/hero.webp) right bottom/190% auto no-repeat;
-    mask-image: linear-gradient(transparent, #000 5%);
-    z-index: -2;
-  }
-  .worlds-edge .intro {
-    inset: 0 0 auto;
-    width: 100%;
-    padding-top: 22px;
-  }
-  .worlds-edge .eyebrow {
-    font-size: 13px;
-  }
-  .worlds-edge h1 {
-    width: min(83vw, 350px);
-    margin: 8px auto;
-  }
-  .worlds-edge .slogan {
-    font-size: clamp(16px, 4.6vw, 21px);
-    margin: 0 0 17px;
-  }
-  .worlds-edge .hero .actions {
-    gap: 12px;
-  }
-  .worlds-edge .hero .btn {
-    font-size: 17px;
-    min-height: 48px;
-    padding: 9px 18px;
-  }
-  .worlds-edge .drift {
-    height: 6%;
-  }
-  .worlds-edge .credits {
-    display: block;
-    padding: 4px 20px;
-    border-radius: 22px !important;
-  }
-  .worlds-edge .credits > div {
-    display: flex;
-    align-items: center;
-    padding: 12px 0;
-    text-align: left;
-  }
-  .worlds-edge .credits > div + div {
-    border-left: 0;
-    border-top: 1px dashed var(--border);
-  }
-  .worlds-edge .credits dt {
-    width: 36%;
-    flex: none;
-    font-size: 14px;
-  }
-  .worlds-edge .credits dd {
-    margin: 0;
-    justify-content: flex-start;
-    min-height: 28px;
-    font-size: 19px;
-  }
-  .worlds-edge .credits dd img {
-    width: 24px;
-    height: 24px;
-  }
-  .worlds-edge .credits .sponsors img {
-    width: clamp(90px, calc(57vw - 96px), 136px);
-    height: auto;
-  }
-
-  .worlds-edge .paper {
-    padding: 18px;
-    border-radius: 22px !important;
-  }
-  .worlds-edge .note {
-    flex-direction: column;
-    gap: 12px;
-    text-align: center;
-    padding: 24px 18px;
-  }
-  .worlds-edge .note .sticker {
-    width: 88px;
-  }
-  .worlds-edge p {
-    font-size: 16px;
-  }
-  .worlds-edge small,
-  .worlds-edge .players,
-  .worlds-edge #progress {
-    font-size: 14px;
-  }
-  .worlds-edge .team,
-  .worlds-edge label.team {
-    padding: 12px 8px;
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 4px 12px;
-    text-align: left;
-  }
-  .worlds-edge label.team {
-    grid-template-columns: auto auto 1fr;
-  }
-  .worlds-edge .team .team-shield,
-  .worlds-edge .team input {
-    grid-row: 1/3;
-  }
-  .worlds-edge .team-shield {
-    width: 39px;
-    height: 44px;
-    font-size: 16px;
-    line-height: 40px;
-  }
-  .worlds-edge .players {
-    margin: 0;
-    flex-direction: column;
-    gap: 0;
-  }
-  .worlds-edge .listtop {
-    flex-direction: column;
-    gap: 10px;
-  }
-  .worlds-edge .search {
-    width: 100%;
-  }
-  .worlds-edge #mine {
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .worlds-edge #mine .sticker {
-    width: 64px;
-  }
-  .worlds-edge #mine div {
-    flex: 1;
-    min-width: 56%;
-  }
-  .worlds-edge #reset {
-    margin: 8px auto;
-    flex-basis: 100%;
-  }
-  .worlds-edge .btn {
-    font-size: 16px;
-  }
-}
-@media (max-width: 365px) {
-  .worlds-edge .team,
-  .worlds-edge label.team {
-    column-gap: 6px;
-  }
-  .worlds-edge .paper {
-    padding: 14px;
-  }
-  .worlds-edge .team strong {
-    font-size: 17px;
+    translate: 0 -2px;
+    filter: brightness(1.06);
   }
 }
 
-.worlds-edge {
-  color-scheme: light;
+/* hero 底部数据条：日期 / 规模 / 奖池 / 截止 */
+.worlds-edge .hero-strip {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 1px;
+  margin: 0 auto;
+  inline-size: min(94%, 1080px);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  overflow: clip;
+  background: var(--line-soft);
+  backdrop-filter: blur(8px);
+}
+.worlds-edge .hero-strip div {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.85rem 1rem;
+  background: #061a2ce6;
+  text-align: center;
+}
+.worlds-edge .hero-strip dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+}
+.worlds-edge .hero-strip dd {
+  margin: 0;
+  font: var(--num);
+  font-size: clamp(1.05rem, 0.9rem + 0.6vw, 1.5rem);
+  color: var(--gold);
+}
+.worlds-edge .hero-strip dd small {
+  display: block;
+  margin-top: 0.2em;
+  font: 400 0.72rem/1.4 inherit;
+  letter-spacing: 0.04em;
+}
+
+/* 冰晶装饰角：白底转 alpha 的两张，1x/2x 走 image-set */
+.worlds-edge .deco {
+  position: absolute;
+  /* 压在压暗层之上，否则冰晶会被 hero::before 吃掉 */
+  z-index: 2;
+  pointer-events: none;
+  inline-size: clamp(210px, 32vw, 520px);
+  aspect-ratio: 530 / 329;
+  opacity: 0.92;
+  background-repeat: no-repeat;
+  background-size: contain;
+  filter: drop-shadow(0 0 22px #4fb6e866);
+}
+.worlds-edge .deco--ice-l {
+  inset: auto auto -6px -2%;
+  background-image: url(./assets/ice-left.webp);
+  background-image: image-set(url(./assets/ice-left.webp) type("image/webp") 1x);
+  scale: -1 1;
+  mask-image:
+    linear-gradient(90deg, #000 42%, transparent),
+    linear-gradient(180deg, transparent 34%, #000);
+  mask-composite: intersect;
+}
+.worlds-edge .deco--ice-r {
+  inset: auto -2% -6px auto;
+  background-image: url(./assets/ice-right.webp);
+  background-image: image-set(url(./assets/ice-right.webp) type("image/webp") 1x);
+  mask-image:
+    linear-gradient(270deg, #000 42%, transparent),
+    linear-gradient(180deg, transparent 34%, #000);
+  mask-composite: intersect;
+}
+
+/* ============================== 4. 锚点导航 ============================== */
+.worlds-edge .toc {
+  position: sticky;
+  top: 64px;
+  z-index: 20;
+  margin: 0 auto clamp(1.6rem, 3vw, 2.6rem);
+  inline-size: min(94%, 1120px);
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: #061a2cf2;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 30px -18px #000000e6;
+}
+.worlds-edge .toc ul {
+  display: flex;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.worlds-edge .toc ul::-webkit-scrollbar {
+  display: none;
+}
+.worlds-edge .toc a {
+  display: block;
+  padding: 0.45em 1em;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  color: var(--muted);
+  font: var(--display);
+  font-size: 0.92rem;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.worlds-edge .toc a[aria-current="true"] {
+  border-color: var(--line);
+  background: #10385f;
+  color: var(--gold);
+}
+@media (hover: hover) {
+  .worlds-edge .toc a:hover {
+    color: var(--ice-hi);
+  }
+}
+
+/* ============================== 5. 容器与面板 ============================== */
+.worlds-edge .wrap {
+  inline-size: min(94%, 1120px);
+  margin-inline: auto;
+}
+.worlds-edge .wrap > section {
+  margin-block-start: clamp(2.6rem, 5vw, 4.6rem);
+  scroll-margin-top: 132px;
+}
+.worlds-edge #facts {
+  scroll-margin-top: 88px;
+}
+
+/* 金线折角面板：::before 画 1px 描边（clip-path 会吃掉 border） */
+.worlds-edge .paper {
+  position: relative;
+  container-type: inline-size;
+  padding: clamp(1.1rem, 2.6vw, 2.1rem);
+  border-radius: var(--cut);
+  background: var(--panel-bg);
+  box-shadow: var(--glow);
+}
+.worlds-edge .paper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: inherit;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  pointer-events: none;
+}
+.worlds-edge .paper > * {
+  position: relative;
+  z-index: 1;
+}
+.worlds-edge .paper--gold::before {
+  border-color: var(--line-gold);
+}
+.worlds-edge .paper--flat {
+  box-shadow: none;
+  background: #0b2b4a99;
+}
+
+/* ============================== 6. 速览四联卡 ============================== */
+.worlds-edge .facts {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 236px), 1fr));
+}
+.worlds-edge .fact {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.2rem 1.25rem;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--cut) 6px var(--cut) 6px;
+  background: var(--panel-bg);
+  box-shadow: var(--glow);
+}
+.worlds-edge .fact dt {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  color: var(--ice);
+  font: var(--display);
+  font-size: 0.85rem;
+  letter-spacing: 0.14em;
+}
+.worlds-edge .fact dt img {
+  inline-size: 1.5em;
+  block-size: 1.5em;
+  object-fit: contain;
+}
+.worlds-edge .fact dd {
+  margin: 0;
+}
+.worlds-edge .fact strong {
+  display: block;
+  font: var(--num);
+  font-size: clamp(1.5rem, 1.1rem + 1.6cqw, 2.3rem);
+  color: var(--gold);
+  letter-spacing: -0.01em;
+}
+.worlds-edge .fact span {
+  display: block;
+  margin-top: 0.15em;
+  color: var(--paper);
+  font-size: 0.95rem;
+}
+.worlds-edge .fact em {
+  display: block;
+  margin-block-start: 0.5rem;
+  padding-block-start: 0.5rem;
+  border-top: 1px dashed var(--line-soft);
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-style: normal;
+}/* ============================== 7. 赛制与日程 ============================== */
+/* 雪村夜景横幅压在赛程表上方，1x/2x 走 image-set（CSS 背景图，非 LCP） */
+.worlds-edge .band {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-block-size: clamp(120px, 16vw, 210px);
+  margin-block-end: 1.2rem;
+  border-radius: var(--cut);
+  overflow: clip;
+  background: linear-gradient(180deg, #0b2b4a, #061a2c);
+  background-image: url(./assets/village.webp);
+  background-image: image-set(url(./assets/village.webp) type("image/webp") 1x);
+  background-size: cover;
+  background-position: center 62%;
+}
+.worlds-edge .band::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #04121f66, #061a2ccc 92%);
+}
+.worlds-edge .band > * {
+  position: relative;
+  z-index: 1;
+}
+.worlds-edge .band-note {
+  padding: 1rem;
+  text-align: center;
+  color: var(--ice-hi);
+  font: var(--display);
+  font-size: clamp(0.9rem, 0.8rem + 0.6vw, 1.15rem);
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 12px #04121f;
+}
+.worlds-edge .band-note b {
+  color: var(--gold);
+}
+
+/* 赛程：宽屏是真 table，窄屏用 data-label 堆成卡 */
+.worlds-edge .stages {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0 6px;
+  font-size: 0.95rem;
+}
+.worlds-edge .stages caption {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: clip;
+  clip-path: inset(50%);
+}
+.worlds-edge .stages thead th {
+  padding: 0.6rem 0.9rem;
+  border-block-end: 1px solid var(--line);
+  color: var(--ice);
+  font: var(--display);
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  text-align: start;
+  white-space: nowrap;
+}
+.worlds-edge .stages tbody th,
+.worlds-edge .stages tbody td {
+  padding: 0.8rem 0.9rem;
+  border-block: 1px solid var(--line-soft);
+  background: #0b2b4a66;
+  vertical-align: top;
+}
+.worlds-edge .stages tbody th {
+  inline-size: 8.5rem;
+  font: var(--num);
+  color: var(--gold);
+  white-space: nowrap;
+}
+.worlds-edge .stages tbody th time {
+  display: block;
+  font: 400 0.8rem/1.5 inherit;
+  color: var(--muted);
+}
+.worlds-edge .stages tbody td .phase,
+.worlds-edge .stages tbody td strong {
+  display: block;
+  font: var(--display);
+  color: var(--ice-hi);
+}
+.worlds-edge .stages tbody td .rules {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.worlds-edge .stages tbody tr[data-off] th,
+.worlds-edge .stages tbody tr[data-off] td {
+  color: var(--muted);
+  border-inline-style: dashed;
+}
+.worlds-edge .stages tbody tr[data-final] th,
+.worlds-edge .stages tbody tr[data-final] td {
+  border-color: var(--line-gold);
+  background: linear-gradient(90deg, #3a2a0a80, #0b2b4a66);
+}
+.worlds-edge .stages tbody tr[data-final] th {
+  color: var(--gold-hi);
+}
+.worlds-edge .stages tbody tr[data-final] td .phase {
+  color: var(--gold-hi);
+}
+/* 阶段前的弹头标：非颜色也能看出决赛（1.4.1） */
+.worlds-edge .stages tbody td .phase::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0.5em;
+  block-size: 0.5em;
+  margin-inline-end: 0.5em;
+  background: var(--line);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.worlds-edge .stages tbody tr[data-final] td .phase::before {
+  background: var(--gold);
+}
+.worlds-edge .stages tbody tr[data-off] td .phase::before {
+  background: none;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+
+/* 签到表 */
+.worlds-edge .checkins {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.worlds-edge .checkins caption {
+  padding-block-end: 0.6rem;
+  color: var(--ice);
+  font: var(--display);
+  font-size: 0.9rem;
+  letter-spacing: 0.1em;
+  text-align: start;
+}
+.worlds-edge .checkins th,
+.worlds-edge .checkins td {
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--line-soft);
+  text-align: center;
+}
+.worlds-edge .checkins thead th {
+  color: var(--ice);
+  font: var(--display);
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+}
+.worlds-edge .checkins tbody th {
+  font-weight: 400;
+  text-align: start;
+  color: var(--paper);
+}
+.worlds-edge .checkins td:last-child {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+/* 名次分 + 地图轮换 */
+.worlds-edge .points {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(52px, 1fr);
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  overflow: clip;
+  background: var(--line-soft);
+}
+.worlds-edge .points li {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.6rem 0.3rem;
+  background: #0b2b4a;
+  text-align: center;
+}
+.worlds-edge .points li span {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+.worlds-edge .points li b {
+  font: var(--num);
+  font-size: 1.15rem;
+  color: var(--gold);
+}
+.worlds-edge .points li:first-child b {
+  color: var(--gold-hi);
+}
+.worlds-edge .maproll {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.worlds-edge .maproll li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: #0b2b4a80;
+}
+.worlds-edge .maproll img {
+  inline-size: 34px;
+  block-size: 34px;
+  object-fit: contain;
+}
+.worlds-edge .maproll b {
+  font: var(--display);
+  color: var(--ice-hi);
+}
+.worlds-edge .maproll span {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+/* ============================== 8. 奖金与奖品 ============================== */
+.worlds-edge .prize {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  align-items: stretch;
+}
+.worlds-edge .tier {
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+  padding: 1.3rem 1.1rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--panel-bg);
+  text-align: center;
+  box-shadow: var(--glow);
+}
+.worlds-edge .tier b {
+  color: var(--muted);
+  font: var(--display);
+  font-size: 0.9rem;
+  letter-spacing: 0.2em;
+}
+.worlds-edge .tier strong {
+  font: var(--num);
+  font-size: clamp(1.7rem, 1.2rem + 2.4cqw, 2.8rem);
+  line-height: 1.1;
+}
+.worlds-edge .tier strong i {
+  font: 700 0.42em/1 inherit;
+  font-style: normal;
+  margin-inline-start: 0.15em;
+  color: var(--muted);
+}
+.worlds-edge .tier--gold {
+  border-color: var(--line-gold);
+  background: linear-gradient(170deg, #4a3610, #1c1508 78%);
+}
+.worlds-edge .tier--gold b,
+.worlds-edge .tier--gold strong {
+  color: var(--gold-hi);
+}
+.worlds-edge .tier--silver strong {
+  color: #dceaff;
+}
+.worlds-edge .tier--bronze strong {
+  color: #f0b98a;
+}
+.worlds-edge .prize-tail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.4rem;
+  margin: 1rem 0 0;
+  padding: 0.9rem 0 0;
+  border-top: 1px dashed var(--line-soft);
+  list-style: none;
+}
+.worlds-edge .prize-tail li {
+  display: flex;
+  gap: 0.5em;
+  align-items: baseline;
+  font-size: 0.92rem;
+}
+.worlds-edge .prize-tail b {
+  color: var(--muted);
+  font-weight: 400;
+}
+.worlds-edge .prize-tail strong {
+  color: var(--gold);
+}
+
+/* 实物奖品 */
+.worlds-edge .gifts {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.worlds-edge .gifts li {
+  display: grid;
+  gap: 0.3rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: #0b2b4a70;
+}
+.worlds-edge .gifts b {
+  color: var(--ice);
+  font: var(--display);
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+}
+.worlds-edge .gifts strong {
+  font: var(--display);
+  font-size: 1.05rem;
+  color: var(--ice-hi);
+}
+
+/* ============================== 9. 参赛须知 ============================== */
+.worlds-edge .rules {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.worlds-edge .rules li {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 0.9rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: #0b2b4a66;
+}
+.worlds-edge .rules img {
+  grid-row: span 2;
+  inline-size: 46px;
+  block-size: 46px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 6px #02101ecc);
+}
+.worlds-edge .rules h3 {
+  align-self: center;
+  font-size: 1.02rem;
+  color: var(--ice-hi);
+  letter-spacing: 0.05em;
+}
+.worlds-edge .rules p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.8;
+}
+.worlds-edge .signup-rules {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  margin: 0 0 1rem;
+  padding: 0;
+}
+.worlds-edge .signup-rules div {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: #0b2b4a70;
+}
+.worlds-edge .signup-rules dt {
+  color: var(--ice);
+  font: var(--display);
+  font-size: 0.82rem;
+  letter-spacing: 0.12em;
+}
+.worlds-edge .signup-rules dd {
+  margin: 0.25rem 0 0;
+  font: var(--display);
+  font-size: 1.02rem;
+  color: var(--paper);
+}
+.worlds-edge .signup-rules dd small {
+  display: block;
+  font: 400 0.82rem/1.6 inherit;
+}
+.worlds-edge .checklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.4rem;
+}
+.worlds-edge .checklist li {
+  display: flex;
+  gap: 0.55em;
+  align-items: baseline;
+  font-size: 0.94rem;
+}
+.worlds-edge #registration + #mine,
+.worlds-edge form + #mine {
+  margin-block-start: 0.4rem;
+  padding-block-start: 1.2rem;
+  border-block-start: 1px dashed var(--line-soft);
+  inline-size: 100%;
+}
+.worlds-edge .checklist li::before {
+  content: "";
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  translate: 0 0.15em;
+  background: var(--ice);
+  clip-path: polygon(14% 46%, 0 60%, 38% 100%, 100% 22%, 86% 10%, 36% 72%);
+}
+
+/* ============================== 10. 赛事阵容与赞助 ============================== */
+.worlds-edge .crew {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  margin: 0;
+  padding: 0;
+}
+.worlds-edge .crew > div {
+  display: grid;
+  gap: 0.2rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: #0b2b4a66;
+}
+.worlds-edge .crew dt {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  color: var(--ice);
+  font: var(--display);
+  font-size: 0.82rem;
+  letter-spacing: 0.14em;
+}
+.worlds-edge .crew dd {
+  margin: 0;
+  font: var(--display);
+  font-size: 1.05rem;
+  color: var(--paper);
+}
+.worlds-edge .sponsors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem 2.2rem;
+  margin: 1.2rem 0 0;
+  padding: 1.2rem 0 0;
+  border-top: 1px dashed var(--line-soft);
+  list-style: none;
+}
+.worlds-edge .sponsors li {
+  display: grid;
+  place-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+  font: var(--display);
+  font-size: 0.86rem;
+  letter-spacing: 0.16em;
+}
+.worlds-edge .sponsors img {
+  inline-size: clamp(88px, 12vw, 138px);
+  block-size: auto;
+  opacity: 0.86;
+  transition:
+    opacity 0.2s,
+    filter 0.2s;
+}
+.worlds-edge .sponsors li:hover img {
+  opacity: 1;
+  filter: drop-shadow(0 0 12px #7fd8f5aa);
+}
+/* EVO 方标比长条致动标窄，单独给宽度免得被拉扁 */
+.worlds-edge .sponsors .sponsors-mark:has(img[alt^="Evo"]) img {
+  inline-size: clamp(56px, 6vw, 72px);
+}
+.worlds-edge .sponsors .sponsors-text {
+  padding-block: 0.5rem;
+  color: var(--muted);
+  font: var(--display);
+  font-size: clamp(0.95rem, 0.85rem + 0.5vw, 1.3rem);
+  letter-spacing: 0.2em;
+}
+@media (hover: hover) {
+  .worlds-edge .sponsors .sponsors-text:hover {
+    color: var(--ice-hi);
+  }
+}
+
+/* 奖池头卡：左文右杯 */
+.worlds-edge .prize-head {
+  display: grid;
+  gap: 1.4rem;
+  align-items: center;
+}
+.worlds-edge .prize-head img {
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: 10px;
+}
+@media (min-width: 720px) {
+  .worlds-edge .prize-head {
+    grid-template-columns: 1.1fr 0.9fr;
+  }
+}
+.worlds-edge .prize-head h3 {
+  font-size: clamp(1.2rem, 1rem + 1cqw, 1.7rem);
+  color: var(--gold-hi);
+  letter-spacing: 0.04em;
+}
+.worlds-edge .prize-head p {
+  color: var(--muted);
+}
+
+/* 奖品卡里的说明文字 */
+.worlds-edge .gifts li span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.75;
+}/* ============================== 11. 报名与名单 ============================== */
+/* 战队选择卡：label + radio，选中只换 border-color（不改尺寸，卡片不跳） */
+.worlds-edge #registration {
+  display: grid;
+  gap: 0.9rem;
+  justify-items: center;
+  text-align: center;
+}
+.worlds-edge #registration small {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.worlds-edge .squad {
+  display: grid;
+  inline-size: 100%;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.worlds-edge .squad legend {
+  padding-block-end: 0.9rem;
+  font-size: 1.08rem;
+  color: var(--ice-hi);
+}
+.worlds-edge .squad-pick {
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3rem 1rem;
+  align-items: center;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: #0b2b4a70;
+  cursor: pointer;
+}
+.worlds-edge .squad-pick:has(> input:checked) {
+  border-color: var(--gold);
+  background: #2a220a80;
+}
+.worlds-edge .roster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.2rem;
+  grid-column: 2;
+}
+.worlds-edge .roster .players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.4rem;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.worlds-edge .squad-pick > input {
+  grid-row: span 2;
+  inline-size: 20px;
+  block-size: 20px;
+  margin: 0;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+.worlds-edge .squad-pick:has(> input:focus-visible) {
+  outline: 3px solid var(--ice);
+  outline-offset: 3px;
+}
+
+/* 队徽盾 */
+.worlds-edge .team-shield {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 46px;
+  block-size: 50px;
+  color: #fff;
+  font: italic 900 1rem/1 Arial, sans-serif;
+  clip-path: polygon(50% 0, 98% 12%, 92% 72%, 50% 100%, 8% 72%, 2% 12%);
+  background: linear-gradient(125deg, #ffffff3d 45%, transparent 45%), transparent;
+}
+.worlds-edge .team-shield-img {
+  inline-size: 46px;
+  block-size: 46px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  object-fit: cover;
+}
+.worlds-edge .team-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.2rem;
+  padding: 0.85rem 0.4rem;
+  border-top: 1px solid var(--line-soft);
+}
+.worlds-edge .team-row:first-child {
+  border-top: 0;
+}
+.worlds-edge .team-row strong {
+  font: var(--display);
+  font-size: 1.05rem;
+  color: var(--ice-hi);
+}
+.worlds-edge .team-row .players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.6rem;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+/* 名单搜索 */
+.worlds-edge .listtop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-block-end: 1rem;
+}
+.worlds-edge .listtop b {
+  font: var(--display);
+  font-size: 0.95rem;
+  color: var(--ice);
+  letter-spacing: 0.08em;
+}
+.worlds-edge .search {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-inline: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #04121f99;
+}
+.worlds-edge .search:focus-within {
+  border-color: var(--ice);
+  box-shadow: 0 0 0 3px #7fd8f540;
+}
+.worlds-edge .search svg {
+  color: var(--ice);
+}
+.worlds-edge .search input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 42px;
+  border: 0;
+  background: transparent;
+  outline: none;
+  color: var(--paper);
 }
 .worlds-edge .search input::placeholder {
   color: var(--muted);
 }
 
-/* ---- 波 P119：登录玩家板块（我的账号 / 我的战队 / 反馈 / 队长报名） ---- */
-.cup-panels { display: grid; gap: 1rem; }
-.cup-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; align-items: start; }
-@media (min-width: 960px) { .cup-grid { grid-template-columns: 1.15fr 0.85fr; } }
-.cup-side { display: grid; gap: 1rem; }
-.cup-card { padding: 1.15rem 1.3rem 1.3rem; }
-.cup-card h3 { margin: 0 0 0.25rem; font-size: 1.05rem; color: #11386e; }
-.cup-card h4 { margin: 0 0 0.5rem; font-size: 0.92rem; color: #11386e; }
-.cup-sub { margin: 0 0 0.8rem; font-size: 0.8rem; color: #456282; }
-.cup-form { display: grid; gap: 0.55rem; }
-.cup-password { margin-top: 1rem; padding-top: 0.9rem; border-top: 1px dashed rgb(16 97 213 / 0.25); }
-.cup-field { display: grid; gap: 0.25rem; font-size: 0.8rem; color: #456282; }
-.cup-input {
-  width: 100%; box-sizing: border-box; border: 1px solid rgb(16 97 213 / 0.25);
-  border-radius: 8px; padding: 0.45rem 0.6rem; background: #fff; color: #11386e;
-  font: inherit; font-size: 0.85rem;
+/* CupScheduleCard 空态：图标 + 文案横排 */
+.worlds-edge .note {
+  display: flex;
+  align-items: center;
+  gap: 5%;
 }
-.cup-input:focus { outline: 2px solid rgb(16 97 213 / 0.35); border-color: #1061d5; }
-.cup-uploads { display: grid; gap: 0.6rem; grid-template-columns: 1fr 1fr; }
-.cup-chips { display: inline-flex; gap: 0.35rem; flex-wrap: wrap; align-items: center; }
-.cup-chip {
-  display: inline-flex; align-items: center; border-radius: 999px;
-  border: 1px solid rgb(16 97 213 / 0.3); padding: 0.1rem 0.55rem;
-  font-size: 0.7rem; color: #11386e; background: #fff;
+.worlds-edge .note h3 {
+  color: var(--gold);
 }
-.cup-chip-ok { border-color: rgb(9 120 102 / 0.45); color: #097866; background: rgb(9 120 102 / 0.08); }
-.cup-chip-wait { border-color: rgb(196 120 19 / 0.45); color: #a05e12; background: rgb(196 120 19 / 0.08); }
-.cup-chip-off { border-color: rgb(178 55 109 / 0.45); color: #b2376d; background: rgb(178 55 109 / 0.08); }
-.cup-chip-mute { border-color: rgb(69 98 130 / 0.35); color: #456282; background: rgb(69 98 130 / 0.06); }
-.cup-note { margin: 0.4rem 0 0; font-size: 0.78rem; color: #456282; }
-.cup-note-off { color: #b2376d; }
-.cup-team-head { display: flex; gap: 0.7rem; align-items: center; margin-bottom: 0.6rem; }
-.cup-steps { list-style: none; display: flex; gap: 0.9rem; margin: 0.6rem 0 0; padding: 0; flex-wrap: wrap; }
-.cup-steps li { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.76rem; color: #456282; }
-.cup-steps li i { width: 0.55rem; height: 0.55rem; border-radius: 999px; border: 2px solid rgb(16 97 213 / 0.35); }
-.cup-steps li.done { color: #11386e; font-weight: 600; }
-.cup-steps li.done i { background: #1061d5; border-color: #1061d5; }
-.cup-regs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
-.cup-regs li { display: grid; gap: 0.2rem; padding-bottom: 0.55rem; border-bottom: 1px dashed rgb(16 97 213 / 0.18); }
-.cup-regs li:last-child { border-bottom: 0; padding-bottom: 0; }
-.cup-regs a { color: #1061d5; font-size: 0.85rem; font-weight: 600; text-decoration: none; }
-.cup-series { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-.cup-series li { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; padding: 0.45rem 0; border-bottom: 1px dashed rgb(16 97 213 / 0.18); }
-.cup-series li:last-child { border-bottom: 0; }
-.cup-series strong { font-size: 0.85rem; color: #11386e; }
-.cup-stage { margin-left: 0.45rem; font-size: 0.7rem; color: #456282; }
-.cup-link {
-  border: 1px solid rgb(16 97 213 / 0.4); border-radius: 999px; padding: 0.15rem 0.7rem;
-  font-size: 0.74rem; color: #1061d5; text-decoration: none; background: #fff;
+.worlds-edge .note p {
+  color: var(--muted);
+  font-size: 0.92rem;
 }
-.cup-link:hover { background: rgb(16 97 213 / 0.08); }
+.worlds-edge .mine-mark {
+  inline-size: 64px;
+  block-size: 64px;
+  object-fit: contain;
+  flex: none;
+  filter: saturate(0.68) drop-shadow(0 4px 12px #02101ecc);
+}
 
-/* ---- 波 P124：杯页玩家面重构 ---- */
-.team-shield-img { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; border: 1px solid rgb(28 38 66 / 0.18); box-shadow: 0 2px 6px rgb(20 30 60 / 0.18); }
-.cup-profile-summary { display: flex; gap: 12px; align-items: center; padding: 10px 0 4px; }
-.cup-profile-avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
-.cup-profile-lines { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.cup-profile-lines span { font-size: 12px; color: #5a6378; }
-.cup-profile-shots { display: flex; gap: 10px; }
-.cup-profile-shots a { color: #1c61d7; text-decoration: none; }
-.cup-form-actions { display: flex; gap: 8px; }
-.cup-rank-shots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.cup-rank-example { margin-top: 6px; width: 100%; max-width: 180px; border-radius: 8px; border: 1px dashed rgb(28 38 66 / 0.25); }
-.cup-team-edit-btn { margin-left: auto; }
-.cup-members-title { margin: 14px 0 6px; font-size: 13px; color: #5a6378; }
-.cup-members { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.cup-members li { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 10px; background: rgb(28 38 66 / 0.04); }
-.cup-member-avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; }
-.cup-member-avatar-letter { display: inline-flex; align-items: center; justify-content: center; background: #1c61d7; color: #fff; font-weight: 700; font-size: 14px; }
-.cup-member-lines { display: flex; flex-direction: column; min-width: 0; }
-.cup-member-lines small { color: #5a6378; font-size: 12px; }
-.cup-team-edit { padding: 10px; border-radius: 12px; background: rgb(28 38 66 / 0.04); margin: 10px 0; }
-.cup-schedule { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
-.cup-schedule-group h3 { display: flex; gap: 8px; align-items: baseline; }
-.cup-schedule-group h3 small { font-size: 12px; color: #5a6378; font-weight: 400; }
-.cup-schedule-rows { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.cup-schedule-rows li { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: rgb(28 38 66 / 0.04); }
-.cup-schedule-rows li > div { display: flex; flex-direction: column; min-width: 0; }
+/* 「我的比赛」进度块 */
+.worlds-edge #mine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  outline: none;
+}
+.worlds-edge #mine img {
+  inline-size: 58px;
+  block-size: 58px;
+  object-fit: contain;
+  flex: none;
+  /* badge 是紫色无限弹，深蓝底上太跳，压一档饱和 */
+  filter: saturate(0.68) drop-shadow(0 4px 10px #02101ecc);
+}
+.worlds-edge #mine h3 {
+  font-size: 1.05rem;
+  color: var(--gold);
+}
+.worlds-edge #progress {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+/* ============================== 12. 登录玩家面板 ============================== */
+.worlds-edge .cup-panels {
+  display: grid;
+  gap: 1rem;
+}
+.worlds-edge .cup-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr;
+  align-items: start;
+}
+@media (min-width: 980px) {
+  .worlds-edge .cup-grid {
+    grid-template-columns: 1.12fr 0.88fr;
+  }
+}
+.worlds-edge .cup-side {
+  display: grid;
+  gap: 1rem;
+}
+.worlds-edge .cup-card h3 {
+  font-size: 1.1rem;
+  color: var(--ice-hi);
+}
+.worlds-edge .cup-card h4 {
+  margin: 0 0 0.5rem;
+  font: var(--display);
+  font-size: 0.9rem;
+  color: var(--ice);
+  letter-spacing: 0.08em;
+}
+.worlds-edge .cup-sub {
+  margin: 0 0 0.8rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.worlds-edge .cup-form {
+  display: grid;
+  gap: 0.6rem;
+}
+.worlds-edge .cup-password {
+  margin-block-start: 1rem;
+  padding-block-start: 0.9rem;
+  border-top: 1px dashed var(--line-soft);
+}
+.worlds-edge .cup-field {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.worlds-edge .cup-input {
+  inline-size: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #04121fcc;
+  color: var(--paper);
+  font: inherit;
+  font-size: 0.9rem;
+}
+.worlds-edge .cup-input:focus-visible {
+  outline: 2px solid var(--ice);
+  outline-offset: 1px;
+  border-color: var(--ice);
+}
+.worlds-edge .cup-uploads {
+  display: grid;
+  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+.worlds-edge .cup-note {
+  margin: 0.4rem 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.worlds-edge .cup-note-off {
+  color: #ffb0a3;
+}
+.worlds-edge .cup-team-head {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-block-end: 0.6rem;
+}
+.worlds-edge .cup-profile-summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding-block: 0.6rem;
+}
+.worlds-edge .cup-profile-avatar,
+.worlds-edge .cup-member-avatar {
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+.worlds-edge .cup-profile-avatar {
+  inline-size: 48px;
+  block-size: 48px;
+}
+.worlds-edge .cup-profile-lines,
+.worlds-edge .cup-member-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-inline-size: 0;
+}
+.worlds-edge .cup-profile-lines span,
+.worlds-edge .cup-member-lines small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.worlds-edge .cup-profile-shots {
+  display: flex;
+  gap: 10px;
+}
+.worlds-edge .cup-profile-shots a {
+  color: var(--ice);
+}
+.worlds-edge .cup-form-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.worlds-edge .cup-rank-shots {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
+.worlds-edge .cup-rank-example {
+  margin-block-start: 6px;
+  inline-size: 100%;
+  max-inline-size: 180px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+}
+.worlds-edge .cup-team-edit-btn {
+  margin-inline-start: auto;
+}
+.worlds-edge .cup-members-title {
+  margin: 0.9rem 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.worlds-edge .cup-members {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.worlds-edge .cup-members li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: #0b2b4a70;
+}
+.worlds-edge .cup-member-avatar {
+  inline-size: 34px;
+  block-size: 34px;
+}
+.worlds-edge .cup-member-avatar-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink-500);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+.worlds-edge .cup-team-edit {
+  padding: 10px;
+  margin: 10px 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: #04121f80;
+}
+
+/* 状态药丸：底色 + 左侧小方标，不靠颜色单独表意 */
+.worlds-edge .cup-chips {
+  display: inline-flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.worlds-edge .cup-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.12rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #0b2b4a;
+  color: var(--paper);
+  font-size: 0.76rem;
+}
+.worlds-edge .cup-chip::before {
+  content: "";
+  inline-size: 0.45em;
+  block-size: 0.45em;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.worlds-edge .cup-chip-ok {
+  border-color: #4fbf9a;
+  color: #7ee0bd;
+}
+.worlds-edge .cup-chip-wait {
+  border-color: var(--line-gold);
+  color: var(--gold);
+}
+.worlds-edge .cup-chip-off {
+  border-color: #b0625a;
+  color: #ffb0a3;
+}
+.worlds-edge .cup-chip-mute {
+  border-color: var(--line-soft);
+  color: var(--muted);
+}
+
+/* 步骤条 */
+.worlds-edge .cup-steps {
+  display: flex;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.worlds-edge .cup-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.worlds-edge .cup-steps li i {
+  inline-size: 0.6rem;
+  block-size: 0.6rem;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+}
+.worlds-edge .cup-steps li.done {
+  color: var(--paper);
+}
+.worlds-edge .cup-steps li.done i {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+
+/* 报名 / 系列赛列表 */
+.worlds-edge .cup-regs,
+.worlds-edge .cup-series {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.worlds-edge .cup-regs li {
+  display: grid;
+  gap: 0.2rem;
+  padding-block-end: 0.55rem;
+  border-block-end: 1px dashed var(--line-soft);
+}
+.worlds-edge .cup-regs li:last-child {
+  border: 0;
+  padding-block-end: 0;
+}
+.worlds-edge .cup-regs a,
+.worlds-edge .cup-series strong {
+  color: var(--paper);
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.worlds-edge .cup-regs a {
+  color: var(--ice);
+}
+.worlds-edge .cup-series li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding-block: 0.5rem;
+  border-block-end: 1px dashed var(--line-soft);
+}
+.worlds-edge .cup-series li:last-child {
+  border: 0;
+}
+.worlds-edge .cup-stage {
+  margin-inline-start: 0.45rem;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.worlds-edge .cup-link {
+  padding: 0.15rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #0b2b4a;
+  color: var(--ice);
+  font-size: 0.78rem;
+}
+@media (hover: hover) {
+  .worlds-edge .cup-link:hover {
+    background: var(--ink-500);
+    color: var(--ice-hi);
+  }
+}
+
+/* 赛程安排分组卡 */
+.worlds-edge .cup-schedule {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+}
+.worlds-edge .cup-schedule-group h3 {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.worlds-edge .cup-schedule-group h3 small {
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+.worlds-edge .cup-schedule-rows {
+  display: grid;
+  gap: 6px;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.worlds-edge .cup-schedule-rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: #0b2b4a70;
+}
+.worlds-edge .cup-schedule-rows li > div {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+/* ============================== 13. 页脚带 ============================== */
+.worlds-edge .cup-footer {
+  position: relative;
+  margin-block-start: clamp(2.6rem, 5vw, 4.6rem);
+  padding: clamp(3.4rem, 7vw, 5.2rem) clamp(1rem, 5vw, 3rem) 2.2rem;
+  text-align: center;
+  background: #04121f;
+  background-image: url(./assets/footer-band.webp);
+  background-image: image-set(url(./assets/footer-band.webp) type("image/webp") 1x);
+  background-size: cover;
+  background-position: center bottom;
+}
+.worlds-edge .cup-footer p {
+  margin: 0.3em 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.worlds-edge .cup-footer .handbook {
+  color: var(--ice-hi);
+  font: var(--display);
+  font-size: 0.95rem;
+  letter-spacing: 0.05em;
+}
+.worlds-edge .cup-footer img {
+  inline-size: clamp(104px, 14vw, 168px);
+  block-size: auto;
+  margin-block-end: 0.9rem;
+  opacity: 0.9;
+}
+
+/* ============================== 14. 窄屏 ============================== */
+@media (max-width: 860px) {
+  .worlds-edge .toc {
+    top: 56px;
+    inline-size: 96%;
+  }
+  /* 赛程表转卡片堆 */
+  .worlds-edge .stages thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: clip;
+    clip-path: inset(50%);
+  }
+  .worlds-edge .stages,
+  .worlds-edge .stages tbody {
+    display: block;
+  }
+  .worlds-edge .stages tbody tr {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+    margin-block-end: 0.6rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--line-soft);
+    border-radius: 12px;
+    background: #0b2b4a66;
+  }
+  .worlds-edge .stages tbody tr[data-final] {
+    border-color: var(--line-gold);
+    background: linear-gradient(120deg, #3a2a0a80, #0b2b4a66);
+  }
+  .worlds-edge .stages tbody th,
+  .worlds-edge .stages tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    inline-size: auto;
+  }
+  .worlds-edge .stages tbody th {
+    display: flex;
+    gap: 0.5em;
+    align-items: baseline;
+    font-size: 1.05rem;
+  }
+  .worlds-edge .stages tbody th time {
+    display: inline;
+  }
+  .worlds-edge .checkins {
+    font-size: 0.85rem;
+  }
+  .worlds-edge .checkins th,
+  .worlds-edge .checkins td {
+    padding: 0.45rem 0.4rem;
+  }
+  .worlds-edge .points {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .worlds-edge .hero-in {
+    padding-block: 4.2rem 2rem;
+  }
+  .worlds-edge .titlemark {
+    inline-size: 100%;
+  }
+  .worlds-edge .edition {
+    position: static;
+    inset: auto;
+    inline-size: fit-content;
+    margin: 0 auto 0.7rem;
+    rotate: 0deg;
+  }
+  .worlds-edge .hero-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .worlds-edge .deco {
+    inline-size: clamp(120px, 34vw, 220px);
+  }
+  .worlds-edge .team-row .players {
+    margin-inline-start: 0;
+    inline-size: 100%;
+  }
+  .worlds-edge .note {
+    flex-direction: column;
+    text-align: center;
+  }
+  .worlds-edge .rules li {
+    grid-template-columns: 1fr;
+  }
+  .worlds-edge .rules img {
+    grid-row: auto;
+    inline-size: 40px;
+    block-size: 40px;
+  }
+  .worlds-edge .wrap > section {
+    scroll-margin-top: 116px;
+  }
+}
+@media (max-width: 400px) {
+  .worlds-edge .points {
+    grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+  }
+  .worlds-edge .sponsors {
+    gap: 0.7rem 1.2rem;
+  }
+}
+
+/* ============================== 15. 动效与偏好 ============================== */
+/* 入场：滚动驱动。纯装饰 → 不做 JS fallback（渐进增强） */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes cup-rise {
+      entry 0% {
+        opacity: 0;
+        translate: 0 22px;
+      }
+      entry 100%,
+      exit 0% {
+        opacity: 1;
+        translate: 0 0;
+      }
+    }
+    .worlds-edge .wrap > section > .paper,
+    .worlds-edge .wrap > section > .facts > .fact,
+    .worlds-edge .wrap > section > .cup-schedule > *,
+    .worlds-edge .band {
+      animation: cup-rise auto linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+    .worlds-edge .hero-in > * {
+      animation: cup-rise auto linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 30%;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .worlds-edge a,
+  .worlds-edge button {
+    transition: none;
+  }
+  .worlds-edge a:active,
+  .worlds-edge button:active {
+    scale: 1;
+  }
+}
+
+/* 高对比 / 强制颜色：线换成系统色，别只靠 box-shadow 与背景图 */
+@media (forced-colors: active) {
+  .worlds-edge {
+    background: Canvas;
+    color: CanvasText;
+  }
+  .worlds-edge .paper::before {
+    border-color: CanvasText;
+  }
+  .worlds-edge .hero::before,
+  .worlds-edge .band::after,
+  .worlds-edge .deco {
+    display: none;
+  }
+  .worlds-edge .hero > img {
+    opacity: 0.28;
+  }
+  .worlds-edge :is(.paper, .fact, .tier, .rules li, .crew > div, .squad-pick, .cup-chip, .cup-members li) {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+  .worlds-edge .toc {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+  .worlds-edge .toc a[aria-current="true"] {
+    border: 2px solid Highlight;
+    color: Highlight;
+  }
+  .worlds-edge .btn {
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+    forced-color-adjust: none;
+  }
+  .worlds-edge .heading {
+    color: CanvasText;
+    text-shadow: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .worlds-edge {
+    --line: #6fa9dd;
+    --line-soft: #4d82b8;
+    --muted: #c3d9ec;
+  }
+}

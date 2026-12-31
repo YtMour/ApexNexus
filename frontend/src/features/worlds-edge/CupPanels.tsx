@@ -25,7 +25,9 @@ import { api } from "@/lib/api";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { formatDateTime } from "@/lib/format";
 
-import packImage from "./assets/pack.webp";
+import exampleRank from "./assets/example-rank.webp";
+import exampleHistory from "./assets/example-history.webp";
+import ammoBadge from "./assets/ammo/badge.webp";
 
 type CupPlayer = { nick: string; contact?: string };
 
@@ -273,10 +275,11 @@ function AccountPanel() {
           <div className="cup-rank-shots">
             <div className="cup-rank-shot">
               <ImageUpload value={rankShot} onChange={setRankShot} kind="rank-proof" label="段位截图 · 排位数据页" hint="赛事组核对段位用" />
-              <img className="cup-rank-example" src={packImage} alt="排位数据页示例" />
+              <img className="cup-rank-example" src={exampleRank} alt="排位数据页示例" width={760} height={549} loading="lazy" />
             </div>
             <div className="cup-rank-shot">
               <ImageUpload value={historyShot} onChange={setHistoryShot} kind="history-rank" label="历史段位截图 · 勋章页" hint="历史段位与勋章墙" />
+              <img className="cup-rank-example" src={exampleHistory} alt="英雄徽章页历史段位示例" width={760} height={919} loading="lazy" />
             </div>
           </div>
           <div className="cup-form-actions">
@@ -655,7 +658,7 @@ export function CupScheduleCard() {
       <Heading>赛程安排</Heading>
       {groups.length === 0 ? (
         <div className="paper note">
-          <i className="sticker cup" />
+          <img className="mine-mark" src={ammoBadge} alt="" width={320} height={320} loading="lazy" />
           <div>
             <h3>比赛时间待公布</h3>
             <p>

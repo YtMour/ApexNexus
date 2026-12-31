@@ -1,21 +1,57 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { Flag, ChevronsDown, Mic, Search } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { CalendarDays, ChevronsDown, Flag, Mic, Search, Trophy, Users, Video } from "lucide-react";
+
 import { Seo } from "@/components/Seo";
 import { EVO_LOGO } from "@/lib/skinIcon";
-import { cupTitle, teamLimit } from "./event";
-import { CupPlayerPanels, CupScheduleCard } from "./CupPanels";
 import { useAuthStore } from "@/store/auth";
+import {
+  cupCheckins,
+  cupCrew,
+  cupEdition,
+  cupFacts,
+  cupGifts,
+  cupMaps,
+  cupPoints,
+  cupPrizeTail,
+  cupPrizes,
+  cupRules,
+  cupSections,
+  cupSignupChecklist,
+  cupSignupRules,
+  cupSlogan,
+  cupStages,
+  cupTitle,
+  handbook,
+  signupDeadline,
+  starterLimit,
+  teamLimit,
+} from "./event";
+import { CupPlayerPanels, CupScheduleCard } from "./CupPanels";
+
 import logo from "./assets/logo.webp";
-import zd from "./assets/zd-mark.svg";
+import coverWide from "./assets/cover-1600.webp";
+import coverMid from "./assets/cover-1100.webp";
+import cupImg from "./assets/cup.webp";
+import zdMark from "./assets/zd-mark.webp";
+import ammoLight from "./assets/ammo/light.webp";
+import ammoHeavy from "./assets/ammo/heavy.webp";
+import ammoEnergy from "./assets/ammo/energy.webp";
+import ammoShotgun from "./assets/ammo/shotgun.webp";
+import ammoSniper from "./assets/ammo/sniper.webp";
+import ammoRounds from "./assets/ammo/rounds.webp";
+import ammoInfinity from "./assets/ammo/infinity.webp";
+import ammoBadge from "./assets/ammo/badge.webp";
 import "./page.css";
 
-// 波 P118.3 起住进 AppShell 站内壳（导航 / 页脚 / 主题都是站点的）。
-// 演示开关：dev server 恒开；本机构建走 compose dev overlay 传
-// VITE_CUP_DEMO=1；GHCR 线上构建不带这个参数 → 无演示数据，名单与
-// 赛程留给真数据接入。
+/** 波 P118.3 起住进 AppShell 站内壳。演示开关：dev server 恒开，
+ *  本机构建走 compose dev overlay 传 VITE_CUP_DEMO=1。 */
 const CUP_DEMO = import.meta.env.DEV || import.meta.env.VITE_CUP_DEMO === "1";
 
-// 示例名单：报名状态只保存在当前页面，不写入账号或赛事接口。
+const AMMO = { light: ammoLight, heavy: ammoHeavy, energy: ammoEnergy, shotgun: ammoShotgun, sniper: ammoSniper, rounds: ammoRounds, infinity: ammoInfinity, badge: ammoBadge } as const;
+const CREW_ICON = { flag: Flag, mic: Mic, video: Video } as const;
+const SECTION_IDS = cupSections.map((s) => s.id);
+
+// 示例名单：报名状态只存在当前页面，不写账号也不写赛事接口。
 const demoTeams = [
   { tag: "FF", name: "霜火小队", captain: "小雪", players: ["青柠", "阿洛"], color: "#1c61d7" },
   { tag: "MO", name: "橘子汽水", captain: "橙子", players: ["柚子", "乌龙"], color: "#c45313" },
@@ -26,6 +62,37 @@ const demoTeams = [
 ];
 type Team = (typeof demoTeams)[number];
 const teams: Team[] = CUP_DEMO ? demoTeams : [];
+
+/** 锚点导航高亮：谁的标题先进入视口上三分之一就点亮谁。 */
+function useActiveSection() {
+  const [active, setActive] = useState<string>(SECTION_IDS[0]);
+  useEffect(() => {
+    const els = SECTION_IDS.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el);
+    if (!els.length) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const seen = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (seen[0]) setActive(seen[0].target.id);
+      },
+      { rootMargin: "-24% 0px -62% 0px" },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+  return active;
+}
+
+function Heading({ children }: { children: string }) {
+  return (
+    <h2 className="heading">
+      <i />
+      {children}
+      <i />
+    </h2>
+  );
+}
 
 function Roster({ team }: { team: Team }) {
   return (
@@ -42,15 +109,350 @@ function Roster({ team }: { team: Team }) {
   );
 }
 
-function Heading({ children }: { children: string }) {
+/* ---------------------------------- hero --------------------------------- */
+
+function Hero({ onCta, ctaLabel }: { onCta: () => void; ctaLabel: string }) {
   return (
-    <h2 className="heading">
-      <i />
-      {children}
-      <i />
-    </h2>
+    <section id="home" className="hero">
+      {/* LCP：真 <img>，preload scanner 能发现（CSS 背景图发现不了）。
+          不加 loading=lazy，1600 是桌面档，窄屏换 1100。 */}
+      <img
+        src={coverWide}
+        srcSet={`${coverMid} 1100w, ${coverWide} 1600w`}
+        sizes="100vw"
+        width={1536}
+        height={1024}
+        alt=""
+        fetchPriority="high"
+        decoding="async"
+      />
+      <span className="deco deco--ice-l" aria-hidden />
+      <span className="deco deco--ice-r" aria-hidden />
+
+      <div className="hero-in">
+        <p className="eyebrow">
+          世界尽头电竞俱乐部 <b>×</b> Evo 玩家社区
+        </p>
+        <div className="titlemark">
+          <span className="edition">{cupEdition}</span>
+          <img src={logo} alt={`${cupEdition}${cupTitle}`} width={2172} height={724} fetchPriority="high" />
+        </div>
+        <p className="slogan">
+          <em>{teamLimit}</em> 支战队，向世界尽头出发
+        </p>
+        <p className="slogan-sub">{cupSlogan}</p>
+        <div className="hero-actions">
+          <button type="button" className="btn gold" id="participate" onClick={onCta}>
+            <Flag aria-hidden />
+            <span>{ctaLabel}</span>
+            <ChevronsDown aria-hidden />
+          </button>
+          <a className="btn ghost" href="#stages">
+            <CalendarDays aria-hidden />
+            <span>看赛程</span>
+          </a>
+        </div>
+      </div>
+
+      <dl className="hero-strip">
+        <div>
+          <dt>比赛日程</dt>
+          <dd>
+            01.08 – 01.17
+            <small>2027 年 1 月 · 北京时间</small>
+          </dd>
+        </div>
+        <div>
+          <dt>参赛规模</dt>
+          <dd>
+            {teamLimit} 队
+            <small>{starterLimit} 名首发</small>
+          </dd>
+        </div>
+        <div>
+          <dt>现金奖池</dt>
+          <dd>
+            3,150 元
+            <small>前十均有奖金</small>
+          </dd>
+        </div>
+        <div>
+          <dt>报名截止</dt>
+          <dd>
+            01.07
+            <small>{signupDeadline}</small>
+          </dd>
+        </div>
+      </dl>
+    </section>
   );
 }
+
+/* --------------------------------- 速览 --------------------------------- */
+
+const FACT_ICON = [CalendarDays, Users, Trophy, Flag];
+
+function Facts() {
+  return (
+    <section id="facts">
+      <Heading>赛事速览</Heading>
+      <dl className="facts">
+        {cupFacts.map((f, i) => {
+          const Icon = FACT_ICON[i] ?? CalendarDays;
+          return (
+            <div className="fact" key={f.key}>
+              <dt>
+                <Icon aria-hidden />
+                {f.label}
+              </dt>
+              <dd>
+                <strong>{f.value}</strong>
+                <span>{f.unit}</span>
+                <em>{f.note}</em>
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </section>
+  );
+}
+
+/* -------------------------------- 赛制日程 -------------------------------- */
+
+function Stages() {
+  return (
+    <section id="stages">
+      <Heading>赛制与日程</Heading>
+      <p className="subline">2027 年 1 月（北京时间）／决赛前共 25 场次、150 局</p>
+
+      <div className="band">
+        <p className="band-note">
+          冰塔 · 熔岩 · 雪城 —— 决赛前每轮打 <b>6 局</b>，总决赛按 <b>50 分赛点制</b> 循环，局数不限
+        </p>
+      </div>
+
+      <div className="paper">
+        <table className="stages">
+          <caption>各阶段日期、开赛时间、每房赛制与分组晋级方式</caption>
+          <thead>
+            <tr>
+              <th scope="col">日期 / 开赛</th>
+              <th scope="col">比赛阶段</th>
+              <th scope="col">每房赛制</th>
+              <th scope="col">分组与晋级</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cupStages.map((s) => (
+              <tr key={s.phase + s.date} data-off={s.off ? "" : undefined} data-final={s.final ? "" : undefined}>
+                <th scope="row">
+                  {s.date}
+                  {s.time !== "—" && <time>{s.time}</time>}
+                </th>
+                <td>
+                  <span className="phase">{s.phase}</span>
+                </td>
+                <td>
+                  <span className="rules">{s.rules}</span>
+                </td>
+                <td>{s.detail}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="cup-grid">
+        <div className="paper">
+          <table className="checkins">
+            <caption>签到与入房</caption>
+            <thead>
+              <tr>
+                <th scope="col">阶段</th>
+                <th scope="col">签到</th>
+                <th scope="col">发放房间信息</th>
+                <th scope="col">首局开赛</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cupCheckins.map((c) => (
+                <tr key={c.phase}>
+                  <th scope="row">{c.phase}</th>
+                  <td>{c.signin}</td>
+                  <td>{c.room}</td>
+                  <td>{c.start}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <h4 className="cup-members-title">名次分</h4>
+          <ol className="points">
+            {cupPoints.map((p) => (
+              <li key={p.rank}>
+                <span>{p.rank}</span>
+                <b>{p.points}</b>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div className="paper">
+          <h4 className="cup-members-title">地图轮换</h4>
+          <ul className="maproll">
+            {cupMaps.map((m) => (
+              <li key={m.map}>
+                <img src={AMMO[m.ammo]} alt="" width={320} height={310} loading="lazy" />
+                <b>{m.map}</b>
+                <span>{m.rounds}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="cup-note">
+            第 1–2 局电力区，3–4 局世界尽头，5–6 局风暴点。决赛前每轮打 6 局，总决赛按此顺序循环，局数不限。
+          </p>
+          <h4 className="cup-members-title">积分规则</h4>
+          <p className="cup-note">
+            每轮从零起分，按净分排名。每次有效击杀得 1 分。轮次净分＝各局名次分与有效击杀分之和－本轮扣分。
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------- 奖池 --------------------------------- */
+
+function Prize() {
+  return (
+    <section id="prize">
+      <Heading>奖金与奖品</Heading>
+      <div className="paper paper--gold prize-head">
+        <img src={cupImg} alt="" width={1280} height={640} loading="lazy" />
+        <div>
+          <h3>现金奖池 3,150 元</h3>
+          <p>前十均有奖金。另备实物奖品共 12 件，冠亚季军每队各一份。</p>
+          <ul className="prize-tail">
+            {cupPrizeTail.map((p) => (
+              <li key={p.place}>
+                <b>{p.place}</b>
+                <strong>{p.amount}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className="prize">
+        {cupPrizes.map((p) => (
+          <article className={`tier tier--${p.tier}`} key={p.place}>
+            <b>{p.place}</b>
+            <strong>
+              {p.amount}
+              <i>{p.unit}</i>
+            </strong>
+          </article>
+        ))}
+      </div>
+
+      <div className="paper">
+        <h3>实物奖品</h3>
+        <ul className="gifts">
+          {cupGifts.map((g) => (
+            <li key={g.name}>
+              <b>{g.brand}</b>
+              <strong>{g.name}</strong>
+              <span>{g.note}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/* --------------------------------- 参赛须知 ------------------------------- */
+
+function Rules() {
+  return (
+    <section id="rules">
+      <Heading>参赛须知</Heading>
+      <div className="paper">
+        <h3>报名要求</h3>
+        <dl className="signup-rules">
+          {cupSignupRules.map((r) => (
+            <div key={r.label}>
+              <dt>{r.label}</dt>
+              <dd>
+                {r.value}
+                <small>{r.note}</small>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <h4 className="cup-members-title">队长提交</h4>
+        <ul className="checklist">
+          {cupSignupChecklist.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+        <p className="cup-note">未成年人须按规定取得监护人同意，遵守平台年龄和时段限制。</p>
+      </div>
+
+      <ul className="rules">
+        {cupRules.map((r) => (
+          <li key={r.title}>
+            <img src={AMMO[r.ammo]} alt="" width={320} height={310} loading="lazy" />
+            <h3>{r.title}</h3>
+            <p>{r.body}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="cup-note">报名截止 {signupDeadline}。抖音搜索并关注「世界尽头电竞俱乐部」，进入主页加入赛事报名群。</p>
+    </section>
+  );
+}
+
+/* --------------------------------- 赛事阵容 ------------------------------- */
+
+function Crew() {
+  return (
+    <section id="crew">
+      <Heading>赛事阵容</Heading>
+      <div className="paper">
+        <dl className="crew">
+          {cupCrew.map((c) => {
+            const Icon = CREW_ICON[c.icon];
+            return (
+              <div key={c.role}>
+                <dt>
+                  <Icon aria-hidden />
+                  {c.role}
+                </dt>
+                <dd>{c.name}</dd>
+              </div>
+            );
+          })}
+        </dl>
+        {/* 真 logo 素材只有 EVO 与致动，其余三家按五图 01 的顺序留字标 */}
+        <ul className="sponsors">
+          <li className="sponsors-mark">
+            <img src={EVO_LOGO} alt="Evo 玩家社区" width={64} height={64} loading="lazy" />
+          </li>
+          <li className="sponsors-text">WALLHACK</li>
+          <li className="sponsors-text">PULSAR</li>
+          <li className="sponsors-mark">
+            <img src={zdMark} alt="致动 ZD · FIGHT FOR ME" width={620} height={191} loading="lazy" />
+          </li>
+          <li className="sponsors-text">EPZ</li>
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/* --------------------------------- 名单目录 ------------------------------- */
 
 function Directory() {
   const [keyword, setKeyword] = useState("");
@@ -77,9 +479,9 @@ function Directory() {
             />
           </label>
         </div>
-        <div className="teamlist">
+        <div>
           {matches.map((team) => (
-            <div className="team" key={team.tag}>
+            <div className="team-row" key={team.tag}>
               <Roster team={team} />
             </div>
           ))}
@@ -92,12 +494,16 @@ function Directory() {
   );
 }
 
+/* ---------------------------------- 页面 --------------------------------- */
+
 export default function WorldsEdgeCup() {
   const [applied, setApplied] = useState<Team>();
   const user = useAuthStore((s) => s.user);
+  const active = useActiveSection();
   const registration = useRef<HTMLFormElement>(null);
   const mine = useRef<HTMLDivElement>(null);
   const changed = useRef(false);
+
   useLayoutEffect(() => {
     if (!changed.current) {
       window.scrollTo({ top: 0, behavior: "instant" });
@@ -107,107 +513,59 @@ export default function WorldsEdgeCup() {
     target?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "center" });
   }, [applied]);
+
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const tag = new FormData(e.currentTarget).get("squad");
     changed.current = true;
     setApplied(teams.find((t) => t.tag === tag));
   }
+
+  const goSignup = () =>
+    (applied ? mine : registration).current?.scrollIntoView({ block: "center", behavior: "smooth" });
+
   return (
     <div className="worlds-edge">
-      <Seo title={cupTitle} description="世界尽头电竞俱乐部 × Evo · 世界尽头杯视觉提案" noIndex />
-      <section id="home">
-          <div className="hero">
-            <div className="intro">
-              <div className="eyebrow">
-                <i />
-                世界尽头电竞俱乐部 <b>×</b> Evo
-                <i />
-              </div>
-              <h1>
-                <img src={logo} alt={cupTitle} />
-              </h1>
-              <div className="slogan">
-                <strong>{teamLimit}</strong> 支战队，向世界尽头出发！
-              </div>
-              <div className="actions">
-                <button
-                  type="button"
-                  className="btn gold"
-                  id="participate"
-                  onClick={() => (applied ? mine : registration).current?.scrollIntoView({ block: "center" })}
-                >
-                  <Flag aria-hidden />
-                  <span>{applied ? "查看进度" : "立即报名"}</span>
-                  <ChevronsDown aria-hidden />
-                </button>
-              </div>
-            </div>
-            <svg className="drift" preserveAspectRatio="none" viewBox="0 0 1440 64" aria-hidden>
-              <path fill="#ffffffc9" d="M0 10Q250 71 540 33T1010 31T1440 8V64H0Z" />
-              <path fill="#f1faff" d="M0 24Q180 58 410 39T822 38T1160 40T1440 21V64H0Z" />
-            </svg>
-          </div>
-        </section>
+      <Seo title={cupTitle} description={`${cupEdition}${cupTitle} · ${teamLimit} 支战队 · 3,150 元现金奖池 · 2027 年 1 月`} noIndex />
+
+      <Hero onCta={goSignup} ctaLabel={applied ? "查看进度" : "立即报名"} />
+
+      <nav className="toc" aria-label="赛事页内导航">
+        <ul>
+          {cupSections.map((s) => (
+            <li key={s.id}>
+              <a href={`#${s.id}`} aria-current={active === s.id ? "true" : undefined}>
+                {s.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
       <div className="wrap">
-          <section id="lineup">
-            <Heading>赛事阵容</Heading>
-            <dl className="credits">
-              <div>
-                <dt>承办方</dt>
-                <dd>
-                  <img src={EVO_LOGO} width={30} height={30} alt="" />
-                  Evo
-                </dd>
-              </div>
-              <div>
-                <dt>赛事解说</dt>
-                <dd>
-                  <Mic aria-hidden />
-                  抖音小青年
-                </dd>
-              </div>
-              <div>
-                <dt>赞助商</dt>
-                <dd className="sponsors">
-                  <span>
-                    <img src={zd} alt="ZD 致动" width={1620} height={402} />
-                    <small>待确认</small>
-                  </span>
-                </dd>
-              </div>
-            </dl>
-          </section>
-          <section id="guide">
-            <Heading>报名须知</Heading>
-            <div className="paper note">
-              <i className="sticker" />
-              <div>
-                <h3>集结队友，准备出发！</h3>
-                <p>
-                  本届世界尽头杯计划招募 <b>{teamLimit} 支战队</b>
-                  。选择战队，核对出战名单，提交后就能在下方查看报名进度。
-                </p>
-                <small>报名时间、参赛资格与名额分配方式待公布。</small>
-              </div>
-            </div>
-          </section>
-          <section id="signup">
-            <Heading>战队报名</Heading>
-            {/* 波 P119：登录玩家看真板块（资料/战队/反馈/队长报名）；
-                没登录（或演示）回到原来的模拟报名块。 */}
-            {user ? (
-              <CupPlayerPanels />
-            ) : (
+        <Facts />
+        <Stages />
+        <Prize />
+        <Rules />
+        <Crew />
+
+        <section id="signup">
+          <Heading>战队报名</Heading>
+          {/* 波 P119：登录玩家看真板块；没登录（或演示）回到模拟报名块。 */}
+          {user ? (
+            <CupPlayerPanels />
+          ) : (
             <div className="paper">
               {CUP_DEMO && !applied && (
                 <form id="registration" ref={registration} tabIndex={-1} onSubmit={submit}>
-                  <fieldset>
+                  <fieldset className="squad">
                     <legend>选择你的战队，核对出战名单</legend>
                     {teams.slice(0, 2).map((team) => (
-                      <label className="team" key={team.tag}>
+                      <label className="squad-pick" key={team.tag}>
                         <input type="radio" name="squad" value={team.tag} required />
-                        <Roster team={team} />
+                        <span className="roster">
+                          <Roster team={team} />
+                        </span>
                       </label>
                     ))}
                   </fieldset>
@@ -218,7 +576,7 @@ export default function WorldsEdgeCup() {
                 </form>
               )}
               <div id="mine" tabIndex={-1} ref={mine}>
-                <i className="sticker dino" />
+                <img src={ammoBadge} alt="" width={320} height={320} loading="lazy" />
                 <div>
                   <h3>我的比赛</h3>
                   <div id="progress" aria-live="polite">
@@ -226,26 +584,26 @@ export default function WorldsEdgeCup() {
                   </div>
                 </div>
                 {applied && (
-                  <button
-                    className="btn light"
-                    id="reset"
-                    type="button"
-                    onClick={() => setApplied(undefined)}
-                  >
+                  <button className="btn" id="reset" type="button" onClick={() => setApplied(undefined)}>
                     重置演示
                   </button>
                 )}
               </div>
             </div>
-            )}
-          </section>
-          <Directory />
-          <CupScheduleCard />
-        </div>
+          )}
+        </section>
 
-        {/* 波 P118.6：底边衔接——不用波浪（压在页脚上三条顶边各起伏，怪）。
-            就是天空背景往下延一段，留出留白，然后干净切进页脚。
-            留白由 .worlds-edge 的 padding-bottom 给。 */}
+        <Directory />
+        <CupScheduleCard />
+      </div>
+
+      <footer className="cup-footer">
+        <img src={zdMark} alt="致动 ZD" width={620} height={191} loading="lazy" />
+        <p className="handbook">{handbook}</p>
+        <p>
+          本赛事非 EA 或 ALGS 官方赛事，最终解释权归世界尽头电竞俱乐部所有。
+        </p>
+      </footer>
     </div>
   );
 }
