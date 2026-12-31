@@ -58,35 +58,6 @@
   background-color: var(--ink-900);
 }
 
-/* ---- 侧边 gutter 装饰：宽屏时 wrap 两侧的空白 ----
-   1480 容器在 2560 屏两侧各留 540px。纯底色太素，用冰晶簇与山岩竖着铺一条，
-   重复 + 上下渐隐，远看是墙面的暗纹，不会跟内容抢。 */
-.worlds-edge::before,
-.worlds-edge::after {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inline-size: max(0px, calc((100% - 1480px) / 2));
-  z-index: 0;
-  pointer-events: none;
-  background-repeat: repeat-y;
-  background-position: center top;
-  background-size: 100% auto;
-  /* 跟 hero 侧翼同一套远景处理：糊 + 压暗 + 去饱和，两段接上不分家 */
-  filter: blur(2.2px) brightness(0.7) saturate(0.84);
-  opacity: 0.72;
-  mask-image: linear-gradient(180deg, transparent, #000 7%, #000 93%, transparent);
-}
-.worlds-edge::before {
-  inset-inline-start: 0;
-  background-image: url(./assets/wing/ice-shards.webp);
-}
-.worlds-edge::after {
-  inset-inline-end: 0;
-  background-image: url(./assets/wing/cliff-right.webp);
-  scale: -1 1;
-}
-
 /* ============================== 2. 基元 ============================== */
 .worlds-edge a,
 .worlds-edge button,
@@ -190,153 +161,83 @@
 }
 
 /* ============================== 3. hero ============================== */
-/* 波 P143.2：甲方要整幅主图，不裁不缩。
-   stage 固定 3:2（跟 layers/ 六层的画布同比例），六层沿原图位置叠起来
-   就是完整主图；滚动时各层按 --amp 差位移，层间相对运动就是景深。
-   1340 宽之外多出来的宽度交给 hero-wing 的独立抠件，不再是纯色留白。 */
+/* 波 P143.3：回到单张全幅主图。
+   甲方要整幅不裁——media 固定 3:2（跟源图画布同比例），图 object-fit: fill
+   精确贴合，冰塔 / 火山 / 雪村 / 城市高架一张不切。左右 gutter 各挂一件装饰，
+   一件而已，不再叠三层抠件做 repeat。 */
 .worlds-edge .hero {
   position: relative;
   z-index: 2;
   isolation: isolate;
   background: var(--ink-900);
+  /* 数据条之后那段留白是雪村剪影的位置 */
+  padding-block-end: clamp(4.6rem, 8vw, 7.4rem);
 }
-.worlds-edge .hero-stage {
+.worlds-edge .hero-media {
   position: relative;
   inline-size: min(92%, 1340px);
   margin-inline: auto;
   aspect-ratio: 3 / 2;
-  /* 层位移露底时露出的是这条渐变——顶上接天空、底下沉进页底 */
-  background: linear-gradient(180deg, #0e3457, #061a2c 62%, var(--ink-900));
   overflow: clip;
+  border-radius: 6px;
 }
-.worlds-edge .hero-layer {
+.worlds-edge .hero-media img {
   position: absolute;
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
-  /* 六层与容器同为 3:2，fill 才精确对齐原图坐标 */
+  /* 容器就是 3:2，fill 才跟源图坐标一一对应 */
   object-fit: fill;
-  pointer-events: none;
-  will-change: translate;
 }
-/* 大气透视：越远的层糊一点、淡一点 */
-.worlds-edge .hero-layer--ridge {
-  filter: blur(calc(var(--blur) * 1px)) saturate(0.9) brightness(1.05);
-}
-.worlds-edge .hero-layer--tower {
-  filter: blur(calc(var(--blur) * 1px)) brightness(1.03);
-}
-.worlds-edge .hero-layer--rocks {
-  filter: blur(calc(var(--blur) * 1px)) brightness(0.97);
-}
-/* 底边压一道，让主图沉进页面底色而不是硬切 */
-.worlds-edge .hero-stage::after {
+/* 压暗：顶部给吸顶导航留暗、左右收边、底部沉进页底。
+   同时是景深——四角比中心暗一档，视线自己落到中间的字上 */
+.worlds-edge .hero-media::after {
   content: "";
   position: absolute;
-  inset: auto 0 0 0;
-  block-size: 22%;
-  z-index: 6;
+  inset: 0;
   pointer-events: none;
-  background: linear-gradient(180deg, transparent, #04121fd9 78%);
+  background:
+    radial-gradient(130% 100% at 50% 44%, transparent 42%, #04121f80 100%),
+    linear-gradient(180deg, #04121fd9 0%, transparent 20%, transparent 58%, #061a2ce8 94%),
+    linear-gradient(90deg, #04121fb8 0%, transparent 26%, transparent 74%, #04121f99 100%);
 }
 
-/* ---- 侧翼：宽屏 gutter 的装饰 ----
-   gutter 宽度 = (视口 - 主图) / 2。1600 屏只有 130px 窄条，2560 屏有 540px。
-   窄条阶段只留一道跟主图同源的暗渐变 + 一点冰晶纹理；宽到 320px 以上才
-   铺开独立抠件（冰塔 / 山岩 / 火山），用容器查询分档。 */
+/* ---- 侧翼：一边一件，不 repeat ---- */
 .worlds-edge .hero-wing {
   position: absolute;
   inset-block: 0;
   inline-size: max(0px, calc((100% - min(92%, 1340px)) / 2));
   z-index: 0;
-  container-type: inline-size;
   pointer-events: none;
-  background-repeat: no-repeat, no-repeat, no-repeat;
-  /* 远景：糊 + 压暗 + 去饱和，跟清晰的主图拉开层次 */
-  filter: blur(2.4px) brightness(0.68) saturate(0.82);
+  background-repeat: no-repeat;
+  /* 挂在外面的近景：比主图糊一档、暗一档 */
+  filter: blur(1.6px) brightness(0.76) saturate(0.86);
 }
-/* 底色跟主图边缘同源：顶上接天空的深蓝，底下沉进页底 */
 .worlds-edge .hero-wing--l {
   inset-inline-start: 0;
-  background-image:
-    url(./assets/wing/ice-tower.webp),
-    url(./assets/wing/cliff-left.webp),
-    linear-gradient(90deg, #0d3457 0%, #0a2846 52%, #061a2c 100%);
-  background-position:
-    center top 4%,
-    center bottom,
-    0 0;
-  background-size:
-    auto 58%,
-    168% auto,
-    100% 100%;
-  /* 靠主图那一侧渐隐，接缝不留硬边 */
-  mask-image: linear-gradient(90deg, #000 52%, transparent 99%);
+  background-image: url(./assets/wing/ice-tower.webp);
+  background-position: center bottom 6%;
+  background-size: min(104%, 320px) auto;
+  mask-image: linear-gradient(90deg, #000 40%, transparent 98%);
 }
 .worlds-edge .hero-wing--r {
   inset-inline-end: 0;
-  background-image:
-    url(./assets/wing/volcano.webp),
-    url(./assets/wing/ice-shards.webp),
-    linear-gradient(270deg, #0d3457 0%, #0a2846 52%, #061a2c 100%);
-  background-position:
-    center top 5%,
-    center 42%,
-    0 0;
-  background-size:
-    auto 34%,
-    auto 30%,
-    100% 100%;
-  mask-image: linear-gradient(270deg, #000 52%, transparent 99%);
-}
-/* gutter 宽到 320px 以上才铺山岩，窄条阶段山岩会把冰晶挤没 */
-@container (min-width: 320px) {
-  .worlds-edge .hero-wing--l {
-    background-image:
-      url(./assets/wing/ice-tower.webp),
-      url(./assets/wing/ice-shards.webp),
-      url(./assets/wing/cliff-left.webp),
-      linear-gradient(90deg, #0d3457 0%, #0a2846 52%, #061a2c 100%);
-    background-position:
-      center top 3%,
-      left 8% top 44%,
-      center bottom,
-      0 0;
-    background-size:
-      auto 54%,
-      auto 26%,
-      150% auto,
-      100% 100%;
-  }
-  .worlds-edge .hero-wing--r {
-    background-image:
-      url(./assets/wing/volcano.webp),
-      url(./assets/wing/ice-tower.webp),
-      url(./assets/wing/cliff-right.webp),
-      linear-gradient(270deg, #0d3457 0%, #0a2846 52%, #061a2c 100%);
-    background-position:
-      center top 4%,
-      right 10% top 40%,
-      center bottom,
-      0 0;
-    background-size:
-      auto 30%,
-      auto 46%,
-      150% auto,
-      100% 100%;
-  }
+  background-image: url(./assets/wing/volcano.webp);
+  background-position: center top 12%;
+  background-size: min(104%, 360px) auto;
+  mask-image: linear-gradient(270deg, #000 40%, transparent 98%);
 }
 
-/* ---- 内容 ---- */
+/* ---- 内容：叠在主图上，限宽居中、文字左对齐 ---- */
 .worlds-edge .hero-in {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 7;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   align-content: center;
-  block-size: 100%;
-  inline-size: 100%;
-  padding: clamp(1.2rem, 3vw, 2.6rem) clamp(1.1rem, 4vw, 3.4rem);
+  inline-size: min(92%, 1340px);
+  margin-inline: auto;
+  padding-inline: clamp(1.1rem, 4vw, 3.4rem);
 }
 @media (min-width: 900px) {
   .worlds-edge .hero-in {
@@ -452,14 +353,14 @@
   }
 }
 
-/* hero 底部数据条：压在主图下沿，跨到侧翼之外 */
+/* hero 底部数据条：压在主图下沿 */
 .worlds-edge .hero-strip {
   position: relative;
   z-index: 8;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: 1px;
-  margin: clamp(-3.4rem, -4vw, -2.2rem) auto 0;
+  margin: clamp(-3.6rem, -4vw, -2.2rem) auto 0;
   inline-size: min(92%, 1340px);
   border: 1px solid var(--line-soft);
   border-radius: 12px;
@@ -471,7 +372,7 @@
   display: grid;
   gap: 0.15rem;
   padding: 0.85rem 1rem;
-  background: #061a2cf2;
+  background: #061a2cf5;
   text-align: center;
 }
 .worlds-edge .hero-strip dt {
@@ -491,21 +392,12 @@
   font: 400 0.72rem/1.4 inherit;
   letter-spacing: 0.04em;
 }
-/* 数据条之后补一段留白，别让下一节紧贴——这段留白就是雪村前景条的位置 */
-.worlds-edge .hero {
-  padding-block-end: clamp(4.6rem, 8vw, 7.4rem);
-}
-/* hero 下沿的雪村剪影：主图与页内导航之间一道过渡，
-   雪村的暖窗光跟数据条的金线接上。1536×339 的独立抠件，不是主图裁的。 */
+/* hero 下沿的雪村剪影：主图与页内导航之间的过渡 */
 .worlds-edge .hero::after {
   content: "";
   position: absolute;
-  /* 绝对定位下 left/right 都给 0 才吃 margin auto 居中；
-     写 inset: auto 50% 0 会被当成 left/right 都 50%，宽度被压成 0 再撑回来，
-     LTR 下 right 被忽略，整条跑到右边 gutter 里去 */
   inset: auto 0 0 0;
   margin-inline: auto;
-  /* 跟主图同宽——auto 100% 会让 158px 高的条只露出中间 716px，两边空出来像贴图 */
   inline-size: min(92%, 1340px);
   block-size: clamp(74px, 8.6vw, 124px);
   z-index: 5;
@@ -1667,11 +1559,8 @@
   grid-template-columns: 1fr;
   align-items: start;
 }
-@media (min-width: 980px) {
-  .worlds-edge .cup-grid {
-    grid-template-columns: 1.12fr 0.88fr;
-  }
-}
+/* 波 P143.3：「我的账号」搬去站点的注册/资料页，这里只剩战队一栏，
+   1.12fr 0.88fr 的两栏断点会让它缩到 56% 宽，右边空出来。 */
 .worlds-edge .cup-side {
   display: grid;
   gap: 1rem;
@@ -2102,29 +1991,30 @@
 }
 @media (max-width: 760px) {
   /* 390 宽的 3:2 只有 240px 高，标题压上去必挤——图归图、内容归内容。
-     第一层用相对定位撑出 3:2 的块，其余五层绝对定位叠在同一块上。 */
-  .worlds-edge .hero-stage {
-    aspect-ratio: auto;
-    overflow: visible;
+     media 自己撑 3:2 的块，内容回到正常流排在下面。 */
+  .worlds-edge .hero {
+    padding-block-end: clamp(3.2rem, 12vw, 4.6rem);
   }
-  .worlds-edge .hero-layer {
-    position: absolute;
-    inset: 0 0 auto 0;
-    block-size: auto;
-    aspect-ratio: 3 / 2;
-  }
-  .worlds-edge .hero-layer--sky {
-    position: relative;
+  .worlds-edge .hero-media {
     inline-size: 100%;
+    border-radius: 0;
   }
-  .worlds-edge .hero-stage::after {
-    inset: auto 0 auto 0;
-    block-size: 100%;
-    aspect-ratio: 3 / 2;
-    z-index: -1;
+  .worlds-edge .hero-media img {
+    position: relative;
+    inset: auto;
+    display: block;
+    /* 手机上按 4:3 取，3:2 全图在 390 宽下只有 260px 高，
+       标题与按钮排不下；4:3 高一点，图还是同一张不裁边 */
+    block-size: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    object-position: 52% 40%;
   }
   .worlds-edge .hero-in {
-    padding: 1.1rem 0 0.2rem;
+    position: relative;
+    inset: auto;
+    inline-size: 100%;
+    padding: 1.15rem clamp(1rem, 5vw, 1.4rem) 0.2rem;
   }
   /* 图与内容之间一道细金线，交代「图看完了，下面是正文」 */
   .worlds-edge .hero-copy::before {
@@ -2137,28 +2027,48 @@
   .worlds-edge .hero-copy {
     justify-items: center;
     text-align: center;
+    gap: 0.75rem;
   }
   .worlds-edge .hero-wing {
     display: none;
   }
-}
-@media (max-width: 650px) {
+  .worlds-edge .hero::after {
+    inline-size: 100%;
+    block-size: clamp(58px, 15vw, 88px);
+  }
+  .worlds-edge .hero-strip {
+    margin-block-start: 0;
+    inline-size: 94%;
+  }
+  .worlds-edge .hero-actions {
+    justify-content: center;
+    inline-size: 100%;
+  }
+  .worlds-edge .hero-actions .btn {
+    flex: 1 1 auto;
+    min-inline-size: 150px;
+  }
   .worlds-edge .titlemark {
-    inline-size: min(100%, 340px);
+    inline-size: min(100%, 330px);
   }
   .worlds-edge .edition {
     position: static;
     inset: auto;
     inline-size: fit-content;
-    margin: 0 auto 0.7rem;
+    margin: 0 auto 0.55rem;
     rotate: 0deg;
   }
+  .worlds-edge .slogan {
+    font-size: clamp(0.98rem, 4.4vw, 1.24rem);
+  }
+  .worlds-edge .eyebrow {
+    font-size: 0.74rem;
+    padding: 0.35em 0.85em;
+  }
+}
+@media (max-width: 650px) {
   .worlds-edge .hero-strip {
     grid-template-columns: repeat(2, 1fr);
-    margin-block-start: 1rem;
-  }
-  .worlds-edge .hero-actions {
-    justify-content: center;
   }
   .worlds-edge .team-row .players {
     margin-inline-start: 0;
@@ -2192,32 +2102,6 @@
 }
 
 /* ============================== 15. 动效与偏好 ============================== */
-/* hero 六层视差：滚动驱动。层与层按 --amp 差位移，相对运动就是景深。
-   纯装饰 → 不做 JS fallback；prefers-reduced-motion 下整组不挂动画。 */
-@media (prefers-reduced-motion: no-preference) {
-  @supports ((animation-timeline: view()) and (animation-range: entry)) {
-    @keyframes cup-parallax {
-      from {
-        translate: 0 0;
-      }
-      to {
-        translate: 0 calc(var(--amp, 0) * -1%);
-      }
-    }
-    .worlds-edge .hero-layer {
-      animation: cup-parallax auto linear both;
-      animation-timeline: view();
-      animation-range: entry 0% exit 100%;
-    }
-    /* 侧翼跟最远那层同速，看着像挂在主图后面 */
-    .worlds-edge .hero-wing {
-      animation: cup-parallax auto linear both;
-      animation-timeline: view();
-      animation-range: entry 0% exit 100%;
-      --amp: 1.4;
-    }
-  }
-}
 /* 入场：滚动驱动。纯装饰 → 不做 JS fallback（渐进增强） */
 @media (prefers-reduced-motion: no-preference) {
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
@@ -2269,20 +2153,11 @@
   }
   .worlds-edge .band::after,
   .worlds-edge .hero-wing,
-  .worlds-edge .hero::after,
-  .worlds-edge .hero-stage::after {
+  .worlds-edge .hero::after {
     display: none;
   }
-  /* 六层里只留最底那层天空，压到 0.3 当底纹——强制颜色下不必六层都铺 */
-  .worlds-edge .hero-layer:not(.hero-layer--sky) {
-    display: none;
-  }
-  .worlds-edge .hero-layer--sky {
+  .worlds-edge .hero-media img {
     opacity: 0.3;
-  }
-  .worlds-edge::before,
-  .worlds-edge::after {
-    display: none;
   }
   .worlds-edge :is(.paper, .fact, .tier, .rules li, .crew > div, .squad-pick, .cup-chip, .cup-members li) {
     border: 1px solid CanvasText;

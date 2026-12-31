@@ -32,12 +32,6 @@ import { CupPlayerPanels, CupScheduleCard } from "./CupPanels";
 import brandCup from "./assets/brand-cup.webp";
 import coverWide from "./assets/cover-1600.webp";
 import coverMid from "./assets/cover-1100.webp";
-import layerSky from "./assets/hero/sky.webp";
-import layerRidge from "./assets/hero/ridge.webp";
-import layerTower from "./assets/hero/tower.webp";
-import layerIce from "./assets/hero/ice.webp";
-import layerVillage from "./assets/hero/village.webp";
-import layerRocks from "./assets/hero/rocks.webp";
 import cupImg from "./assets/cup.webp";
 import zdMark from "./assets/zd-mark.webp";
 import sponsorEpz from "./assets/sponsor-epz.webp";
@@ -67,23 +61,6 @@ const AMMO = {
   badge: ammoBadge,
 } as const;
 const CREW_ICON = { flag: Flag, mic: Mic, video: Video } as const;
-
-/**
- * hero 的六层——layers/ 沿原图位置叠起来就是那张完整主图，所以这里
- * 不裁不缩，六张都是 3:2 全画布，容器同为 3:2，`object-fit: fill` 精确对齐。
- *
- * amp 是滚动视差幅度（占 hero 高度的百分比），越大越近、动得越多；
- * blur 是大气透视——远处的山与冰塔糊一点，前景村落与岩石保持锐利。
- * 层与层的相对位移就是景深，不是单张图的假 3D。
- */
-const HERO_LAYERS = [
-  { src: layerSky, cls: "sky", amp: 0, blur: 0 },
-  { src: layerRidge, cls: "ridge", amp: 2.4, blur: 1.3 },
-  { src: layerTower, cls: "tower", amp: 3.8, blur: 0.5 },
-  { src: layerIce, cls: "ice", amp: 4.8, blur: 0 },
-  { src: layerVillage, cls: "village", amp: 6.4, blur: 0 },
-  { src: layerRocks, cls: "rocks", amp: 8.6, blur: 0.3 },
-] as const;
 const SECTION_IDS: string[] = cupSections.map((s) => s.id);
 
 // 示例名单：报名状态只存在当前页面，不写账号也不写赛事接口。
@@ -139,49 +116,45 @@ function Roster({ team }: { team: Team }) {
 function Hero({ onCta, ctaLabel }: { onCta: () => void; ctaLabel: string }) {
   return (
     <section id="home" className="hero">
-      {/* 侧翼：宽屏时主图两侧的空当。主图固定 1340 宽不裁，多出来的宽度
-          交给冰塔、山岩、火山这些独立抠件撑住，不再是纯色留白。 */}
+      {/* 全幅主图：hero 高度跟着 3:2 走，图 object-fit: fill 精确贴合容器——
+          冰塔、火山、雪村、城市高架一张不裁。LCP 就是它，真 <img> 让
+          preload scanner 能发现（CSS 背景图发现不了）。 */}
+      <div className="hero-media">
+        <img
+          src={coverWide}
+          srcSet={`${coverMid} 1100w, ${coverWide} 1600w`}
+          sizes="100vw"
+          width={1536}
+          height={1024}
+          alt=""
+          fetchPriority="high"
+          decoding="async"
+        />
+      </div>
+      {/* 左右各一件装饰，不 repeat——左边冰塔右边火山 */}
       <span className="hero-wing hero-wing--l" aria-hidden />
       <span className="hero-wing hero-wing--r" aria-hidden />
 
-      <div className="hero-stage">
-        {/* 甲方要的是整幅主图，不裁不缩——所以六层全上，滚动时按深度差位移 */}
-        {HERO_LAYERS.map((layer, i) => (
-          <img
-            key={layer.cls}
-            className={`hero-layer hero-layer--${layer.cls}`}
-            src={layer.src}
-            alt=""
-            width={1536}
-            height={1024}
-            decoding={i === 0 ? "sync" : "async"}
-            /* 只有最底那层天空是 LCP 候选：不透明、面积最大、最先画 */
-            {...(i === 0 ? { fetchPriority: "high" as const } : {})}
-            style={{ "--amp": layer.amp, "--blur": layer.blur } as React.CSSProperties}
-          />
-        ))}
-
-        <div className="hero-in">
-          <div className="hero-copy">
-            <p className="eyebrow">
-              世界尽头电竞俱乐部 <b>×</b> Evo 玩家社区
-            </p>
-            <div className="titlemark">
-              <span className="edition">{cupEdition}</span>
-              <img src={brandCup} alt={`${cupEdition}${cupTitle}`} width={1600} height={495} />
-            </div>
-            <p className="slogan">{cupSlogan}</p>
-            <div className="hero-actions">
-              <button type="button" className="btn gold" id="participate" onClick={onCta}>
-                <Flag aria-hidden />
-                <span>{ctaLabel}</span>
-                <ChevronsDown aria-hidden />
-              </button>
-              <a className="btn ghost" href="#stages">
-                <CalendarDays aria-hidden />
-                <span>看赛程</span>
-              </a>
-            </div>
+      <div className="hero-in">
+        <div className="hero-copy">
+          <p className="eyebrow">
+            世界尽头电竞俱乐部 <b>×</b> Evo 玩家社区
+          </p>
+          <div className="titlemark">
+            <span className="edition">{cupEdition}</span>
+            <img src={brandCup} alt={`${cupEdition}${cupTitle}`} width={1600} height={495} />
+          </div>
+          <p className="slogan">{cupSlogan}</p>
+          <div className="hero-actions">
+            <button type="button" className="btn gold" id="participate" onClick={onCta}>
+              <Flag aria-hidden />
+              <span>{ctaLabel}</span>
+              <ChevronsDown aria-hidden />
+            </button>
+            <a className="btn ghost" href="#stages">
+              <CalendarDays aria-hidden />
+              <span>看赛程</span>
+            </a>
           </div>
         </div>
       </div>
@@ -600,7 +573,7 @@ export default function WorldsEdgeCup() {
         <Rules />
         <Crew />
 
-        <Chapter id="signup" no="06" title="战队报名" sub={`${teamLimit} 支战队，每人限报一队`}>
+        <Chapter id="signup" no="06" title="战队报名">
           {/* 波 P119：登录玩家看真板块；没登录（或演示）回到模拟报名块。 */}
           {user ? (
             <CupPlayerPanels />

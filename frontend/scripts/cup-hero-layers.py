@@ -1,4 +1,8 @@
-"""波 P143.2：hero 分层与侧翼素材归集。
+"""波 P143.2 起：hero 分层与侧翼素材归集。
+
+P143.3 把 hero 收回单张全幅主图，hero/ 六层暂时不挂——但脚本留着，
+六层是完整主图的分层，想要景深视差随时重跑一次就有（layers/ 沿原图位置
+叠起来等于 cover-original，这是它唯一值钱的地方）。
 
 layers/ 六层都是 1536×1024 全画布透明 PNG——层与层沿原图位置叠加就是完整主图。
 hero 要「显示全幅」+ 层间景深视差，所以六层全收，统一缩到 1280 宽（视差幅度
@@ -22,11 +26,8 @@ JOBS = [
     (f"{SRC}/web/layers/03-ice.webp", "hero/ice.webp", 1280, 80),
     (f"{SRC}/web/layers/04-village.webp", "hero/village.webp", 1280, 70),
     (f"{SRC}/web/layers/05-rocks.webp", "hero/rocks.webp", 1280, 76),
-    # 侧翼
+    # 侧翼与过渡：hero 左右各一件 + 下沿雪村剪影
     (f"{SRC}/web/landmarks/ice-tower.webp", "wing/ice-tower.webp", 524, 84),
-    (f"{SRC}/web/landmarks/cliff-left.webp", "wing/cliff-left.webp", 398, 84),
-    (f"{SRC}/web/landmarks/cliff-right.webp", "wing/cliff-right.webp", 229, 84),
-    (f"{SRC}/web/landmarks/ice-shards.webp", "wing/ice-shards.webp", 306, 84),
     (f"{SRC}/web/landmarks/volcano.webp", "wing/volcano.webp", 438, 84),
     (f"{SRC}/web/landmarks/snow-village.webp", "wing/snow-village.webp", 1100, 76),
 ]

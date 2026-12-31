@@ -1,14 +1,14 @@
 /**
  * 杯页 · 登录玩家板块（波 P119 起，P124 重构）——世界尽头杯的「一页办完」。
  *
- * 四块：
- *   我的账号  资料摘要（完善过的直接看得见）+ 昵称/QQ/简介/头像/两张段位图
- *             （排位数据页 + 历史段位勋章页）+ 改密码——
- *             全部打现成接口（PATCH /me、PATCH /me/password、POST /api/uploads）。
+ * 三块（波 P143.3：「我的账号」搬走了）：
  *   我的战队  队徽/队名/角色 + 队员名单 + 队长就地编辑（队名/缩写/队徽）；
  *             没队的站内玩家从「参赛报名」把自己已有的队报进来（波 P124）。
  *   反馈面板  报名列表 + reviewStatus 审核线 + 备注。
  *   队长报名  系列赛事列表，队长从这里进赛事页报名。
+ *
+ * 账号资料（昵称/QQ/简介/头像/两张段位图/改密码）不再在杯页里填——
+ * 玩家直接走站点的注册与个人信息页，杯页只管报名这一件事。
  *
  * 赛程安排（页尾）：CupScheduleCard 按 stage 分组渲染系列赛事——
  * 有赛事的阶段才画，不再一次性铺满空轮次。
@@ -26,8 +26,6 @@ import { ImageUpload } from "@/components/ui/image-upload";
 import { formatDateTime } from "@/lib/format";
 import { Chapter } from "./Chapter";
 
-import exampleRank from "./assets/example-rank.webp";
-import exampleHistory from "./assets/example-history.webp";
 import ammoBadge from "./assets/ammo/badge.webp";
 
 type CupPlayer = { nick: string; contact?: string };
@@ -174,160 +172,6 @@ function TeamShield({ team }: { team: { tag: string; logoUrl?: string } }) {
     <span className="team-shield" style={{ backgroundColor: "#1c61d7" }}>
       {team.tag}
     </span>
-  );
-}
-
-/** 我的账号：摘要 + 编辑 + 密码。 */
-function AccountPanel() {
-  const qc = useQueryClient();
-  const user = useAuthStore((s) => s.user);
-  const setUser = useAuthStore((s) => s.setUser);
-  const [nickname, setNickname] = useState(user?.nickname ?? "");
-  const [qq, setQq] = useState(user?.qq ?? "");
-  const [bio, setBio] = useState(user?.bio ?? "");
-  const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl ?? "");
-  const [rankShot, setRankShot] = useState(user?.rankScreenshotUrl ?? "");
-  const [historyShot, setHistoryShot] = useState(user?.historyRankScreenshotUrl ?? "");
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-
-  // 波 P124：资料齐了（昵称+段位图）收成摘要卡，点开才见表单——
-  // 之前完善好的用户回来看到的还是一张空表单，以为资料丢了。
-  const profileDone = Boolean(user?.nickname && user?.rankScreenshotUrl);
-  const [editing, setEditing] = useState(!profileDone);
-
-  const profileMut = useMutation({
-    mutationFn: () =>
-      api.patch("/me", {
-        nickname: nickname.trim(),
-        qq: qq.trim(),
-        bio: bio.trim(),
-        avatarUrl,
-        rankScreenshotUrl: rankShot,
-        historyRankScreenshotUrl: historyShot,
-      }),
-    onSuccess: (updated) => {
-      const next = (updated as { user?: NonNullable<typeof user> } | null)?.user;
-      if (next) setUser(next);
-      qc.invalidateQueries({ queryKey: ["me"] });
-      qc.invalidateQueries({ queryKey: ["cup-me"] });
-      toast.success("资料已保存");
-      if (profileDone) setEditing(false);
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  const passwordMut = useMutation({
-    mutationFn: () => api.patch("/me/password", { currentPassword, newPassword }),
-    onSuccess: () => {
-      setCurrentPassword("");
-      setNewPassword("");
-      toast.success("密码已修改——分发清单里的初始密码作废");
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
-  return (
-    <div className="paper cup-card">
-      <h3>我的账号</h3>
-      <p className="cup-sub">资料是全站本体：报社区赛事直接复用，不用重复填。</p>
-
-      {profileDone && !editing && (
-        <div className="cup-profile-summary">
-          {user?.avatarUrl ? (
-            <img className="cup-profile-avatar" src={user.avatarUrl} alt="" />
-          ) : (
-            <span className="team-shield">{(user?.nickname ?? user?.username ?? "?").slice(0, 1)}</span>
-          )}
-          <div className="cup-profile-lines">
-            <strong>{user?.nickname || user?.username}</strong>
-            <span>
-              段位 {user?.rankTier || "未定级"}
-              {user?.qq ? ` · QQ ${user.qq}` : ""}
-            </span>
-            <span className="cup-profile-shots">
-              {user?.rankScreenshotUrl ? <a href={user.rankScreenshotUrl} target="_blank" rel="noreferrer">排位数据页</a> : null}
-              {user?.historyRankScreenshotUrl ? <a href={user.historyRankScreenshotUrl} target="_blank" rel="noreferrer">历史段位勋章</a> : null}
-            </span>
-          </div>
-          <button className="btn light" type="button" onClick={() => setEditing(true)}>
-            修改资料
-          </button>
-        </div>
-      )}
-
-      {editing && (
-        <div className="cup-form">
-          <label className="cup-field">
-            <span>昵称</span>
-            <input className="cup-input" value={nickname} maxLength={24} onChange={(e) => setNickname(e.target.value)} />
-          </label>
-          <label className="cup-field">
-            <span>QQ</span>
-            <input className="cup-input" value={qq} maxLength={16} onChange={(e) => setQq(e.target.value)} />
-          </label>
-          <label className="cup-field">
-            <span>简介</span>
-            <input className="cup-input" value={bio} maxLength={280} onChange={(e) => setBio(e.target.value)} />
-          </label>
-          <div className="cup-uploads">
-            <ImageUpload value={avatarUrl} onChange={setAvatarUrl} kind="avatar" label="头像" />
-          </div>
-          <div className="cup-rank-shots">
-            <div className="cup-rank-shot">
-              <ImageUpload value={rankShot} onChange={setRankShot} kind="rank-proof" label="段位截图 · 排位数据页" hint="赛事组核对段位用" />
-              <img className="cup-rank-example" src={exampleRank} alt="排位数据页示例" width={760} height={549} loading="lazy" />
-            </div>
-            <div className="cup-rank-shot">
-              <ImageUpload value={historyShot} onChange={setHistoryShot} kind="history-rank" label="历史段位截图 · 勋章页" hint="历史段位与勋章墙" />
-              <img className="cup-rank-example" src={exampleHistory} alt="英雄徽章页历史段位示例" width={760} height={919} loading="lazy" />
-            </div>
-          </div>
-          <div className="cup-form-actions">
-            <button className="btn gold" type="button" disabled={profileMut.isPending} onClick={() => profileMut.mutate()}>
-              保存资料
-            </button>
-            {profileDone && (
-              <button className="btn light" type="button" onClick={() => setEditing(false)}>
-                收起
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      <div className="cup-form cup-password">
-        <h4>修改密码</h4>
-        <label className="cup-field">
-          <span>当前密码</span>
-          <input
-            className="cup-input"
-            type="password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            autoComplete="current-password"
-          />
-        </label>
-        <label className="cup-field">
-          <span>新密码</span>
-          <input
-            className="cup-input"
-            type="password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            autoComplete="new-password"
-          />
-        </label>
-        <button
-          className="btn light"
-          type="button"
-          disabled={currentPassword.length === 0 || newPassword.length < 8 || passwordMut.isPending}
-          onClick={() => passwordMut.mutate()}
-        >
-          修改密码
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -591,7 +435,6 @@ export function CupPlayerPanels() {
   return (
     <div className="cup-panels">
       <div className="cup-grid">
-        <AccountPanel />
         <TeamPanels me={me} />
       </div>
     </div>
