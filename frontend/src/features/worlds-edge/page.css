@@ -57,11 +57,11 @@
     0 100%,
     0 var(--bevel)
   );
-  /* 斜切中点的四角星芒。SVG 直接进 data URI，省一次请求 */
-  --spark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0c.9 6.4 4.7 10.2 12 12-7.3 1.8-11.1 5.6-12 12-.9-6.4-4.7-10.2-12-12 7.3-1.8 11.1-5.6 12-12z' fill='%23ffd977'/%3E%3C/svg%3E");
   --panel-bg: linear-gradient(168deg, var(--ink-700), var(--ink-850) 72%);
   --panel-edge: 1px solid var(--line-soft);
-  --glow: 0 18px 40px -22px #000000cc, inset 0 1px 0 #ffffff0f;
+  /* clip-path 连外阴影一起切掉，外阴影换成跟随形状的 drop-shadow */
+  --glow: inset 0 1px 0 #ffffff0f;
+  --lift: drop-shadow(0 16px 26px #000000b3);
 
   position: relative;
   color-scheme: dark;
@@ -189,8 +189,7 @@
   z-index: 2;
   isolation: isolate;
   background: var(--ink-900);
-  /* 数据条之后那段留白是雪村剪影的位置 */
-  padding-block-end: clamp(4.6rem, 8vw, 7.4rem);
+  padding-block-end: clamp(1.6rem, 3vw, 2.6rem);
 }
 .worlds-edge .hero-media {
   position: relative;
@@ -216,32 +215,8 @@
     linear-gradient(90deg, #04121fb8 0%, transparent 26%, transparent 74%, #04121f99 100%);
 }
 
-/* ---- 侧翼：一边一件，不 repeat ---- */
-.worlds-edge .hero-wing {
-  position: absolute;
-  inset-block: 0;
-  z-index: 3;
-  pointer-events: none;
-  background-repeat: no-repeat;
-  /* 挂在主图边缘的近景：比主图糊一档、暗一档 */
-  filter: blur(1.6px) brightness(0.78) saturate(0.86);
-}
-.worlds-edge .hero-wing--l {
-  inset-inline-start: 0;
-  inline-size: clamp(140px, 17vw, 300px);
-  background-image: url(./assets/wing/ice-tower.webp);
-  background-position: left bottom 4%;
-  background-size: auto 74%;
-  mask-image: linear-gradient(90deg, #000 34%, transparent 96%);
-}
-.worlds-edge .hero-wing--r {
-  inset-inline-end: 0;
-  inline-size: clamp(150px, 19vw, 340px);
-  background-image: url(./assets/wing/volcano.webp);
-  background-position: right top 8%;
-  background-size: auto 46%;
-  mask-image: linear-gradient(270deg, #000 34%, transparent 96%);
-}
+/* hero 全宽之后主图自己就占了满幅：左边冰塔、右边火山都在图里。
+   侧翼再挂两件同题材的抠件是重复——删。 */
 
 /* ---- 内容：叠在主图上，限宽居中、文字左对齐 ---- */
 .worlds-edge .hero-in {
@@ -263,17 +238,24 @@
     padding-block: 1.2rem 0.2rem;
   }
 }
+/* 文字压右、左半边让给主图的冰塔。hero-copy 是 .hero-in 唯一的子元素，
+   两列网格会把它自动放进第一列——第二列 620px 空着，等于没挪。
+   单列 + justify-self: end 才是真的靠右。 */
 @media (min-width: 900px) {
-  .worlds-edge .hero-in {
-    grid-template-columns: minmax(0, 600px) minmax(0, 1fr);
+  .worlds-edge .hero-copy {
+    justify-self: end;
+    max-inline-size: 620px;
   }
 }
 .worlds-edge .hero-copy {
   display: grid;
   align-content: center;
-  justify-items: start;
+  justify-items: end;
   gap: clamp(0.6rem, 1.3vw, 1.1rem);
-  text-align: start;
+  text-align: end;
+}
+.worlds-edge .hero-actions {
+  justify-content: flex-end;
 }
 .worlds-edge .eyebrow {
   display: inline-flex;
@@ -387,7 +369,7 @@
   margin: clamp(-3.6rem, -4vw, -2.2rem) auto 0;
   inline-size: min(92%, 1340px);
   border: 1px solid var(--line-soft);
-  border-radius: 12px;
+  border-radius: 0;
   overflow: clip;
   background: var(--line-soft);
   backdrop-filter: blur(8px);
@@ -416,19 +398,9 @@
   font: 400 0.72rem/1.4 inherit;
   letter-spacing: 0.04em;
 }
-/* hero 下沿的雪村剪影：主图与页内导航之间的过渡 */
-.worlds-edge .hero::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0 0;
-  margin-inline: auto;
-  inline-size: min(92%, 1340px);
-  block-size: clamp(74px, 8.6vw, 124px);
-  z-index: 5;
-  pointer-events: none;
-  background: url(./assets/wing/snow-village.webp) center top/100% auto no-repeat;
-  mask-image: linear-gradient(180deg, transparent 6%, #000 58%);
-}
+/* hero 下沿原来挂一条雪村剪影当过渡。snow-village 是 19% 透明的抠图，
+   两侧雪山暗、中间村落亮，铺在页面上就是一条深浅不匀的横带——删。
+   主图自己的下压暗层够交代收边。 */
 
 /* ============================== 4. 锚点导航 ============================== */
 /* 波 P143.1 重做：原来是一条 1120 药丸，7 个链接只占左半，右边 400px 空着。
@@ -443,7 +415,7 @@
   inline-size: min(92%, 1340px);
   margin: 0 auto clamp(1.6rem, 3vw, 2.6rem);
   border: 1px solid var(--line-soft);
-  border-radius: 12px;
+  border-radius: 0;
   background: #061a2cf7;
   backdrop-filter: blur(10px);
   box-shadow: 0 14px 32px -20px #000000e6;
@@ -544,7 +516,7 @@
   .worlds-edge .toc {
     top: 56px;
     inline-size: 96%;
-    border-radius: 10px;
+    border-radius: 0;
   }
   .worlds-edge .toc-now {
     display: none;
@@ -661,7 +633,7 @@
   gap: 0.75rem;
   padding: 1rem 1.1rem;
   border: 1px solid var(--line-soft);
-  border-radius: 12px;
+  border-radius: 0;
   background: #0b2b4a70;
 }
 .worlds-edge .chapter-note h3 {
@@ -687,6 +659,12 @@
   border-radius: 0;
   background: var(--panel-bg);
   box-shadow: var(--glow);
+  filter: var(--lift);
+}
+/* 宿主自己也得切：只 clip ::before 的描边不够——background 画在宿主的
+   矩形上，斜切那两段外面会漏出一层面板底色，看着像双框 */
+.worlds-edge :is(.paper, .sponsor-card, .fact) {
+  clip-path: var(--corner-frame);
 }
 .worlds-edge :is(.paper, .sponsor-card, .fact)::before {
   content: "";
@@ -704,24 +682,16 @@
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background-image:
-    var(--spark),
-    var(--spark),
-    linear-gradient(var(--slant), transparent calc(50% - 1px), #f7d07a calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
-    linear-gradient(var(--slant), transparent calc(50% - 1px), #f7d07a calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
-  /* 斜边金丝的块 = 斜边的包围盒：横向 bevel-x、纵向 bevel。
+  /* 斜边金丝：块 = 斜边的包围盒（横向 bevel-x、纵向 bevel）。
      linear-gradient 的轴长跟块尺寸与角度都有关，色带按轴长百分比定位——
      停点写 calc(50% ± 1px) 绝对值，线宽才不随块尺寸漂。 */
+  background-image:
+    linear-gradient(var(--slant), transparent calc(50% - 1px), #f7d07a calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(var(--slant), transparent calc(50% - 1px), #f7d07a calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
   background-size:
-    17px 17px,
-    17px 17px,
     var(--bevel-x) var(--bevel),
     var(--bevel-x) var(--bevel);
-  /* 星芒层坐标相对整个盒（inset: 0），不受斜线块限制。
-     bevel-x/2 只有 6.85px，减 8.5 溢出 1.65px——尖朝上，裁一点看不出来 */
   background-position:
-    calc(var(--bevel-x) / 2 - 8.5px) calc(var(--bevel) / 2 - 8.5px),
-    calc(100% - var(--bevel-x) / 2 - 8.5px) calc(100% - var(--bevel) / 2 - 8.5px),
     left top,
     right bottom;
   background-repeat: no-repeat;
@@ -753,6 +723,7 @@
   /* 形状交给 --corner-frame，边框由 ::before 画 */
   background: var(--panel-bg);
   box-shadow: var(--glow);
+  filter: var(--lift);
 }
 .worlds-edge .fact > * {
   position: relative;
@@ -842,7 +813,7 @@
   overflow: auto;
   max-inline-size: 100%;
   container-type: inline-size;
-  border-radius: 10px;
+  border-radius: 0;
 }
 .worlds-edge .tablewrap:focus-visible {
   outline: 3px solid var(--ice);
@@ -1005,7 +976,7 @@
   padding: 0;
   list-style: none;
   border: 1px solid var(--line-soft);
-  border-radius: 10px;
+  border-radius: 0;
   overflow: clip;
   background: var(--line-soft);
 }
@@ -1041,7 +1012,7 @@
   gap: 0.7rem;
   padding: 0.5rem 0.7rem;
   border: 1px solid var(--line-soft);
-  border-radius: 10px;
+  border-radius: 0;
   background: #0b2b4a80;
 }
 .worlds-edge .maproll img {
@@ -1089,7 +1060,7 @@
   gap: 0.3rem;
   padding: 1rem 0.7rem 1.1rem;
   border: 1px solid var(--line-soft);
-  border-radius: 10px 10px 3px 3px;
+  border-radius: 0;
   background: linear-gradient(180deg, #123c64, #0a2340 88%);
   box-shadow: inset 0 1px 0 #ffffff12;
 }
@@ -1193,7 +1164,7 @@
   display: grid;
   gap: 1px;
   margin: 0;
-  border-radius: 12px;
+  border-radius: 0;
   overflow: clip;
   background: var(--line-soft);
 }
@@ -1293,6 +1264,7 @@
   padding: 1.1rem 1.15rem 1.2rem;
   border-radius: 0;
   background: #0b2b4a8c;
+  filter: var(--lift);
 }
 .worlds-edge .sponsor-card > * {
   position: relative;
@@ -1371,7 +1343,7 @@
   gap: 0.1rem;
   padding: 0.5rem 0.65rem;
   border: 1px solid var(--line-soft);
-  border-radius: 8px;
+  border-radius: 0;
   background: #04121f66;
 }
 .worlds-edge .sponsor-models b {
@@ -1388,7 +1360,7 @@
 .worlds-edge .sponsor-spec {
   margin: 0;
   padding: 0.6rem 0.7rem;
-  border-radius: 8px;
+  border-radius: 0;
   font-size: 0.85rem;
   line-height: 1.8;
 }
@@ -1420,7 +1392,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-radius: 12px;
+  border-radius: 0;
   overflow: clip;
   background: var(--line-soft);
 }
@@ -1470,7 +1442,7 @@
 .worlds-edge .signup-rules div {
   padding: 0.9rem 1rem;
   border: 1px solid var(--line-soft);
-  border-radius: 10px;
+  border-radius: 0;
   background: #0b2b4a70;
 }
 .worlds-edge .signup-rules dt {
@@ -1532,7 +1504,7 @@
   gap: 0.2rem;
   padding: 1rem 1.1rem;
   border: 1px solid var(--line-soft);
-  border-radius: 12px;
+  border-radius: 0;
   background: #0b2b4a66;
 }
 .worlds-edge .crew dt {
@@ -1645,7 +1617,7 @@
   align-items: center;
   padding: 0.9rem 1.1rem;
   border: 1px solid var(--line-soft);
-  border-radius: 12px;
+  border-radius: 0;
   background: #0b2b4a70;
   cursor: pointer;
 }
@@ -1971,7 +1943,7 @@
   align-items: center;
   padding: 6px 8px;
   border: 1px solid var(--line-soft);
-  border-radius: 10px;
+  border-radius: 0;
   background: #0b2b4a70;
 }
 .worlds-edge .cup-member-avatar {
@@ -1991,7 +1963,7 @@
   padding: 10px;
   margin: 10px 0;
   border: 1px solid var(--line-soft);
-  border-radius: 12px;
+  border-radius: 0;
   background: #04121f80;
 }
 
@@ -2156,7 +2128,7 @@
   align-items: center;
   padding: 0.55rem 0.7rem;
   border: 1px solid var(--line-soft);
-  border-radius: 10px;
+  border-radius: 0;
   background: #0b2b4a70;
 }
 .worlds-edge .cup-schedule-rows li > div {
@@ -2220,7 +2192,7 @@
     margin-block-end: 0.6rem;
     padding: 0.85rem 1rem;
     border: 1px solid var(--line-soft);
-    border-radius: 12px;
+    border-radius: 0;
     background: #0b2b4a66;
   }
   .worlds-edge .stages tbody tr[data-final] {
@@ -2291,13 +2263,6 @@
     justify-items: center;
     text-align: center;
     gap: 0.75rem;
-  }
-  .worlds-edge .hero-wing {
-    display: none;
-  }
-  .worlds-edge .hero::after {
-    inline-size: 100%;
-    block-size: clamp(58px, 15vw, 88px);
   }
   .worlds-edge .hero-strip {
     margin-block-start: 0;
@@ -2414,9 +2379,7 @@
   .worlds-edge .paper::before {
     border-color: CanvasText;
   }
-  .worlds-edge .band::after,
-  .worlds-edge .hero-wing,
-  .worlds-edge .hero::after {
+  .worlds-edge .band::after {
     display: none;
   }
   .worlds-edge .hero-media img {

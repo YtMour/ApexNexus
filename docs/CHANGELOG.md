@@ -1,5 +1,16 @@
 # ApexNexus 更新记录
 
+## v35.33.5 — 波 P143.8：边框复查——宿主自己切角 + 删星芒与侧翼（2027-01-01）
+
+用户三条：内容挪右让出冰塔、抠图背景删掉、斜切别加星星且背景要收进去。
+
+- **折角框漏底**：只给 `::before` 的描边上了 `clip-path`，`background` 还画在宿主的矩形上——斜切那两段外面漏出一层面板底色，看着像双框。`:is(.paper, .sponsor-card, .fact)` 宿主自己也要 `clip-path: var(--corner-frame)`。clip 会连外阴影一起切掉，`--glow` 的外阴影换成跟随形状的 `--lift: drop-shadow()`。
+- **删星芒**：`--spark` 那枚四角星连同 `::after` 的前两层 background 一起走。斜切只留金丝——用户说「注意不要额外添加星星效果」。
+- **删雪村剪影条**：`snow-village.webp` 是 19% 透明的抠图，两侧雪山暗、中间村落亮，`center top/100% auto` 铺在 hero 下沿就是一条深浅不匀的横带。删。主图自己的下压暗层够交代收边。hero 的 `padding-block-end` 从 7.4rem 收到 2.6rem。
+- **删侧翼**：hero 全宽后主图自己就占满幅——左边冰塔、右边火山都在图里，`.hero-wing` 再挂两件同题材抠件是重复。TSX 两个 span、两段 CSS、forced-colors 与窄屏的引用、`wing/` 三件素材（166 KB）一起走。脚本里注释保留，想恢复取消注释即可。
+- **内容挪右**：`.hero-in` 原来写 `minmax(0, 600px) minmax(0, 1fr)` 想压右，但 `.hero-copy` 是唯一子元素，两列网格自动把它放进第一列，第二列 620px 空着——等于没挪。改单列 + `justify-self: end` + `max-inline-size: 620px`。
+- **圆角复查**：折角是这一版的形状语言，剩下 19 处面板级圆角是漏网的——`.hero-strip`、`.toc`、`.chapter-note`、`.tablewrap`、`.points`、`.maproll li`、`.tier`、`.prize-notes`、`.sponsor-models li`、`.sponsor-perk/spec`、`.rulebook`、`.signup-rules div`、`.crew > div`、`.squad-pick`、`.cup-members li`、`.cup-team-edit`、`.cup-schedule-rows li`、`.stages tbody tr` 全归零。图片 / 头像 / 输入框 / 按钮 / 徽章的圆角留着，那些是控件不是面板。
+
 ## v35.33.5 — 波 P143.7：奖台列宽治溢出 + 删桂冠（2027-01-01）
 
 - **溢出**：`.podium` 的列写 `1fr 1.24fr 1fr`——grid 的 `1fr` 默认是 `minmax(auto, 1fr)`，最小值取 min-content。「另加鼠标 / 鼠标垫 / 手柄各 1 只」那行把列撑破纸卡，季军的「元」被切到卡外。改 `minmax(0, 1fr) minmax(0, 1.24fr) minmax(0, 1fr)`，0 下限 fr 才真按剩余空间分。`.tier` 补 `min-inline-size: 0`，金额 `white-space: nowrap`，note 缩成「另含实物奖品」——三档各写一遍同一句话本来就是冗余，实物明细在下面的赞助卡里。`.podium` 的 `scrollWidth - clientWidth` 1600 与 390 两档都归零。

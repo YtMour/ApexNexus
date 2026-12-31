@@ -158,10 +158,6 @@ function Hero({ onCta, ctaLabel }: { onCta: () => void; ctaLabel: string }) {
         </div>
       </div>
 
-      {/* 左右各一件装饰，不 repeat——左边冰塔右边火山 */}
-      <span className="hero-wing hero-wing--l" aria-hidden />
-      <span className="hero-wing hero-wing--r" aria-hidden />
-
       <dl className="hero-strip">
         <div>
           <dt>比赛日程</dt>

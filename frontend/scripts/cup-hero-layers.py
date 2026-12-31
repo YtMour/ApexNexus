@@ -26,11 +26,11 @@ JOBS = [
     (f"{SRC}/web/layers/03-ice.webp", "hero/ice.webp", 1280, 80),
     (f"{SRC}/web/layers/04-village.webp", "hero/village.webp", 1280, 70),
     (f"{SRC}/web/layers/05-rocks.webp", "hero/rocks.webp", 1280, 76),
-    # 侧翼与过渡：hero 左右各一件 + 下沿雪村剪影
-    (f"{SRC}/web/landmarks/ice-tower.webp", "wing/ice-tower.webp", 524, 84),
-    (f"{SRC}/web/landmarks/volcano.webp", "wing/volcano.webp", 438, 84),
-    (f"{SRC}/web/landmarks/snow-village.webp", "wing/snow-village.webp", 1100, 76),
-]
+    # 侧翼与过渡三件在 P143.8 删了（hero 全宽后主图自带冰塔与火山，
+    # 侧翼再挂同题材抠件是重复）。想恢复就取消下面这三行的注释。
+    # (f"{SRC}/web/landmarks/ice-tower.webp", "wing/ice-tower.webp", 524, 84),
+    # (f"{SRC}/web/landmarks/volcano.webp", "wing/volcano.webp", 438, 84),
+    # (f"{SRC}/web/landmarks/snow-village.webp", "wing/snow-village.webp", 1100, 76),]
 
 for src, out, width, quality in JOBS:
     im = Image.open(src).convert("RGBA")
