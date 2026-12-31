@@ -12,7 +12,14 @@ name: CI
 # 本来就该在本地做完（tools/ci-local.ps1：go vet/test/build + tsc/build +
 # 干净卷 compose 起栈跑 api-e2e）。GitHub 侧只留手动触发：想复查某次提交
 # 或本地机器不在手边时，去 Actions 页点 Run workflow。
+#
+# 波 P143：push 回挂一支——高速迭代下 tag 前想要一趟自动预检（release 那趟
+# 即便优化后也 ~5m30，坏了等部署前才发现太晚）。邮件噪音按波 O 的老办法治：
+# Actions 页对本 workflow 关通知（Watching → Custom → Actions 取消勾选）。
+# 同分支连推取消上一轮——concurrency 本来就在下面。
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 # 同一个分支连续推送时，取消上一轮还在跑的流水线，省 runner

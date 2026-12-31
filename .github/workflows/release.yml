@@ -202,7 +202,7 @@ jobs:
     name: 构建 API 镜像
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [version-gate, updater-test, backend-test, vet, unit-test]
+    needs: [version-gate]
     outputs:
       imageid: ${{ steps.build.outputs.imageid }}
       digest: ${{ steps.build.outputs.digest }}
@@ -275,7 +275,7 @@ jobs:
     name: 构建 Web 镜像
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [version-gate, updater-test, backend-test, vet, unit-test]
+    needs: [version-gate]
     outputs:
       imageid: ${{ steps.build.outputs.imageid }}
       digest: ${{ steps.build.outputs.digest }}
@@ -442,7 +442,7 @@ jobs:
     name: 发布清单（release.json）
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [api, web, e2e-journey]
+    needs: [api, web, e2e-journey, updater-test, backend-test, vet, unit-test]
     steps:
       - name: 检出代码（含全部 tag 历史）
         uses: actions/checkout@v5
