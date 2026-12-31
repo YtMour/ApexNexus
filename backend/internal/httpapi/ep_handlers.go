@@ -85,6 +85,24 @@ func registerEPRoutes(api *gin.RouterGroup, svc *service.Service) {
 		}
 		respondOK(c, http.StatusOK, stats)
 	})
+	// 波 P141：EP 记录子页——全站流水翻查 + 发放量审计。
+	admin.GET("/records", func(c *gin.Context) {
+		page, err := svc.EPRecords(currentUser(c), c.Query("q"), c.Query("tournamentId"), c.Query("userId"),
+			queryInt(c, "limit", 50), queryInt(c, "offset", 0))
+		if err != nil {
+			respondError(c, err)
+			return
+		}
+		respondOK(c, http.StatusOK, page)
+	})
+	admin.GET("/audit", func(c *gin.Context) {
+		audit, err := svc.EPAudit(currentUser(c))
+		if err != nil {
+			respondError(c, err)
+			return
+		}
+		respondOK(c, http.StatusOK, audit)
+	})
 	admin.GET("/users", func(c *gin.Context) {
 		items, err := svc.FindEPUsers(currentUser(c), c.Query("q"))
 		if err != nil {

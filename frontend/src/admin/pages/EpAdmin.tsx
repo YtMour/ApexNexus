@@ -7,6 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import { forgetID, pendingID, trackID, uncertain, useShopMutation } from "@/features/shop/write";
 import { buttonVariants } from "@/components/ui/button";
 import { AdminTabs, PageHeader } from "@/admin/components/AdminKit";
+import { EPRecordsPanel } from "@/admin/components/EPRecordsPanel";
 import { EpOperations } from "./EpOperations";
 import { useAuthStore } from "@/store/auth";
 import { Modal } from "@/features/shop/Modal";
@@ -853,7 +854,7 @@ export default function EpAdmin() {
         className="[&>button]:min-h-11"
         value={tab}
         onChange={setTab}
-        tabs={["赛事结算", "账户与调整", "结算设置", "运营概览"].map((label) => ({ key: label, label }))}
+        tabs={["赛事结算", "账户与调整", "结算设置", "运营概览", "EP 记录"].map((label) => ({ key: label, label }))}
       />
       <div className="border border-line bg-panel">
         {tab === "赛事结算" ? (
@@ -862,6 +863,8 @@ export default function EpAdmin() {
           <Adjustments key={id} />
         ) : tab === "结算设置" ? (
           <SettlementSettings key={id} />
+        ) : tab === "EP 记录" ? (
+          <EPRecordsPanel />
         ) : (
           <EpOperations key={id} />
         )}
