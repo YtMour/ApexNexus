@@ -53,6 +53,13 @@ digest 才是真值——pull 完必须比对（不变量 3），所以 `last_go
 点「更新」→ api 隔着 socket 让 Updater 干活 → Updater 改 `.env`、pull、recreate、等健康、
 核版本，哪步炸了就照 `last_good.env` 滚回去。**
 
+波 P144 起 release 流水分两层看：**镜像构建只等版本节奏闸**（api/web 的 needs 就它一个，
+和四个测试 job 并行跑）；**release.json 由 manifest job 收 api + web + Journey E2E +
+updater/后端/vet/前端单测全绿才写**——deploy-prod 和 Updater 读的都是 manifest，所以
+部署门槛没变，变的是构建不再串在测试后面（10m46 → 5m35）。坏 tag 的结局：镜像躺在
+GHCR 没人部署，`latest` 指针也没动。ci.yml 另挂 push 预检（main 分支），api-e2e 起栈
+前登录 GHCR 拉私仓 `:latest`。
+
 ---
 
 ## 2. 首次铺设（一次性）
