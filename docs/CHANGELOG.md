@@ -1,68 +1,11 @@
 # ApexNexus 更新记录
 
-## v35.37.0 — 波 P136：摆动与烟花换 anime.js + three.js（2026-12-30）
+## v35.32.9 — 波 P141.1：流水来源列认赛事 + 操作人独立列（2026-12-31）
 
-MINOR：用户二轮点名——灯笼要看得见的摇摆、背景要看得见的烟花，且要用框架（threejs / animejs 或同类，自行搜索定夺）。P133 那套「CSS keyframes + 手搓 canvas 2D」技术上都活着，但肉眼等于没做：±8/9° 打在 60px 的灯上只有几个 px 位移，烟花每朵 22-38 粒、无光晕垫底。这波两个引擎全换。
+PATCH：EP 记录流水表里手动发放行的「赛事 / 来源」是一串 hex——手动行的 reference 是客户端生成的请求编号（幂等 key），赛事名只活在原因文本的「赛事名」前缀里，tournaments 的 join 认不出来，前端兜底 slice 了 reference。
 
-- **摆动 → anime.js 3.2.2**：六盏灯（串 4 + 侧 2）各挂一个钟摆 `rotate: [-amp, amp]`，easeInOutSine 往返循环；幅串 ±12/15°、侧 ±9/10°（旧 CSS 的 2-3 倍），周期 1800-2600ms 错开、起摆相位 0-1140ms 错开。CSS `festival-sway-lamp` keyframes 退役（幕布灯 / 爆竹仍走 CSS 版）；`transform-origin` 留在 CSS，JS 只写 transform。
-- **烟花 → three.js 0.180**（FireworksCanvas 全重写，canvas 2D 退役）：火箭从屏底升空、横摆爬升，到屏高 8%-52% 炸开；每朵 90-210 粒球形散开（z 向压扁 0.4 出纵深），重力 + 阻力 + 闪烁衰减；LineSegments 拖尾（A 端染黑，additive 下即渐隐光迹）；中心闪光粒（40px / 0.2s）；26 粒金尘慢飘；35% 概率 2-3 发齐射；sparse 间隔 0.65-1.95s。
-- **辉光层（伪 bloom）**：同一份几何挂第二个 ShaderMaterial（uMul 3.4 点径 / uA 0.22 透明度），additive 叠加——旧 canvas2D 版「三倍半径光晕垫底」的 three 版。没这层时细火星在大暗屏上单看等于隐形（像素探针 maxLit 0 → 1356）。
-- **three 按需加载**：`import("three")` 动态导入，vite 拆独立 chunk `three.module-*.js`，节日层开着才拉；三个挂载点（首屏 hero / 全页层 / 开场幕布）共用一个组件、各一个 WebGL 上下文。
-- **金丝雀升级**：`[festival] build=p136 sway=anime.js fireworks=three.js garland=4`，每实例另报 `[festival] fireworks=three.js r180 mode=full|sparse pool=4200`。
-- **类型账**：three r150+ 不带类型 → `@types/three`；animejs 3.2.2 不带类型 → `@types/animejs`。P135.3 金丝雀那行 `querySelector('meta[name=build]')` 的 TS2339（Element 无 .content）一并补 `HTMLMetaElement` 泛型。
-- 验证：946@2x + 1955 双视口——摆矩阵 750ms 内 15°→-9.2°（双视口都动）；烟花探针 wide maxLit 1356 抓住爆开帧，946 截图爆心 + 拖尾余烬上屏（@2x 探针被 toDataURL 主线程饿死是量尺问题，非渲染问题）；three chunk 独立命中；tsc 零错 + build 5.3s。
-- **P136.1（用户复检两案）**：① 窄屏串挂 `top:20px`，header（64px、z-40）把外两盏（6%/94%）的灯身整只压进毛玻璃后面，屏上只剩两截穗子吊着——用户 200% 缩放下的「中间顶部的错误灯笼」，P132 起一路带到现在，宽屏 top:44 恰好露出所以没人发现。改 `top:46px`：吊环压进 header 下沿、灯身露出，跟宽屏一个口径。② 侧灯 ±9/10° 在 56px 小灯上还是小，提到 **±12°**；金丝雀加第二行 `[festival] sway=anime.js lamps=6/6`——控制台数对就是 anime 在跑，戳不对就是浏览器拿的旧包。验证：946@2x 外两盏 y 18→44、灯身与垂绳全露；双视口 6/6 盏全动；侧灯矩阵 0.2077 ≈ sin 12°；served 戳 p136.1。
-
-## v35.36.1 — 波 P135.2：自毁 service worker + 构建戳 + 容器清账（2026-12-30）
-
-PATCH：用户端连续三波「看不到新素材」的终局排查——服务器侧全链路验明正身（容器 = dist = curl 入口 `index-D7GhTpfw.js`，交付字节里 `94%` 四盏灯确认），用户浏览器拿到的还是 P133-P135 时代的五盏 bundle。变量只剩浏览器持久状态。
-
-- **SPA fallback 掩护**：`/sw.js` 探测回 200，实为 `try_files` 回退到 index.html（Content-Type text/html 7909B）——若浏览器里有旧构建时代的 SW 注册，更新检查拿到 HTML 解析失败 → 更新报错 → **旧注册带 precache 永远活着**，每次导航喂旧 index.html。
-- **自毁 sw.js**（`public/sw.js` 进仓）：install 即 skipWaiting；activate 删光全部 Cache Storage + `registration.unregister()` + clients 认领重导航。有旧注册 → 更新检查拿到真 JS 字节 → 触发更新 → 自毁；没有注册 → 纯死文件。
-- **构建戳**：index.html 加 `<meta name="build" content="p135.2">`，控制台一行 `document.querySelector('meta[name=build]')?.content` 验明浏览器手里是哪版。
-- **容器清账**：50x.html + 两个 .br sidecar 退役（docker cp 只加不删的历史堆积）；index.html 7909 → 8110 字节，ETag 必变。
-- **P135.3 追补（部署竞态结案）**：nginx log 时间线还原——用户隐私模式 05:29:07 GET / 拿 2447B（P135.0 html 的 gzip，五盏灯**在 P135.0 里本来就是对的**），P135.1/P135.2 在 05:30:38-05:31 才落盘，用户 05:31:56 发截图——**拍的是换防中的构建，不是缓存坏了**。三个字节数 2447/2395/2383 = P135.0 gzip / P135.2 gzip / P135.2 brotli。另：`/static/` 与 `/assets/` 两个 location 都是 `access_log off`，js/css 请求从不上 log（BLlFkKA7 全是字体 referrer）。保险：NewYearDecor 加控制台金丝雀 `[festival] build=<戳> garland=<盏数>`，戳升 p135.3。
-- **P135.4（可见度）**：用户金丝雀回 `p135.3 garland=4`——DOM 已是四盏，「界面没变」= 摆幅与烟花太收敛。串灯 ±4.6/5.2° → **±8/9°**（实测 1.1s 内 3.1°→9.0°），侧灯 ±4/4.4°；全页烟花 opacity 0.6 → 0.85、间隔 2.4-5s → 1.6-3.4s。戳 p135.4。
-- **P135.5（窄屏结案）**：用户 `console.table` 六条铁证——串四盏全在、左盏 **w=0**（<1024px `display:none`）、右盏 x=812：窄屏里串只收窄不挪位（还挂在 `left:42%`），四盏偏在左半边、右缘孤一盏，屏上永远「四盏+右一盏=五盏」，看着像中灯没删。修：窄屏 `left:50%` **真居中** + 左灯缩小不藏（56px）——屏上读作「两边各一盏 + 四盏串正中空一档」。另炸出 P135.3 埋的 TS 雷：金丝雀 `querySelector('meta[name=build]')` 在 TSX 里返回 `Element` 没有 `.content`（TS2339），补 `HTMLMetaElement` 泛型——P135.3/P135.4 两波部署走裸 `vite build` 没过 tsc 才漏网。戳 p135.5。验证：946@2x 串心 473 = 视口正中（修前 397 偏 76px）、中缝 68px、左盏 w=58 上屏；1955 宽屏串心 821 不动、中缝 88px；canary `p135.5 garland=4`；tsc 零错。
-
-## v35.36.0 — 波 P135.1：灯笼串删中灯 + 摆幅加大 + 全页烟花层（2026-12-30）
-
-MINOR：用户三问——中间灯笼删掉、左右摇摆在哪、背景烟花在哪。三答全修。
-
-- **删中灯**：GARLAND 五盏改四盏（6% / 34% / 66% / 94%），SVG 吊线跟着收四根，垂绳抛物线不动。
-- **摆幅**：`festival-sway-lamp` ±2.2° → **±4.6/5.2°**，时长 5.2s → 4.4s。60px 的灯上 2° 只有 1-2px 位移，肉眼等于没动——之前不是没跑是看不出来（DOM 断言 `festival-sway-lamp` 四盏全在跑）。侧灯 ±1.4/1.6° → ±2.6/3°。
-- **全页烟花层**：FireworksCanvas 加 `sparse` 变体（间隔 2.4-5s、每朵 22-38 粒），NewYearDecor 里挂一层 fixed 全屏 `mix-blend-mode: screen`、opacity 0.6、z-2（平面之上 / header 与装饰层之下）——之前烟花只在首屏 hero 盒子里，滚下去就没了。首屏 hero 常规密度层保留，两层错开。
-- 验证：DOM 断言 pageCanvas 四盏灯全跑 sway-lamp；滚到 1400px 烟花探针 lit 2046（全页层在首屏外 firing）；截图四盏错拍。
-
-## v35.35.0 — 波 P135：美羊羊顶上 + 喜沸重生成 + 素材内容哈希防缓存（2026-12-30）
-
-MINOR：传说阵容第四人红太狼→美羊羊；喜羊羊/沸羊羊两版重生成；素材文件名全量加内容哈希后缀——根治「换素材用户端看旧图」。
-
-- **缓存根因**：nginx 对静态素材发 `Cache-Control: public, max-age=604800`（7 天），`assets/festival/*.webp` 是稳定 URL 无内容哈希——index.html 有 no-cache 会回源，但素材 URL 不变浏览器直接吃磁盘缓存不回源，P133/P134 两波换图用户端一直看旧字节。无头 Chrome 每次新 profile 所以截图永远「看着是对的」。**修法：13 个素材全部重命名为 `name.<sha256前8位>.webp`**，festival.ts 路径全换，旧缓存自然过期。以后每波素材变更文件名即变。
-- **花名册**：红太狼×Loba → **美羊羊×Loba**（粉蝴蝶结 + 金折扇 Garra de Alanza + 金蝶 + 绯红战袍，`legendBeautyGoat` 顶掉 `legendRedWolf`）；喜羊羊×Wraith 从 P133 原图重 edit（只加 Hope's Dusk 苦无，其余细节全保）；沸羊羊×Valkyrie 从 sheet 重生成（六喷口流翼 + 火焰枪刃 Suzaku）。
-- 红太狼×Loba（`legend-red-wolf.webp`）退役删除。
-- 验证：容器 13 个哈希文件 + 14 个旧名清账；hash URL 200；构建产物 JS 引用 `legend-beauty-goat.a05e1cd9` 命中、旧名 0 次；幕布阵容 DOM 断言四张哈希 URL 全对（冻结截图法两次撞在 opacity 0 帧，改 DOM 断言收工）。
-
-## v35.34.0 — 波 P134：传家宝版角色——花名册修正 + Revenant 镰刀融合 + 棋盘格 keying（2026-12-30）
-
-MINOR：六只融合角色按用户花名册重配 Apex 本体并各持专属传家宝；灰太狼从 Bloodhound 改投 Revenant（与镰刀版融合）；沸羊羊 Octane→Valkyrie、红太狼 Bangalore→Loba、暖羊羊重生成。
-
-- **传家宝考据**（wiki 查证）：Wraith = Hope's Dusk 苦无、Revenant = Dead Man's Curve 镰刀（P133 那把「莫名其妙」的镰刀原来就是它的传家宝——用户因此点破灰太狼该对应亡灵）、Valkyrie = Suzaku 朱雀枪、Loba = Garra de Alanza 折扇（亡母遗物）、Gibraltar = War Club 战棍。
-- **花名册修正**：喜羊羊×Wraith（+苦无环）、灰太狼×Revenant（骨白狼颅面具/金翎/补丁披风保留，能量镰 + 机甲骷髅刀杆 + 肋骨胸甲 + 破损背幡）、沸羊羊×Valkyrie（VTOL 流翼 + 火焰枪穗）、红太狼×Loba（折扇 + 金蝶 + 手镯）、暖羊羊×Gibraltar 重生成（更圆更绒下垂笑眼 + 战棍扛肩）、懒羊羊×Lifeline 不动。
-- **棋盘格 keying**：Revenant 版 edit_image 把透明棋盘格烤进了像素（输出纯 RGB）。PIL 三段处理：边框 flood fill 去外围 → 连通块扫描（面积 ≥150、容差 22 保护白色骨甲）去掉旗缝/羽隙的封闭洞 → 染色扩散（从透明区种子扩到容差 55 的浅色染色格）。最终 clear 44.8%，深色底上零残留。
-- 部署诊断：用户报「本地项目没有改变」——容器 index hash = dist hash、13 个素材字节一致、`Cache-Control: no-cache, must-revalidate`、无 service worker：**48773 本来就是新的**，浏览器 tab 是部署前开的旧 bundle，SSE 页面不热重载，刷新即回。
-- 验证：48773 截图——首屏苦无环 + 能量镰上屏；幕布冻结法四连阵容（Suzaku 枪 / 玉符无人机 / 战棍 / 折扇）；烟花探针 lit 9841。
-
-## v35.33.0 — 波 P133：机甲武侠 × Apex 角色融合 + 灯笼串 HTML 化（2026-12-30）
-
-MINOR：角色素材从异国破晓单人提取升级成三画风融合——《决战次时代》机甲 × 《奇侠大营救》武侠金线 × Apex Legends 角色魂；灯笼串从整图换 HTML 排布（五盏独立摆动）；顶部串抬高不压内容。
-
-- **画风参考**：决战次时代（羊村守护者 4，科幻机甲线）+ 奇侠大营救（第 30 季，武侠江湖线）。Bing 图搜浏览器指纹抓取（第一路「奇侠」查询被玛卡药材图污染，换词 + 萌娘 `Special:FilePath` 直取 2.8MB 官方海报），两张 contact sheet 当生成参考。
-- **角色融合 6 只**（edit_image 双 sheet 参考锁画风，透明底）：喜羊羊 × **Wraith**（白瓷机甲兜帽 + 金云冠 + 饕餮胸甲 + 玉带 + Wraith 骷髅柄长剑 + 相位残影）、灰太狼 × **Bloodhound**（骨白狼颅面具 + 金翎 + 黑金狼铠橙缝 + 发光补丁披风 + 月牙铲）、沸羊羊 × **Octane**（爆竹注射器 + 速度环 + 冲刺残影）、懒羊羊 × **Lifeline**（玉符无人机 + 药葫芦）、暖羊羊 × **Gibraltar**（饕餮护心镜 + 祥云盾）、红太狼 × **Bangalore**（月牙额饰 + 双响炮 + 火铳）。前两只直接顶掉 pleasant-goat / big-big-wolf 文件名——首屏零代码改动；后四只进开场幕布「传说阵容」一字排开错峰浮动。
-- **灯笼串 HTML 化**：lantern-string 整图（五盏一起晃太假）退役删除 → SVG 垂绳（抛物线 + 吊线 + 金珠）+ 五张 lantern-single，每盏负延迟错拍独立摆动（`--festival-lamp-delay`），中间福灯最大。串 top 44px 垂在 header 下沿、收到 30rem、左移 42%——标题与数据面板全清，滚动时从 header 毛玻璃后面穿过。
-- **动效选型**（搜了再定）：灯笼摆 = CSS keyframes（0 KB，transform-only）；烟花 = 自研 canvas 2D（tsParticles 20-100KB / three.js 503KB 只有上千粒子才值）；不引 anime.js / GSAP——motion 已在包里，灯笼错拍用负延迟就够。
-- 素材：6 张新 WebP 共 1.44MB；lantern-string.webp（197KB）退役。
-- 验证：48773 四张截图——幕布用 `document.getAnimations()` 冻结抓取（HOLD 800ms + fade 420ms 比截图往返还快，v3/v4 两连 miss 后 v5 冻结法一次中）；首屏烟花 canvas 探针 lit 7266；窄屏 430px 串 22rem 五盏全挂；tsc 零错 + build 5s。
+- **后端**：EPRecords 扫完行后给 manual 行补 tournamentTitle——从原因前缀「赛事名」手动发放：… 里取赛事名（老行新行都认）。
+- **前端**：操作人独立一列（actorName 不再挂在原因尾巴上）；来源列兜底改「手动发放」。
 
 ## v35.32.8 — 波 P141：EP 记录子页 + 发放量审计（2026-12-31）
 

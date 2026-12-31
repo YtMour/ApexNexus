@@ -225,6 +225,7 @@ export function EPRecordsPanel() {
                 <th className={th}>选手</th>
                 <th className={th}>赛事 / 来源</th>
                 <th className={th}>类型</th>
+                <th className={th}>操作人</th>
                 <th className={th}>变动</th>
                 <th className={th}>余额</th>
                 <th className={th}>原因</th>
@@ -236,9 +237,10 @@ export function EPRecordsPanel() {
                   <td className={td + " whitespace-nowrap"}>{formatDateTime(row.createdAt)}</td>
                   <td className={td + " text-ink"}>{row.userName}</td>
                   <td className={td + " max-w-48 truncate"} title={row.tournamentTitle || row.reference}>
-                    {row.tournamentTitle || row.reference.slice(0, 8)}
+                    {row.tournamentTitle || (row.kind === "manual" ? "手动发放" : row.reference.slice(0, 8))}
                   </td>
                   <td className={td}>{row.kind === "settlement" ? "结算" : "手动"}</td>
+                  <td className={td}>{row.actorName || "—"}</td>
                   <td className={cn(td, row.availableDelta < 0 ? "text-ember" : "text-ok")}>
                     {row.availableDelta > 0 ? "+" : ""}
                     {row.availableDelta.toLocaleString()}
@@ -246,13 +248,12 @@ export function EPRecordsPanel() {
                   <td className={td}>{row.availableAfter.toLocaleString()}</td>
                   <td className={td + " max-w-72"} title={row.reason}>
                     <span className="line-clamp-2">{row.reason}</span>
-                    {row.actorName ? <span className="ml-1 text-[10px]">by {row.actorName}</span> : null}
                   </td>
                 </tr>
               ))}
               {!page?.items.length ? (
                 <tr>
-                  <td className={td} colSpan={7}>没有匹配的流水</td>
+                  <td className={td} colSpan={8}>没有匹配的流水</td>
                 </tr>
               ) : null}
             </tbody>

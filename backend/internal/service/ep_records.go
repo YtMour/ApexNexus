@@ -8,6 +8,7 @@ package service
 // 「每局发了多少 EP」——数字不对一眼能看见是哪场、哪个人、哪一路。
 
 import (
+	"strings"
 	"time"
 
 	"github.com/YtMour/ApexNexus/backend/internal/model"
@@ -82,7 +83,31 @@ func (s *Service) EPRecords(actor *model.User, q, tournamentID, userID string, l
 		Scan(&rows).Error; err != nil {
 		return nil, err
 	}
+	// 手动发放的 reference 是客户端生成的请求编号（幂等 key），赛事 ID 只活在
+	// 原因文本的「赛事名」前缀里——tournaments 那个 join 认不出来，从原因里补。
+	for i := range rows {
+		if rows[i].Kind == "manual" && rows[i].TournamentTitle == "" {
+			if title, ok := grantTitleFromReason(rows[i].Reason); ok {
+				rows[i].TournamentTitle = title
+			}
+		}
+	}
 	return &EPRecordsPage{Items: rows, Total: total}, nil
+}
+
+// grantTitleFromReason 从「赛事名」手动发放：… 的原因前缀里取赛事名。
+func grantTitleFromReason(reason string) (string, bool) {
+	const marker = "」手动发放："
+	if !strings.HasPrefix(reason, "「") {
+		return "", false
+	}
+	if end := strings.Index(reason, marker); end > 1 {
+		return reason[1:end], true
+	}
+	if end := strings.Index(reason, "」"); end > 1 {
+		return reason[1:end], true
+	}
+	return "", false
 }
 
 // EPAuditTournament 一场赛事的发放账。
