@@ -1,5 +1,27 @@
 # ApexNexus 更新记录
 
+## v35.33.3 — 波 P143：世界尽头杯界面重铸（2027-01-01）
+
+界面波，不动接口。用户三条：顶栏底栏并进杯赛配色、hero 统一成「APEX 就是最好玩的游戏啦！」、**布局不许再是居中一柱 + 两侧巨大留白**。
+
+- **布局重排（P142.1 那版第一稿被否）**：`.wrap` 1120→1340，居中 `h2.heading` 退役，换成 `Chapter` 骨架——描边编号（01…08，`-webkit-text-stroke` 金色空心，`@supports not` 回落半透明填充）+ 左对齐标题 + 副题 + 可选左栏说明。`chapter--split` 在 ≥1080px 走 `minmax(230px,296px) minmax(0,1fr)`，左栏 `position: sticky; top: 128px` 跟着滚，右栏吃满余量。赛制（地图轮换 / 名次分入左栏）与参赛须知（报名要求 / 队长提交入左栏）两章走这条。`Chapter` 单独一个文件，因为 CupPanels 的赛程安排卡也要用，而 WorldsEdgeCup 已经 import 了 CupPanels。
+- **hero 左对齐**：`hero-in` 从 `justify-items: center` 改成 `minmax(0,620px) minmax(0,1fr)` 两栏，文字压左侧暗雪坡，`object-position: 58% 44%` 让右边城市高架露出来。删掉「320 支战队，向世界尽头出发」，slogan 统一成 `cupSlogan`。
+- **参赛须知六张等宽卡 → 条目表**：`grid-template-columns: 11rem minmax(0,1fr)`，行间 1px 缝用线色、偶数行换底色，照宣传册 05 那张的路子；640px 以下塌单列。
+- **奖池非对称**：≥760px 走 `1.5fr 1fr 1fr`，冠军列更宽更高、数字 clamp 到 3.4rem；删掉跟 `<b>` 重复的「冠军」药丸 `::after`。
+- **赛程表 sticky**：`.tablewrap` 拿 `overflow` 与 `container-type`——表在自己的宽度里适配，不看视口；`tabindex="0" role="region" aria-labelledby` 让键盘能滚。`thead th` 与 `tbody th` 各自 sticky，阶段名列给 12rem 不再折两行。
+- **顶底栏并入冰蓝皮**：`header[data-cup]` 的 token 从 `#f1faff`/`#11386e` 换成 `#061a2c`/`#e9f5ff`，line 换冰蓝；bar 半透磨砂 + 一道金线收底。`footer[data-cup]` 三平面转深蓝，格纹 32px→40px 减淡——杯页自己的 `.cup-footer` 已经铺了 footer-band 冰晶带，站点页脚不铺第二张免得上下两条冰晶打架。`.evo-plane-paper` 那条 muted 覆盖给杯页开个例外。
+- **章节过渡**：`.chapter + .chapter::before` 的分隔线从硬灰线改成金→蓝→透明渐隐。
+- **素材**：SJ Cup 透明底字标（3200×1024）trim 成 `brand-cup.webp` 1600 宽，替掉带黄「杯」的旧 `logo.webp`（五图标题本来就没有黄字）——hero、顶栏、赛事卡三处统一。新收 EPZ 绿标与 Pulsar 黑标（白底转 alpha；Pulsar 官方标是黑字，深底走 `filter: brightness(0) invert(1)` 反相），赞助商墙凑齐 EVO / Pulsar / 致动 / EPZ 四家真标 + WALLHACK 字标。
+- **波号撞车**：这批先提交为 P142.1，中途另一条线把 `/cup-checkin` 收集页拆掉、占走 P142 与 v35.33.2，改判 P143。
+
+## v35.33.2 — 波 P142：拆 /cup-checkin 收集页（2027-01-01）
+
+PATCH：世界尽头杯 · 战队报名信息收集页退役——队长改站点自注册，不再用收集表帮分发账号。只清界面：路由、页面、css 走人；后端 /api/cup/checkin 四路由、数据、导出全留。
+
+- **前端**：App.tsx 摘 lazyPage + /cup-checkin 与 /cup-checkin/submissions 两条路由；删 CupCheckin.tsx、CupCheckinSubmissions.tsx、checkin.css 三件（.cup-checkin 作用域 css 随页走）。
+- **留**：/api/cup/checkin、/upload、/submissions、/export.csv 四路由与 cup_entries 模型/服务/ handler——历史提交和导出还在，队列查和 CSV 导出走后台或 API。
+- **验证**：tsc 零错 + build 过（156 个 gz，少两个）+ dev 访问 /cup-checkin 只剩 535 字符空壳。
+
 ## v35.37.0 — 波 P136：摆动与烟花换 anime.js + three.js（2026-12-30）
 
 MINOR：用户二轮点名——灯笼要看得见的摇摆、背景要看得见的烟花，且要用框架（threejs / animejs 或同类，自行搜索定夺）。P133 那套「CSS keyframes + 手搓 canvas 2D」技术上都活着，但肉眼等于没做：±8/9° 打在 60px 的灯上只有几个 px 位移，烟花每朵 22-38 粒、无光晕垫底。这波两个引擎全换。
@@ -63,14 +85,6 @@ MINOR：角色素材从异国破晓单人提取升级成三画风融合——《
 - **动效选型**（搜了再定）：灯笼摆 = CSS keyframes（0 KB，transform-only）；烟花 = 自研 canvas 2D（tsParticles 20-100KB / three.js 503KB 只有上千粒子才值）；不引 anime.js / GSAP——motion 已在包里，灯笼错拍用负延迟就够。
 - 素材：6 张新 WebP 共 1.44MB；lantern-string.webp（197KB）退役。
 - 验证：48773 四张截图——幕布用 `document.getAnimations()` 冻结抓取（HOLD 800ms + fade 420ms 比截图往返还快，v3/v4 两连 miss 后 v5 冻结法一次中）；首屏烟花 canvas 探针 lit 7266；窄屏 430px 串 22rem 五盏全挂；tsc 零错 + build 5s。
-
-## v35.33.2 — 波 P142：拆 /cup-checkin 收集页（2027-01-01）
-
-PATCH：世界尽头杯 · 战队报名信息收集页退役——队长改站点自注册，不再用收集表帮分发账号。只清界面：路由、页面、css 走人；后端 /api/cup/checkin 四路由、数据、导出全留。
-
-- **前端**：App.tsx 摘 lazyPage + /cup-checkin 与 /cup-checkin/submissions 两条路由；删 CupCheckin.tsx、CupCheckinSubmissions.tsx、checkin.css 三件（.cup-checkin 作用域 css 随页走）。
-- **留**：/api/cup/checkin、/upload、/submissions、/export.csv 四路由与 cup_entries 模型/服务/ handler——历史提交和导出还在，队列查和 CSV 导出走后台或 API。
-- **验证**：tsc 零错 + build 过（156 个 gz，少两个）+ dev 访问 /cup-checkin 只剩 535 字符空壳。
 
 ## v35.33.1 — 波 P141.3：逐局表 "-" 与总表 0 同义（2026-12-31）
 
