@@ -67,6 +67,7 @@ node tools/version-gate.mjs --tag v36.0.0 --major-ack "赛季翻篇"   # MAJOR �
 | `major-ack` | MAJOR 跳没带 `--major-ack 理由` 就红——**闸 3 的执行体** |
 | `changelog-sync` / `badge-sync` / `spec-head-sync` / `changelog-order` | 三处版本必须等于候选版本，节序严格递减 |
 | `versioning-doc` | 本文档存在且进了 [docs/README.md](README.md) 索引 |
+| `changelog-order` 双主线豁免 | 同一版本号出现两次以上 = 两条版本线重叠过，跳过递减检查（P133-P136 连跳四个 MINOR 到 35.37.0、P137 退回 35.32.3 重数，35.33.x 被 P133 与 P141.2 两方用过）|
 | `cadence-single-source` | SPEC 里「满 9 进 major」「收口时升主版本」两套旧口径必须已收编 |
 | `spec-shape` | SPEC 形状：代码围栏里不许藏散文（波次条目被锚点错位插进 ```bash 块）、§2.1 条目 1..N 连续不黏行 |
 | `tag-fresh` / `migrate-flag` | WARN 级：tag 是否发过、MINOR/MAJOR 的迁移标记提醒 |

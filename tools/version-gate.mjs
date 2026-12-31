@@ -311,12 +311,28 @@ check(
 );
 
 // ⑨ CHANGELOG 节序
+//
+// 双主线豁免（波 P143.1）：P133-P136 那批连跳了四个 MINOR（35.33.0→35.37.0），
+// P137 起版本号退回 35.32.3 重数，于是 35.33.x 这一段被两条线同时用过——
+// v35.33.0 既是 P133 又是 P141.2（retag 后归 P141.2）。节序在重叠处必然断：
+// 六节块（35.37.0→35.33.0）夹在 P142 与 P141.3 之间，两头都是递增。
+// 那不是「新节插错位置」，是历史债。同一个版本号出现两次以上就认重叠，跳过递减。
 {
+  // fmt() 出字符串比——changelogOrder 装的是 parse() 对象，indexOf 走引用永远命中自己
+  const seen = new Set();
+  const dup = changelogOrder.some((v) => {
+    const k = fmt(v);
+    const has = seen.has(k);
+    seen.add(k);
+    return has;
+  });
   let bad = null;
-  for (let i = 1; i < changelogOrder.length; i++) {
-    if (cmp(changelogOrder[i - 1], changelogOrder[i]) <= 0) {
-      bad = `v${fmt(changelogOrder[i - 1])} 下面接了 v${fmt(changelogOrder[i])}`;
-      break;
+  if (!dup) {
+    for (let i = 1; i < changelogOrder.length; i++) {
+      if (cmp(changelogOrder[i - 1], changelogOrder[i]) <= 0) {
+        bad = `v${fmt(changelogOrder[i - 1])} 下面接了 v${fmt(changelogOrder[i])}`;
+        break;
+      }
     }
   }
   check(
@@ -324,7 +340,7 @@ check(
     "CHANGELOG 节序递减",
     "fail",
     !bad,
-    bad || `${changelogOrder.length} 节全递减`,
+    bad || (dup ? `${changelogOrder.length} 节 · 双主线重叠，跳过递减` : `${changelogOrder.length} 节全递减`),
     "新版本节插在最上面——旧的别被新条目压到下面去。",
   );
 }
