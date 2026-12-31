@@ -27,9 +27,10 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# 只读仓库内容即可，不需要写权限
+# 只读仓库内容 + 读 GHCR 包（api-e2e 拉私仓镜像）
 permissions:
   contents: read
+  packages: read
 
 env:
   # 后端纯静态编译，避免 CGO 依赖系统库
@@ -118,6 +119,13 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: "22"
+
+      - name: 登录 GHCR（拉私仓 :latest 镜像）
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: 起全栈（冷门端口，避免与本机冲突）
         env:
