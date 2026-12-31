@@ -396,49 +396,137 @@
 }
 
 /* ============================== 4. 锚点导航 ============================== */
+/* 波 P143.1 重做：原来是一条 1120 药丸，7 个链接只占左半，右边 400px 空着。
+   现在宽度跟内容区对齐（1340），每项 flex:1 均分 + 竖线分隔，右端补一块
+   「02 / 07」进度。窄屏才回落到横向滚动。 */
 .worlds-edge .toc {
   position: sticky;
   top: 64px;
   z-index: 20;
+  display: flex;
+  align-items: stretch;
+  inline-size: min(92%, 1340px);
   margin: 0 auto clamp(1.6rem, 3vw, 2.6rem);
-  inline-size: min(94%, 1120px);
   border: 1px solid var(--line-soft);
-  border-radius: 999px;
-  background: #061a2cf2;
+  border-radius: 12px;
+  background: #061a2cf7;
   backdrop-filter: blur(10px);
-  box-shadow: 0 12px 30px -18px #000000e6;
+  box-shadow: 0 14px 32px -20px #000000e6;
+  overflow: clip;
 }
 .worlds-edge .toc ul {
   display: flex;
-  gap: 0.2rem;
+  flex: 1 1 auto;
+  min-inline-size: 0;
   margin: 0;
-  padding: 0.35rem;
+  padding: 0;
   list-style: none;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
-.worlds-edge .toc ul::-webkit-scrollbar {
-  display: none;
+.worlds-edge .toc li {
+  display: flex;
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+.worlds-edge .toc li + li {
+  border-inline-start: 1px solid #2b5c8f80;
 }
 .worlds-edge .toc a {
-  display: block;
-  padding: 0.45em 1em;
-  border-radius: 999px;
-  border: 1px solid transparent;
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-block-size: 50px;
+  padding: 0.5em 0.6em;
   color: var(--muted);
   font: var(--display);
   font-size: 0.92rem;
   letter-spacing: 0.05em;
   white-space: nowrap;
+  transition:
+    background-color 0.18s,
+    color 0.18s;
 }
+.worlds-edge .toc-no {
+  font:
+    900 0.78rem/1 Impact,
+    "Alibaba PuHuiTi", sans-serif;
+  letter-spacing: 0;
+  color: #6f93b5;
+}
+/* 当前章：底色 + 顶边一道金 + 编号点亮，三个线索不只靠颜色 */
 .worlds-edge .toc a[aria-current="true"] {
-  border-color: var(--line);
-  background: #10385f;
+  background: linear-gradient(180deg, #14406b, #0d2c4d);
   color: var(--gold);
+}
+.worlds-edge .toc a[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  block-size: 2px;
+  background: var(--gold);
+}
+.worlds-edge .toc a[aria-current="true"] .toc-no {
+  color: var(--gold-hi);
 }
 @media (hover: hover) {
   .worlds-edge .toc a:hover {
+    background: #10385f;
     color: var(--ice-hi);
+  }
+  .worlds-edge .toc a:hover .toc-no {
+    color: var(--ice);
+  }
+}
+/* 右端进度块 */
+.worlds-edge .toc-now {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  flex: none;
+  inline-size: 96px;
+  margin: 0;
+  border-inline-start: 1px solid #c99a3c80;
+  background: #04121fcc;
+  color: var(--muted);
+  font:
+    900 0.86rem/1 Impact,
+    "Alibaba PuHuiTi", sans-serif;
+  letter-spacing: 0.06em;
+}
+.worlds-edge .toc-now b {
+  color: var(--gold);
+  font-size: 1.2rem;
+}
+.worlds-edge .toc-now i {
+  color: #4c7093;
+  font-style: normal;
+}
+/* 窄屏：塞不下就横滚，进度块让位 */
+@media (max-width: 900px) {
+  .worlds-edge .toc {
+    top: 56px;
+    inline-size: 96%;
+    border-radius: 10px;
+  }
+  .worlds-edge .toc-now {
+    display: none;
+  }
+  .worlds-edge .toc ul {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .worlds-edge .toc ul::-webkit-scrollbar {
+    display: none;
+  }
+  .worlds-edge .toc li {
+    flex: none;
+  }
+  .worlds-edge .toc a {
+    min-block-size: 44px;
+    padding: 0.4em 0.95em;
   }
 }
 
@@ -1832,10 +1920,6 @@
 
 /* ============================== 14. 窄屏 ============================== */
 @media (max-width: 860px) {
-  .worlds-edge .toc {
-    top: 56px;
-    inline-size: 96%;
-  }
   .worlds-edge .wrap {
     inline-size: 94%;
   }

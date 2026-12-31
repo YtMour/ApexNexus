@@ -61,7 +61,7 @@ const AMMO = {
   badge: ammoBadge,
 } as const;
 const CREW_ICON = { flag: Flag, mic: Mic, video: Video } as const;
-const SECTION_IDS = cupSections.map((s) => s.id);
+const SECTION_IDS: string[] = cupSections.map((s) => s.id);
 
 // 示例名单：报名状态只存在当前页面，不写账号也不写赛事接口。
 const demoTeams = [
@@ -549,11 +549,20 @@ export default function WorldsEdgeCup() {
           {cupSections.map((s) => (
             <li key={s.id}>
               <a href={`#${s.id}`} aria-current={active === s.id ? "true" : undefined}>
+                <span className="toc-no" aria-hidden>
+                  {s.no}
+                </span>
                 {s.label}
               </a>
             </li>
           ))}
         </ul>
+        {/* 右端进度：填满原来那段空白，顺带告诉读者读到第几章 */}
+        <p className="toc-now" aria-hidden>
+          <b>{cupSections[SECTION_IDS.indexOf(active)]?.no ?? "01"}</b>
+          <i>/</i>
+          {String(cupSections.length).padStart(2, "0")}
+        </p>
       </nav>
 
       <div className="wrap">
@@ -592,11 +601,17 @@ export default function WorldsEdgeCup() {
                 <img src={ammoBadge} alt="" width={320} height={320} loading="lazy" />
                 <div>
                   <h3>我的比赛</h3>
+                  {/* 演示态的进度文案必须走 CUP_DEMO 三元：applied 是运行时 state，
+                      Rollup 折不动那个三元，「模拟报名已提交」会整句留在生产包。 */}
                   <div id="progress" aria-live="polite">
-                    {applied ? applied.name + " · 模拟报名已提交，等待审核。" : "报名后可在这里查看进度。"}
+                    {CUP_DEMO
+                      ? applied
+                        ? `${applied.name} · 模拟报名已提交，等待审核。`
+                        : "在上方选一支战队，核对名单后提交。"
+                      : "报名后可在这里查看进度。"}
                   </div>
                 </div>
-                {applied && (
+                {CUP_DEMO && applied && (
                   <button className="btn" id="reset" type="button" onClick={() => setApplied(undefined)}>
                     重置演示
                   </button>

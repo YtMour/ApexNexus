@@ -230,11 +230,11 @@ export const cupGifts = [
 
 /** 页内锚点导航。 */
 export const cupSections = [
-  { id: "facts", label: "赛事速览" },
-  { id: "stages", label: "赛制日程" },
-  { id: "prize", label: "奖金奖品" },
-  { id: "rules", label: "参赛须知" },
-  { id: "crew", label: "赛事阵容" },
-  { id: "signup", label: "战队报名" },
-  { id: "teams", label: "参赛名单" },
+  { no: "01", id: "facts", label: "赛事速览" },
+  { no: "02", id: "stages", label: "赛制日程" },
+  { no: "03", id: "prize", label: "奖金奖品" },
+  { no: "04", id: "rules", label: "参赛须知" },
+  { no: "05", id: "crew", label: "赛事阵容" },
+  { no: "06", id: "signup", label: "战队报名" },
+  { no: "07", id: "teams", label: "参赛名单" },
 ] as const;

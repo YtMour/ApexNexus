@@ -63,3 +63,11 @@ frontend/shots/out/
 
 # 波 P129.5：prod 部署凭据（tools/deploy-prod.mjs）
 .deploy-prod.env
+
+# 杯赛界面验收截图（波 P143）
+shots-cup/
+shots-cup-checkin-*.png
+
+# 名单导入演练的临时账（波 P143.1 排查）
+/import*.json
+/tid*.txt
