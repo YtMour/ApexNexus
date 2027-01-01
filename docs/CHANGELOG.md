@@ -1,5 +1,18 @@
 # ApexNexus 更新记录
 
+## v35.35.2 — 波 P145.5.2：系列赛事的五个枚举坑（2027-01-01）
+
+用测试账号在线上把第一届整条系列建出来，一路撞过去五个 400，全是 payload 的形状问题：
+
+- **`startsAt` 不带时区**：`buildCreateDefaults()` 给的是 `toLocalInput()` 的 `"2027-01-08T19:30"`。Go 的 `time.Time` 走 RFC3339，`bindJSON` 直接失败 —— 弹「请求格式不正确」，还没进业务校验。补 `iso()`。
+- **`teamSize: 4`**：`normalizeTournamentTeamSize` 打回「每队人数固定为 3 人」。3 + 1 人制里替补不占 teamSize。
+- **`maxTeams: 320`**：`normalizeTournamentMaxTeams` 卡 2-20。那个 20 是**单房**容量 —— 大逃杀一张图 20 队。按模式分档：大逃杀 400（母赛事挂整届报名池）、娱乐 4、竞技场 2 不变。
+- **`totalMatches: 25`**：上限 1-20，海选每房 6 局。
+- **`landingMode: "drop"` / `landingOrder: "random"`**：两个都是枚举 —— `ship` / `random` / `draft` 与 `straight` / `snake` / `balanced` / `elo`。`buildCreateDefaults()` 的 `landing` 是 `DEFAULT_LANDING` **对象**，展开之后里面五个字段还嵌着，得摊平。
+
+- **系列赛事生成**：一届杯赛 27 条 tournament —— 母赛事 1（320 队报名池）+ 海选 4 天 × 4 房 = 16 + 复赛 4 + 胜败分组 2 + 胜者组 / 败者首轮 / 败者次轮 3 + 决赛 1。每条带 `series: worlds-edge` 与可读 `stage`，全部 `reviewRequired: true` 走 `/admin/tournaments/teams` 那道战队与队员审核。`planSeries()` 按 `CupFormat` 推，赛制页签底部一个「生成系列赛事」按钮逐条 POST，失败不中断。
+- **母赛事去掉预填**：`NewCupForm` 回到空表单。
+
 ## v35.35.1 — 波 P145.5.1：maxTeams 的两个测试跟上（2027-01-01）
 
 `TestTournamentMaxTeamsLimits` 的「21 队」用例断言 400，`TestNormalizeApplicationMaxTeams` 断言 21 被拒 —— 波 P145 把大逃杀的上限放到 400 之后两条都红。改成：大逃杀 400 通过、401 拒；娱乐与竞技场的上限写清是**模式本身**（20 队排不进 4 队混战，更排不进 2 队 3v3）；办赛申请跟着大逃杀口径，补一条 320 通过。
