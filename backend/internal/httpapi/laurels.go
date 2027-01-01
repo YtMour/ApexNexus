@@ -12,12 +12,12 @@ func (h *playerHandler) laurels(c *gin.Context) {
 	if !ok {
 		return
 	}
-	items, err := h.svc.PlayerLaurels(id)
+	awards, err := h.svc.PlayerLaurels(id)
 	if err != nil {
 		respondError(c, err)
 		return
 	}
-	respondOK(c, http.StatusOK, gin.H{"items": items})
+	respondOK(c, http.StatusOK, awards)
 }
 
 func (h *playerHandler) laurelReview(c *gin.Context) {

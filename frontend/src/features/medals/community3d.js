@@ -370,7 +370,481 @@ function buildGeometry(kind) {
       }
     }
   }
+  // 逐日金翼。正面为金鹰与日轮，背面为 Evo Cup 奖杯和赛点制冠军铭牌。
+  function sunbird() {
+    const gold = "f2ac4f",
+      honey = "ffd477",
+      light = "fff1b6",
+      copper = "c17030",
+      bronze = "834320",
+      white = "f7ffff";
+    const side = (s, p) => p.map(([x, y]) => [s * x, y]);
+    function facet(p, z, h, tip, colors, metal = copper, b = 0.48) {
+      plate(p, z, h, b, metal);
+      peak(p, h - 0.01, tip, colors);
+    }
+    function insignia(scale, y0, z, body, accent) {
+      // Evo Cup 原版奖杯标志
+      const mark = [
+        [
+          [280.2, 648.4],
+          [280.2, 539.3],
+          [464.3, 539.3],
+          [464.3, 300.6],
+          [559.7, 355.2],
+          [559.7, 539.3],
+          [648.4, 539.3],
+          [648.4, 382.5],
+          [743.8, 437],
+          [743.8, 648.4],
+        ],
+        [
+          [280.2, 539.3],
+          [280.2, 212],
+          [375.6, 266.5],
+          [375.6, 539.3],
+        ],
+        [
+          [464.3, 645],
+          [559.7, 645],
+          [559.7, 726.8],
+          [464.3, 726.8],
+        ],
+        [
+          [382.5, 723.4],
+          [641.5, 723.4],
+          [692.2, 812],
+          [331.8, 812],
+        ],
+      ];
+      mark.forEach((p, i) =>
+        plate(
+          p.map(([x, y]) => [(x - 512) * scale, (512 - y) * scale + y0]),
+          z,
+          z + 3.5,
+          0.31,
+          i === 1 ? accent : body,
+        ),
+      );
+    }
+
+    const turquoise = "1edad3g",
+      mint = "6bfadbg",
+      jade = "00ad93g",
+      azur = "007679g",
+      kelp = "004451e",
+      pine = "062c31m",
+      blackjade = "061b21m",
+      sand = "ffd782",
+      topaz = "ff950eg",
+      ivory = "ffffe7",
+      bronzig = "ae6327";
+    const lagoon = [mint, turquoise, "00957bg", "007677g", "09ccb4g", "267375g", "c0ffe9g", "07bc93g"];
+    // 日轮在双翼之间升起
+    disk(37.5, -4.8, 8, 0.87, copper, 0, 48, 112);
+    for (const back of [false, true]) {
+      reverse = back;
+      ring(37.3, 34.5, 4, 9, 0.53, light, 0, 48);
+      disk(34.4, 4, 8, 0.56, bronze, 0, 48);
+      rays(0, 48, 42, 4, 33.8, 8, topaz, "ffce4ag");
+      disk(23.7, 9.5, 11, 0.42, honey, 0, 48);
+      ring(23.5, 22.1, 10, 11.64, 0.26, light, 0, 48);
+      disk(21.5, 10, 11.5, 0.34, back ? blackjade : topaz, 0, 48);
+      if (!back) {
+        for (let j = 0; j < 6; j++) {
+          const y = j * 3.65,
+            w = 2 * Math.sqrt(21.3 ** 2 - (y + 0.9) ** 2);
+          bar(0, 48 + y, w, 2.15 - 0.2 * j, 11.45, 11.93, j < 4 ? "ffe998g" : "ffdf62g", 0.06);
+        }
+      }
+      for (let i = -5; i <= 5; i++) {
+        const a = i * 15 * R;
+        const p = X(
+          [
+            [0, i === 0 ? 54 : i % 2 ? 43 : 48],
+            [3.5, 37],
+            [0, 33],
+            [-3.5, 37],
+          ],
+          1,
+          0,
+          48,
+          -a,
+        );
+        facet(p, -0.5, 4.2, [40 * sin(a), 48 + 40 * cos(a), 8.3], [light, gold, copper, honey], gold, 0.35);
+      }
+    }
+    reverse = false;
+    const shield = mir([
+      [0, 32],
+      [58, 9],
+      [44, -33],
+      [0, -80],
+    ]);
+    const tail = mir([
+      [0, -18],
+      [23, -49],
+      [0, -98],
+    ]);
+    plate(shield, -6.8, 8, 0.95, bronze);
+    plate(shield, 7, 9, 0.42, pine);
+    plate(tail, -6, 11, 0.81, gold);
+    const feathers = [
+      [
+        [
+          [12, 5],
+          [57, 56],
+          [97, 79],
+          [78, 37],
+          [36, 9],
+        ],
+        [57, 38],
+      ],
+      [
+        [
+          [16, -6],
+          [68, 31],
+          [101, 43],
+          [80, 12],
+          [43, -7],
+        ],
+        [64, 13],
+      ],
+      [
+        [
+          [19, -18],
+          [65, 6],
+          [96, 12],
+          [75, -13],
+          [43, -25],
+        ],
+        [63, -9],
+      ],
+      [
+        [
+          [17, -29],
+          [55, -17],
+          [84, -15],
+          [63, -37],
+          [35, -44],
+        ],
+        [52, -29],
+      ],
+      [
+        [
+          [14, -39],
+          [41, -36],
+          [64, -42],
+          [41, -55],
+          [20, -61],
+        ],
+        [36, -47],
+      ],
+    ];
+    for (const s of LR) {
+      const S = (p) => side(s, p);
+      const tailSide = S([
+        [11, -22],
+        [39, -42],
+        [35, -69],
+        [10, -50],
+      ]);
+      facet(tailSide, -4, 10, [s * 29, -47, 15], [gold, light, copper, gold], gold);
+      facet(
+        S([
+          [10, -27],
+          [37, -44],
+          [34, -64],
+          [11, -49],
+        ]),
+        9.5,
+        12,
+        [s * 26, -46, 14.5],
+        [mint, jade, kelp, azur],
+        bronze,
+      );
+      for (let i = 0; i < feathers.length; i++) {
+        const [p, pt] = feathers[i],
+          z = 10 + i * 0.72,
+          top = [s * pt[0], pt[1], z + 6.8];
+        const outline = S(p);
+        plate(outline, -5.2, 7, 0.98, bronzig);
+        facet(outline, 6, z, top, [gold, light, honey, bronzig, copper], gold, 0.45);
+        const inlay = p.map(([x, y], j) => [
+          s * (pt[0] + (x - pt[0]) * (j === 2 ? 0.82 : 0.86)),
+          pt[1] + (y - pt[1]) * (j === 2 ? 0.82 : 0.8),
+        ]);
+        facet(
+          inlay,
+          z - 0.1,
+          z + 1.6,
+          [s * pt[0], pt[1], z + 7.9],
+          i === 0
+            ? [light, ivory, gold, copper, bronze]
+            : i % 2
+              ? [jade, mint, azur, kelp, azur]
+              : [turquoise, mint, jade, azur, kelp],
+          i ? "035958e" : copper,
+          0.27,
+        );
+        reverse = true;
+        facet(outline, 4.6, 6.4, [s * pt[0], pt[1], 9], [gold, honey, copper, bronze, copper], gold, 0.45);
+        const inset = p.map(([x, y]) => [s * (pt[0] + (x - pt[0]) * 0.78), pt[1] + (y - pt[1]) * 0.77]);
+        facet(inset, 6, 7.1, [s * pt[0], pt[1], 9.85], [pine, kelp, pine, blackjade, pine], bronze, 0.24);
+        reverse = false;
+      }
+      const inner = [
+        [
+          [
+            [5, 0],
+            [41, 40],
+            [68, 54],
+            [48, 23],
+            [20, -3],
+          ],
+          [36, 20],
+        ],
+        [
+          [
+            [7, -12],
+            [36, 17],
+            [67, 31],
+            [47, 5],
+            [24, -14],
+          ],
+          [34, 3],
+        ],
+        [
+          [
+            [8, -24],
+            [34, 1],
+            [62, 10],
+            [43, -13],
+            [18, -29],
+          ],
+          [31, -11],
+        ],
+        [
+          [
+            [6, -39],
+            [30, -17],
+            [52, -11],
+            [32, -34],
+            [12, -47],
+          ],
+          [25, -27],
+        ],
+      ];
+      for (const [i, [p, pt]] of inner.entries()) {
+        const h = 15 + i;
+        plate(S(p), 9, h + 0.5, 0.72, blackjade);
+        facet(S(p), h, h + 1.3, [s * pt[0], pt[1], h + 6], [light, ivory, sand, copper, gold], gold, 0.26);
+      }
+    }
+    facet(
+      mir([
+        [0, -26],
+        [18, -53],
+        [0, -92],
+      ]),
+      10,
+      15,
+      [0, -54, 23],
+      [turquoise, kelp, jade, mint],
+      pine,
+      0.45,
+    );
+    facet(
+      mir([
+        [0, -38],
+        [9, -55],
+        [0, -80],
+      ]),
+      13,
+      19,
+      [0, -59, 22],
+      [light, copper, gold, ivory],
+      gold,
+    );
+    const torso = mir([
+      [0, 26],
+      [33, 9],
+      [21, -26],
+      [0, -59],
+    ]);
+    plate(torso, 12, 22, 0.96, bronze);
+    plate(torso, 21, 23, 0.51, blackjade);
+    for (const s of LR) {
+      const S = (p) => side(s, p);
+      facet(
+        S([
+          [0, -17],
+          [28, 2],
+          [20, -27],
+          [0, -55],
+        ]),
+        21,
+        23.5,
+        [s * 11, -25, 29],
+        [gold, honey, copper, bronze],
+        gold,
+      );
+      facet(
+        S([
+          [0, 21],
+          [32, 13],
+          [24, -9],
+          [0, -32],
+        ]),
+        22,
+        25,
+        [s * 16, 0, 30],
+        [light, honey, gold, copper],
+        gold,
+      );
+    }
+    // 白羽、侧首、鹰喙
+    const neck = [
+      [-26, 33],
+      [-8, 46],
+      [9, 46],
+      [20, 37],
+      [11, 24],
+      [12, 15],
+      [22, 5],
+      [0, -11],
+      [-30, 8],
+      [-17, 26],
+    ];
+    plate(neck, 15, 26, 1, bronze);
+    facet(neck, 25, 28, [0, 27, 35], [ivory, white, light, gold, copper, light, honey, gold, sand, white], light);
+    facet(
+      [
+        [-27, 8],
+        [-12, 27],
+        [11, 32],
+        [5, 15],
+        [15, 8],
+        [0, -7],
+      ],
+      27,
+      30.3,
+      [-8, 13, 35.6],
+      [white, ivory, honey, light, ivory, light],
+      light,
+    );
+    facet(
+      [
+        [-24, 32],
+        [-6, 46],
+        [10, 46],
+        [22, 36],
+        [9, 30],
+        [-6, 31],
+      ],
+      27,
+      30,
+      [-1, 39, 35],
+      [light, white, ivory, sand, bronzig, light],
+      light,
+    );
+    plate(
+      [
+        [-7, 37],
+        [15, 38],
+        [21, 35],
+        [6, 28],
+      ],
+      30,
+      35.5,
+      0.23,
+      blackjade,
+    );
+    facet(
+      [
+        [2, 35],
+        [13, 36],
+        [8, 32],
+        [5, 32],
+      ],
+      35,
+      36,
+      [7, 34, 37],
+      [ivory, white, topaz, honey],
+      topaz,
+      0.14,
+    );
+    plate(
+      [
+        [9, 28],
+        [26, 25],
+        [19, 14],
+        [10, 13],
+      ],
+      8.5,
+      22,
+      0.28,
+      blackjade,
+    );
+    facet(
+      [
+        [17, 36],
+        [31, 30],
+        [32, 19],
+        [25, 24],
+        [8, 25],
+      ],
+      24,
+      32,
+      [22, 29, 37],
+      [honey, gold, copper, bronze, topaz],
+      gold,
+    );
+    // 鸟胸的绿松石
+    facet(
+      mir([
+        [0, 1],
+        [17, -16],
+        [0, -43],
+      ]),
+      24,
+      30.1,
+      [0, -19, 30.8],
+      [light, gold, copper, honey],
+      honey,
+      0.51,
+    );
+    jewel(0, -18, 11.2, 17.5, 31, 5.3, lagoon, 6, blackjade);
+    reverse = true;
+    plate(shield, 6, 10, 0.42, gold);
+    plate(X(shield, 0.93), 9, 11, 0.3, blackjade);
+    plate(X(shield, 0.86), 10, 12, 0.36, kelp);
+    plate(X(shield, 0.84), 11, 12.6, 0.2, blackjade);
+    insignia(0.046, 48, 11.4, honey, mint);
+    for (const s of LR) {
+      const S = (p) => side(s, p);
+      facet(
+        S([
+          [0, -64],
+          [15, -54],
+          [0, -96],
+        ]),
+        5.5,
+        7,
+        [s * 6, -69, 10],
+        [gold, copper, honey],
+        gold,
+        0.45,
+      );
+    }
+    word("EVO CUP", 54, 6, 12.4, light, 1.5, 0.09, 0, 0.22);
+    bar(0, -2, 68, 0.61, 12.4, 13.5, gold);
+    word("MATCH POINT", 69, -10, 12.45, sand, 1.65, 0.09, 0, 0.18);
+    word("CHAMPION", 56, -21, 12.45, light, 1.65, 0.09, 0, 0.2);
+    jewel(0, -43, 7.4, 11.5, 12.55, 4.2, lagoon, 4, gold);
+  }
   if (kind === "green") ticketBadge();
+  else if (kind === "sunbird") sunbird();
   else nova();
   return out;
 }
@@ -395,6 +869,7 @@ precision highp float;
 varying vec3 vP,vN,vV;
 varying vec4 finish;
 uniform sampler2D frontZ,backZ;
+uniform float backGain;
 uniform float mode;
 float bell(float s,float k){s/=k;return exp(-s*s);}
 float noise(vec2 p){
@@ -441,6 +916,7 @@ void main(){
  }
  float shade=above(vec2(-2.,3.5),z)*.14+above(vec2(-3.5,6.),z)*.1;
  C*=1.-min(.68,occ*.67+shade);
+ if(vP.z < -8.6 && f > .5) C*=backGain;
  gl_FragColor=vec4(C,1.);
 }`;
 function pack(model) {
@@ -547,7 +1023,8 @@ export function createCommunityRenderer(canvas, kind) {
       g.copyTexImage2D(g.TEXTURE_2D, 0, g.RGBA, 0, 0, 768, 768, 0);
     }
     g.uniform1f(mode, 0);
-    g.uniform1f(uniform("size"), kind === "green" ? 116 : 113);
+    g.uniform1f(uniform("backGain"), kind === "sunbird" ? 1.14 : 1);
+    g.uniform1f(uniform("size"), kind === "green" ? 116 : kind === "sunbird" ? 111 : 113);
     return {
       draw(yaw, tilt) {
         const size = Math.round(Math.min(1420, canvas.clientWidth * Math.min(2.25, window.devicePixelRatio + 0.3)));

@@ -12,10 +12,12 @@ const laurelRounds = 6
 type laurelResult struct {
 	TournamentID    string
 	TournamentTitle string
+	Format          model.Format
 	TeamID          string
 	TeamName        string
 	AwardedAt       time.Time
 	Participants    map[string]bool
+	Locked          bool
 }
 
 type laurelRound struct {
@@ -30,13 +32,20 @@ type laurelRound struct {
 }
 
 // laurelResults 按批读取赛果、出场记录和当前账号绑定，导入撤销或重新绑定后不沿用过期的授予结果。
-// userID 只缩小候选赛事范围。人工调整由调用方按赛事、冠军队和选手合并。
+// 选手展柜同时展示逐日金翼，后台桂冠复核只处理官方六局积分赛。
 func (s *Service) laurelResults(tournamentID, userID string) ([]laurelResult, error) {
-	var events []model.Tournament
+	var events []struct {
+		model.Tournament
+		Locked bool
+	}
+	formats := s.DB.Where("kind = ? AND mode = ? AND format = ? AND total_matches = ?",
+		model.KindOfficial, model.ModeBattleRoyale, model.FormatPoints, laurelRounds)
+	if userID != "" {
+		formats = formats.Or("format = ?", model.FormatMatchPoint)
+	}
 	q := s.DB.Model(&model.Tournament{}).
-		Select("id, title, starts_at, champion_team_id, kills_cap_per_match, custom_points").
-		Where("kind = ? AND status = ? AND mode = ? AND format = ? AND total_matches = ?",
-			model.KindOfficial, model.TStatusFinished, model.ModeBattleRoyale, model.FormatPoints, laurelRounds)
+		Select("id, title, starts_at, format, match_point_threshold, champion_team_id, kills_cap_per_match, custom_points, access_password <> '' AS locked").
+		Where("status = ?", model.TStatusFinished).Where(formats)
 	if tournamentID != "" {
 		q = q.Where("id = ?", tournamentID)
 	}
@@ -60,7 +69,7 @@ func (s *Service) laurelResults(tournamentID, userID string) ([]laurelResult, er
 		ids = append(ids, event.ID)
 	}
 
-	// 和 ComputeStandings 使用相同的已确认战队与逐局名次，额外核实六局都已完成。
+	// 和 ComputeStandings 使用相同的已确认战队与逐局名次。
 	var rounds []laurelRound
 	if err := s.DB.Table("matches m").
 		Select("m.tournament_id, m.id AS match_id, m.match_number, m.finished_at, t.id AS team_id, t.name AS team_name, mr.placement, mr.kills").
@@ -113,7 +122,8 @@ func (s *Service) laurelResults(tournamentID, userID string) ([]laurelResult, er
 
 	results := make([]laurelResult, 0, len(events))
 	for _, event := range events {
-		if result, ok := laurelWinner(event, byEvent[event.ID], imported[event.ID], bindings, byMatch); ok {
+		if result, ok := laurelWinner(event.Tournament, byEvent[event.ID], imported[event.ID], bindings, byMatch); ok {
+			result.Locked = event.Locked
 			results = append(results, result)
 		}
 	}
@@ -121,22 +131,23 @@ func (s *Service) laurelResults(tournamentID, userID string) ([]laurelResult, er
 }
 
 func laurelWinner(event model.Tournament, rounds []laurelRound, imp *model.OverstatImport, bindings map[string]string, picks map[string][]model.MatchLegendPick) (laurelResult, bool) {
-	var gameIDs [laurelRounds]string
+	matchPoint := event.Format == model.FormatMatchPoint
+	games := make(map[int]laurelRound)
 	var finished time.Time
 	var histories []scoring.TeamHistory
 	index := map[string]int{}
 	for _, r := range rounds {
 		n := r.MatchNumber
-		if n < 1 || n > laurelRounds {
+		if n < 1 || (!matchPoint && n > laurelRounds) {
 			return laurelResult{}, false
 		}
 		if r.TeamID == "" || r.Placement < 1 || r.Placement > 20 {
 			continue
 		}
-		if id := gameIDs[n-1]; id != "" && id != r.MatchID {
+		if game, ok := games[n]; ok && game.MatchID != r.MatchID {
 			return laurelResult{}, false
 		}
-		gameIDs[n-1] = r.MatchID
+		games[n] = r
 		if r.FinishedAt != nil && r.FinishedAt.After(finished) {
 			finished = *r.FinishedAt
 		}
@@ -148,13 +159,26 @@ func laurelWinner(event model.Tournament, rounds []laurelRound, imp *model.Overs
 		}
 		histories[i].Matches = append(histories[i].Matches, scoring.TeamMatch{MatchNumber: n, Placement: r.Placement, Kills: r.Kills})
 	}
-	// RoundsPlayed 表示最大局号，缺一局但有第六局时不能靠它判断。
-	for _, id := range gameIDs {
-		if id == "" {
+	// 赛点制以实际局数计算。保留积分榜的定冠冻结，后续收工局不追加获奖选手。
+	opts := scoring.Options{Rules: tournamentRules(&event), Format: scoring.FormatPoints, MaxMatches: laurelRounds}
+	if matchPoint {
+		opts.Format = scoring.FormatMatchPoint
+		opts.MaxMatches = 0
+		opts.MatchPointThreshold = event.MatchPointThreshold
+	} else if len(games) != laurelRounds {
+		return laurelResult{}, false
+	}
+	ranking := scoring.Compute(histories, opts)
+	if matchPoint {
+		// 手动结束或导入结算可能把总分第一记为冠军，不能据此跳过赛点判定。
+		if ranking.ChampionID == "" {
 			return laurelResult{}, false
 		}
+		finished = event.StartsAt
+		if end := games[ranking.RoundsPlayed].FinishedAt; end != nil {
+			finished = *end
+		}
 	}
-	ranking := scoring.Compute(histories, scoring.Options{Rules: tournamentRules(&event), Format: scoring.FormatPoints, MaxMatches: laurelRounds})
 	first := ranking.Rows[0]
 	if event.ChampionTeamID != "" && event.ChampionTeamID != first.TeamID {
 		return laurelResult{}, false
@@ -162,12 +186,18 @@ func laurelWinner(event model.Tournament, rounds []laurelRound, imp *model.Overs
 	if finished.IsZero() {
 		finished = event.StartsAt
 	}
-	winner := laurelResult{event.ID, event.Title, first.TeamID, first.Name, finished, map[string]bool{}}
+	winner := laurelResult{
+		TournamentID: event.ID, TournamentTitle: event.Title, Format: event.Format,
+		TeamID: first.TeamID, TeamName: first.Name, AwardedAt: finished, Participants: map[string]bool{},
+	}
 
 	if imp != nil {
-		// 对齐 afterOverstatChange：导入榜首与站内榜首必须一致。按账号绑定认人，不按昵称认人。
+		// 赛点冠军可以不是 Overstat 总分第一，导入数据要覆盖到夺冠局。
 		data := imp.Data
-		if !imp.Final || data == nil || data.Played != laurelRounds || len(data.Teams) == 0 || imp.Teams[data.Teams[0].Name] != first.TeamID {
+		if !imp.Final || data == nil || data.Played < ranking.RoundsPlayed || len(data.Teams) == 0 {
+			return laurelResult{}, false
+		}
+		if !matchPoint && (data.Played != laurelRounds || imp.Teams[data.Teams[0].Name] != first.TeamID) {
 			return laurelResult{}, false
 		}
 		// 导入会把逐局结束时间写成导入时间，重导后仍应使用比赛日期。
@@ -175,10 +205,17 @@ func laurelWinner(event model.Tournament, rounds []laurelRound, imp *model.Overs
 			winner.AwardedAt = imp.PlayedAt
 		}
 		if len(data.Games) > 0 {
-			if len(data.Games) != laurelRounds {
+			if len(data.Games) != data.Played {
 				return laurelResult{}, false
 			}
+			played := make(map[int]bool, len(first.Matches))
+			for _, m := range first.Matches {
+				played[m.MatchNumber] = true
+			}
 			for _, game := range data.Games {
+				if matchPoint && !played[game.Number] {
+					continue
+				}
 				for _, p := range game.Players {
 					if uid := bindings[p.ID]; uid != "" && imp.Teams[p.Team] == first.TeamID {
 						winner.Participants[uid] = true
@@ -186,8 +223,10 @@ func laurelWinner(event model.Tournament, rounds []laurelRound, imp *model.Overs
 				}
 			}
 		} else {
+			// 只有总表时，出场次数超过收工局数才可确认选手在定冠前或定冠局上过场。
+			afterChampion := data.Played - ranking.RoundsPlayed
 			for _, p := range data.Players {
-				if uid := bindings[p.ID]; uid != "" && p.Games > 0 && imp.Teams[p.Team] == first.TeamID {
+				if uid := bindings[p.ID]; uid != "" && p.Games > afterChampion && imp.Teams[p.Team] == first.TeamID {
 					winner.Participants[uid] = true
 				}
 			}
@@ -195,7 +234,7 @@ func laurelWinner(event model.Tournament, rounds []laurelRound, imp *model.Overs
 	} else {
 		// 手动录分只认该队有成绩的一局中裁判记录的选手，不能从报名阵容或现队籍推断。
 		for _, game := range first.Matches {
-			for _, p := range picks[gameIDs[game.MatchNumber-1]] {
+			for _, p := range picks[games[game.MatchNumber].MatchID] {
 				if p.TournamentID == event.ID && p.TeamID == first.TeamID && p.UserID != "" {
 					winner.Participants[p.UserID] = true
 				}

@@ -11,8 +11,9 @@ import {
 
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { laurelDate, laurelKey, type Laurel } from "./laurel";
+import { laurelDate, laurelKey, type Laurel, type PlayerLaurels } from "./laurel";
 import laurelImage from "./laurel.webp";
+import sunbirdImage from "./sunbird.webp";
 import styles from "./AstraMedal.module.css";
 import { metalKey, type MetalAward } from "./metal";
 import medalImage from "./astra.webp";
@@ -23,9 +24,20 @@ import mvpImage from "./B1.webp";
 
 type Renderer = ReturnType<typeof createAstraRenderer>;
 
-type Award = MetalAward | { status: "laurel"; wins: Laurel[] } | { status: CommunityKind; awardedAt: string };
+type Award =
+  | MetalAward
+  | { status: "laurel"; wins: Laurel[] }
+  | { status: "sunbird"; wins: Laurel[]; hidden: number }
+  | { status: CommunityKind; awardedAt: string };
 const details = {
-  laurel: { name: "桂冠", series: "REGULAR SERIES", image: laurelImage },
+  laurel: {
+    name: "桂冠", series: "REGULAR SERIES", image: laurelImage,
+    description: "授予 EVO CUP 六局常规赛总分第一战队的出场选手。",
+  },
+  sunbird: {
+    name: "逐日金翼", series: "MATCH POINT CHAMPION", image: sunbirdImage,
+    description: "赛点制比赛是勇敢者的游戏，而你是勇敢者中的胜利者。",
+  },
   exempt: {
     name: "铸星 · 碎晶", series: "METAL CUP", image: medalImage,
     description: "授予经赛事组认可的金属杯选手。你的传奇之路就此开启。",
@@ -43,7 +55,7 @@ const details = {
 };
 
 async function loadRenderer(kind: Award["status"]) {
-  if (kind === "green" || kind === "mvp") {
+  if (kind === "green" || kind === "mvp" || kind === "sunbird") {
     const { createCommunityRenderer } = await import("./community3d");
     return (target: HTMLCanvasElement) => createCommunityRenderer(target, kind);
   }
@@ -196,7 +208,7 @@ function MedalViewer({ award, onClose }: { award: Award; onClose: () => void }) 
     >
       <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
         <div>
-          <p className="font-mono text-[11px] tracking-[.24em] text-[#eac484]">EVO CUP　/　{series}</p>
+          <p className="font-mono text-[11px] tracking-[.24em] text-[#eac484]">EVO CUP　/　<span className="inline-block">{series}</span></p>
           <h2 className="mt-1 font-display text-xl font-bold tracking-wider">{name}</h2>
         </div>
         <button
@@ -208,9 +220,10 @@ function MedalViewer({ award, onClose }: { award: Award; onClose: () => void }) 
           <X size={21} />
         </button>
       </div>
-      {kind === "laurel" ? (
+      {kind === "laurel" || kind === "sunbird" ? (
         <div className="border-b border-white/10 bg-white/[.025] px-5 py-3 text-sm">
-          <p className="text-slate-200">授予 EVO CUP 六局常规赛总分第一战队的出场选手。</p>
+          <p className="text-balance text-slate-200">{details[kind].description}</p>
+          {kind === "sunbird" && <p className="mt-1 text-xs text-slate-300">授予在任意赛点制比赛夺冠的选手。</p>}
           <ul className="mt-1 max-h-28 divide-y divide-white/10 overflow-auto">
             {award.wins.map((win) => (
               <li key={win.tournamentId} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-1.5">
@@ -221,6 +234,9 @@ function MedalViewer({ award, onClose }: { award: Award; onClose: () => void }) 
                 </time>
               </li>
             ))}
+            {kind === "sunbird" && award.hidden > 0 && (
+              <li className="py-1.5 text-slate-300">密码赛事夺冠 {award.hidden} 次，详情不公开。</li>
+            )}
           </ul>
         </div>
       ) : (
@@ -318,7 +334,7 @@ export function AstraMedal({ userId, compact = false }: { userId: string; compac
   const metal = medal?.award?.status === "exempt" ? medal.award : null;
   const { data } = useQuery({
     queryKey: laurelKey(userId),
-    queryFn: () => api.get<{ items: Laurel[] }>(`/players/${encodeURIComponent(userId)}/laurels`),
+    queryFn: () => api.get<PlayerLaurels>(`/players/${encodeURIComponent(userId)}/laurels`),
     enabled: Boolean(userId),
     staleTime: 30_000,
     retry: false,
@@ -331,19 +347,35 @@ export function AstraMedal({ userId, compact = false }: { userId: string; compac
     refetchOnWindowFocus: "always",
     retry: false,
   });
-  return <MedalShowcase key={userId} wins={data?.items} metal={metal} community={community?.items} compact={compact} />;
+  return (
+    <MedalShowcase
+      key={userId}
+      wins={data?.items}
+      matchPoint={data?.matchPoint}
+      matchPointHidden={data?.matchPointHidden}
+      metal={metal}
+      community={community?.items}
+      compact={compact}
+    />
+  );
 }
 
-export function MedalShowcase({ wins, metal, community, compact = false }: {
+export function MedalShowcase({
+  wins, matchPoint = [], matchPointHidden = 0, metal, community, compact = false,
+}: {
   wins?: Laurel[];
+  matchPoint?: Laurel[];
+  matchPointHidden?: number;
   metal?: MetalAward | null;
   community?: CommunityAward[];
   compact?: boolean;
 }) {
   const [open, setOpen] = useState<Award["status"] | null>(null);
-  const winCount = wins?.length ?? 0;
   const medals: Award[] = [];
   if (wins?.length) medals.push({ status: "laurel", wins });
+  if (matchPoint.length || matchPointHidden > 0) {
+    medals.push({ status: "sunbird", wins: matchPoint, hidden: matchPointHidden });
+  }
   if (metal) medals.push(metal);
   for (const kind of ["green", "mvp"] as const) {
     const award = community?.find((item) => item.kind === kind);
@@ -354,13 +386,15 @@ export function MedalShowcase({ wins, metal, community, compact = false }: {
   return (
     <>
       <div className={compact ? styles.compact : styles.showcase}>
-        {medals.map(({ status: id }) => {
+        {medals.map((medal) => {
+          const id = medal.status;
+          const winCount = "wins" in medal ? medal.wins.length + (id === "sunbird" ? medal.hidden : 0) : 0;
           const { name, image } = details[id];
           return (
             <button
               key={id}
               type="button"
-              aria-label={`查看勋章「${name}」详情和 3D 模型${id === "laurel" ? `，共夺冠 ${winCount} 次` : ""}`}
+              aria-label={`查看勋章「${name}」详情和 3D 模型${winCount ? `，共夺冠 ${winCount} 次` : ""}`}
               aria-haspopup="dialog"
               onClick={() => setOpen(id)}
               className="group/medal flex shrink-0 flex-col items-center focus-visible:outline-ember"
@@ -374,7 +408,7 @@ export function MedalShowcase({ wins, metal, community, compact = false }: {
                   height={compact ? 72 : 112}
                   className="motion-safe:transition-transform motion-safe:group-hover/medal:scale-105"
                 />
-                {id === "laurel" && winCount > 1 && (
+                {winCount > 1 && (
                   <span aria-hidden="true" className={styles.winCount}>×{winCount}</span>
                 )}
               </span>

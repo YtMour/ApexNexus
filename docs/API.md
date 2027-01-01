@@ -540,6 +540,7 @@ EP 根据最终赛果和个人出场比例计算，由授权管理员确认发�
 
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
+| GET | `/api/players/:id/laurels` | 公开 | `items` 为六局常规赛桂冠，`matchPoint` 为公开赛点制比赛的「逐日金翼」记录。两组分别按夺冠时间倒序，均含 `tournamentId`、`tournamentTitle`、`teamName`、`awardedAt`。设有密码的赛点制比赛只计入 `matchPointHidden` 场数，缺省为 0 |
 | GET | `/api/players/:id/metal-medal` | 公开 | 选手金属杯 |
 | GET | `/api/players/:id/community-medals` | 公开 | 选手社区勋章展柜 |
 | GET | `/api/admin/metal-medals` | staff | 金属杯总表 |
@@ -549,6 +550,8 @@ EP 根据最终赛果和个人出场比例计算，由授权管理员确认发�
 | GET | `/api/admin/post-review/:id?medal=` | staff | 赛后复核详情（结算前草稿，结算后冻结出场名单与发放结果）。`medal` 为 `green`（绿玩，默认）或 `metal`（金属杯），两种各结算一次 |
 | PATCH | `/api/admin/post-review/:id` | staff | 标记或撤销本场违规，两种勋章共用。已结算的勋章不受影响 |
 | POST | `/api/admin/post-review/:id/settle` | staff | 结算并一次发放 `medal` 指定的勋章，返回新增人数 |
+
+「逐日金翼」按已结束的赛点制赛事计算，不限赛事类别和预设局数。选手须在定冠局或此前代表冠军队出场。手动录分使用逐局选手记录，Overstat 最终导入使用当前绑定账号的出场记录。只有汇总表时，选手出场次数须超过定冠后的局数，才能确认其参与夺冠。赛果撤回或账号改绑后，展柜按最新记录重新计算。
 
 变更清单：
 

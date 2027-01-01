@@ -68,10 +68,11 @@ func TestLaurelsPostgres(t *testing.T) {
 
 	assertAward := func(u *model.User, want bool) {
 		t.Helper()
-		got, err := svc.PlayerLaurels(u.ID)
+		awards, err := svc.PlayerLaurels(u.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
+		got := awards.Items
 		if want && len(got) == 1 && got[0].TournamentID == event.ID && got[0].TeamName == team.Name {
 			return
 		}
@@ -167,4 +168,58 @@ func TestLaurelsPostgres(t *testing.T) {
 	}
 	assertAward(star, false)
 	assertAward(bench, false)
+	assertMatchPoint := func(u *model.User, ids ...string) {
+		t.Helper()
+		awards, err := svc.PlayerLaurels(u.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if awards.Items == nil || len(awards.Items) != 0 || awards.MatchPoint == nil || len(awards.MatchPoint) != len(ids) || awards.MatchPointHidden != 0 {
+			t.Fatalf("赛点制与桂冠应分开展示，期望赛点冠军 %v，实际 %+v", ids, awards)
+		}
+		for i, id := range ids {
+			if awards.MatchPoint[i].TournamentID != id {
+				t.Fatalf("逐日金翼记录或排列顺序错误：%+v", awards.MatchPoint)
+			}
+		}
+	}
+	assertMatchPoint(bench, event.ID)
+	assertMatchPoint(star)
+	if err := tx.Model(&model.OverstatPlayer{}).Where("overstat_id = ?", externalID).Update("user_id", star.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	assertMatchPoint(bench)
+	assertMatchPoint(star, event.ID)
+
+	// 社区赛两局定冠，报名替补没有出场；改回进行中后自动收回这一场。
+	cup := model.Tournament{ID: uuid.NewString(), Slug: "sunbird-" + teamID, Title: "赛点测试", CreatedBy: admin.ID,
+		StartsAt: event.StartsAt.Add(time.Hour), Kind: model.KindCommunity, Format: model.FormatMatchPoint,
+		MatchPointThreshold: 12, TotalMatches: 8, Status: model.TStatusFinished, ChampionTeamID: teamID}
+	create(&cup)
+	create(&model.Registration{ID: uuid.NewString(), TeamID: teamID, TournamentID: cup.ID, Status: model.RegConfirmed,
+		Roster: []model.RosterEntry{{UserID: star.ID}, {UserID: bench.ID}}})
+	for n := 1; n <= 2; n++ {
+		m := model.Match{ID: uuid.NewString(), TournamentID: cup.ID, MatchNumber: n, Status: model.MatchCompleted}
+		create(&m)
+		create(&model.MatchResult{ID: uuid.NewString(), TeamID: teamID, TournamentID: cup.ID, MatchID: m.ID, Placement: 1, Points: 12})
+		create(&model.MatchLegendPick{ID: uuid.NewString(), TeamID: teamID, TournamentID: cup.ID, MatchID: m.ID, UserID: star.ID, Legend: "wraith"})
+	}
+	assertMatchPoint(star, cup.ID, event.ID)
+	assertMatchPoint(bench)
+	input.TeamID = teamID
+	status(svc.AdjustLaurel(admin, cup.ID, input), 409)
+	if err := tx.Model(&cup).Update("access_password", "test-only").Error; err != nil {
+		t.Fatal(err)
+	}
+	awards, err := svc.PlayerLaurels(star.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if awards.MatchPointHidden != 1 || len(awards.MatchPoint) != 1 || awards.MatchPoint[0].TournamentID != event.ID {
+		t.Fatalf("公开展柜只能展示密码赛夺冠次数：%+v", awards)
+	}
+	if err := tx.Model(&cup).Update("status", model.TStatusOngoing).Error; err != nil {
+		t.Fatal(err)
+	}
+	assertMatchPoint(star, event.ID)
 }

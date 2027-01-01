@@ -3,5 +3,5 @@ import type { createAstraRenderer } from "./astra";
 
 export function createCommunityRenderer(
   canvas: HTMLCanvasElement,
-  kind: CommunityKind,
+  kind: CommunityKind | "sunbird",
 ): ReturnType<typeof createAstraRenderer>;

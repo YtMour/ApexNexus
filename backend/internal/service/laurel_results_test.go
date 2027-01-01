@@ -73,6 +73,73 @@ func TestLaurelIncomplete(t *testing.T) {
 	}
 }
 
+func TestLaurelMatchPoint(t *testing.T) {
+	event, rounds := laurelFixture()
+	event.Format = model.FormatMatchPoint
+	event.MatchPointThreshold = 24
+	event.TotalMatches = 2 // 计划局数不限制赛点加赛。
+	rounds[1].Kills = 30   // B 总分第一，但 A 第二局末才达线，第三局吃鸡夺冠。
+	picks := map[string][]model.MatchLegendPick{
+		"1": {{TournamentID: event.ID, TeamID: "a", UserID: "starter"}},
+		"2": {{TournamentID: event.ID, TeamID: "b", UserID: "leader"}},
+		"3": {{TournamentID: event.ID, TeamID: "a", UserID: "sub"}},
+		"4": {{TournamentID: event.ID, TeamID: "a", UserID: "late"}},
+	}
+	got, ok := laurelWinner(event, rounds, nil, nil, picks)
+	if !ok || got.TeamID != "a" || !got.AwardedAt.Equal(*rounds[4].FinishedAt) ||
+		!maps.Equal(got.Participants, map[string]bool{"starter": true, "sub": true}) {
+		t.Fatalf("应按定冠局冻结并只认冠军队出场：%+v", got)
+	}
+	event.ChampionTeamID = "a"
+	if _, ok := laurelWinner(event, rounds[:4], nil, nil, picks); ok {
+		t.Fatal("同局达线吃鸡不能判冠，即使已有冠军记录")
+	}
+	event.ChampionTeamID = "b"
+	if _, ok := laurelWinner(event, rounds, nil, nil, picks); ok {
+		t.Fatal("已记录冠军与赛点定冠不一致时误发")
+	}
+	event.ChampionTeamID = ""
+	event.MatchPointThreshold = 72
+	rounds = append(rounds, laurelRound{TournamentID: event.ID, MatchID: "7", MatchNumber: 7, TeamID: "a", Placement: 1})
+	if _, ok := laurelWinner(event, rounds, nil, nil, picks); !ok {
+		t.Fatal("第七局才夺冠也应授予")
+	}
+}
+
+func TestLaurelMatchPointImport(t *testing.T) {
+	event, rounds := laurelFixture()
+	event.Format = model.FormatMatchPoint
+	event.MatchPointThreshold = 24
+	rounds[1].Kills = 30
+	data := &overstat.Match{
+		Played:  4,
+		Teams:   []overstat.Team{{Name: "leader"}, {Name: "champion"}},
+		Players: []overstat.Player{{ID: "one", Team: "champion", Games: 1}, {ID: "two", Team: "champion", Games: 1}},
+		Games: []overstat.Game{
+			{Number: 1}, {Number: 2},
+			{Number: 3, Players: []overstat.GamePlayer{{ID: "one", Team: "champion"}}},
+			{Number: 4, Players: []overstat.GamePlayer{{ID: "two", Team: "champion"}}},
+		},
+	}
+	imp := &model.OverstatImport{Final: true, PlayedAt: event.StartsAt, Data: data, Teams: map[string]string{"leader": "b", "champion": "a"}}
+	bound := map[string]string{"one": "played", "two": "late"}
+	got, ok := laurelWinner(event, rounds[:8], imp, bound, nil)
+	if !ok || got.TeamID != "a" || !got.AwardedAt.Equal(event.StartsAt) ||
+		!maps.Equal(got.Participants, map[string]bool{"played": true}) {
+		t.Fatalf("不能将导入榜首当赛点冠军，或把收工局选手计入：%+v", got)
+	}
+	data.Games = nil
+	data.Players[0].Games = 2
+	got, ok = laurelWinner(event, rounds[:8], imp, bound, nil)
+	if !ok || !maps.Equal(got.Participants, map[string]bool{"played": true}) {
+		t.Fatalf("总表应排除可能只打了收工局的选手：%+v", got)
+	}
+	imp.Final = false
+	if _, ok := laurelWinner(event, rounds[:8], imp, bound, nil); ok {
+		t.Fatal("未结算的导入不能发章")
+	}
+}
+
 func TestLaurelImport(t *testing.T) {
 	event, rounds := laurelFixture()
 	data := &overstat.Match{

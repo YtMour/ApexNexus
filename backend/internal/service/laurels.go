@@ -40,15 +40,18 @@ type LaurelReview struct {
 
 func (s *Service) laurelOverrides(results []laurelResult, userID string) (map[string]map[string]model.LaurelOverride, error) {
 	byEvent := make(map[string]map[string]model.LaurelOverride)
-	if len(results) == 0 {
-		return byEvent, nil
-	}
 	ids := make([]string, 0, len(results))
 	winners := map[string]string{}
 	for _, r := range results {
+		if r.Format == model.FormatMatchPoint {
+			continue // 桂冠的人工调整不适用于逐日金翼。
+		}
 		ids = append(ids, r.TournamentID)
 		winners[r.TournamentID] = r.TeamID
 		byEvent[r.TournamentID] = map[string]model.LaurelOverride{}
+	}
+	if len(ids) == 0 {
+		return byEvent, nil
 	}
 	q := s.DB.Where("tournament_id IN ?", ids)
 	if userID != "" {
@@ -66,8 +69,14 @@ func (s *Service) laurelOverrides(results []laurelResult, userID string) (map[st
 	return byEvent, nil
 }
 
+type PlayerLaurelAwards struct {
+	Items            []Laurel `json:"items"`                      // 桂冠
+	MatchPoint       []Laurel `json:"matchPoint"`                 // 逐日金翼
+	MatchPointHidden int      `json:"matchPointHidden,omitempty"` // 密码赛只计夺冠次数
+}
+
 // PlayerLaurels 从当场成绩读取，不能从选手当前的战队关系或最近十场推断。
-func (s *Service) PlayerLaurels(userID string) ([]Laurel, error) {
+func (s *Service) PlayerLaurels(userID string) (*PlayerLaurelAwards, error) {
 	if _, err := uuid.Parse(userID); err != nil {
 		return nil, BadRequest("选手编号无效")
 	}
@@ -79,17 +88,25 @@ func (s *Service) PlayerLaurels(userID string) ([]Laurel, error) {
 	if err != nil {
 		return nil, err
 	}
-	awards := make([]Laurel, 0, len(results))
+	awards := &PlayerLaurelAwards{Items: []Laurel{}, MatchPoint: []Laurel{}}
+	sort.SliceStable(results, func(i, j int) bool { return results[i].AwardedAt.After(results[j].AwardedAt) })
 	for _, r := range results {
 		earned := r.Participants[userID]
 		if c, ok := overrides[r.TournamentID][userID]; ok {
 			earned = c.Granted
 		}
-		if earned {
-			awards = append(awards, r.publicAward())
+		if !earned {
+			continue
+		}
+		switch {
+		case r.Format != model.FormatMatchPoint:
+			awards.Items = append(awards.Items, r.publicAward())
+		case r.Locked:
+			awards.MatchPointHidden++
+		default:
+			awards.MatchPoint = append(awards.MatchPoint, r.publicAward())
 		}
 	}
-	sort.SliceStable(awards, func(i, j int) bool { return awards[i].AwardedAt.After(awards[j].AwardedAt) })
 	return awards, nil
 }
 
