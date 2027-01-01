@@ -1,4 +1,21 @@
 /**
+ * SJ Cup Icons——SJ Gear 图标字体的子集，只留三枚装饰 glyph
+ * （金三角 U+E107 / 金星光 U+E109 / 米白星光 U+E10A），13 KB。
+ *
+ * 补给六件（小药/医疗箱/大电/凤凰治疗包/冰蓝与暗金装备组合）没走字体：
+ * 那六个码位子集出来 701 KB，彩色矢量在 Firefox 上还得靠 SVG 回退。
+ * 同批素材的透明 PNG 转 webp 只有 80 KB，走 img。
+ * 字体只用在章节标题与页脚的装饰位——用户点名不要大范围使用。
+ */
+@font-face {
+  font-family: "SJ Cup Icons";
+  src: url("/fonts/cup-icons/sj-gear.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}
+
+/**
  * 世界尽头杯 · 页面样式（波 P140 重铸）
  *
  * 配色照抖音五图 V40 与 maps/cover-original 取：深海军蓝底 + 冰蓝高光
@@ -631,6 +648,17 @@
   letter-spacing: 0.05em;
   color: var(--ice-hi);
   text-shadow: 0 0 22px #2f9adba8;
+}
+/* 标题右端一枚金星光，跟左边那套描边编号一对 */
+.worlds-edge .chapter-head h2::after {
+  content: "\E109";
+  margin-inline-start: 0.42em;
+  font-family: "SJ Cup Icons";
+  font-weight: normal;
+  font-size: 0.66em;
+  vertical-align: 0.1em;
+  color: var(--gold);
+  text-shadow: 0 0 14px #f6bd4a80;
 }
 .worlds-edge .subline {
   margin: 0.25em 0 0;
@@ -1413,11 +1441,13 @@
   letter-spacing: 0.05em;
 }
 .worlds-edge .rulebook img {
-  inline-size: 34px;
-  block-size: 34px;
+  /* 补给图横竖不一（小药 134×114、装备组合 340×151），锁高度不锁宽 */
+  block-size: 36px;
+  inline-size: auto;
+  max-inline-size: 64px;
   flex: none;
   object-fit: contain;
-  filter: drop-shadow(0 3px 6px #02101ecc);
+  filter: drop-shadow(0 3px 8px #02101ecc);
 }
 .worlds-edge .rulebook p {
   margin: 0;
@@ -2154,6 +2184,16 @@
   font-size: 0.95rem;
   letter-spacing: 0.05em;
 }
+.worlds-edge .cup-footer .handbook::before,
+.worlds-edge .cup-footer .handbook::after {
+  content: "\E10A";
+  margin-inline: 0.55em;
+  font-family: "SJ Cup Icons";
+  font-weight: normal;
+  font-size: 0.82em;
+  vertical-align: 0.06em;
+  color: var(--gold);
+}
 .worlds-edge .cup-footer img {
   inline-size: clamp(104px, 14vw, 168px);
   block-size: auto;
@@ -2315,9 +2355,9 @@
   .worlds-edge .rulebook li {
     grid-template-columns: 1fr;
   }
-  .worlds-edge .rulebook h3 img {
-    inline-size: 28px;
-    block-size: 28px;
+  .worlds-edge .rulebook img {
+    block-size: 26px;
+    max-inline-size: 46px;
   }
   .worlds-edge .wrap > .chapter {
     scroll-margin-top: 112px;

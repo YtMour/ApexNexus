@@ -46,3 +46,18 @@ total = sum(
     for _, out, _, _ in JOBS
 )
 print(f"\n合计 {total // 1024} KB")
+
+# ---------------------------------------------------------------------------
+# 波 P143.11：SJ Cup 图标字体与手绘补给（另一条命令，不在上面的 JOBS 里）
+#
+# 装饰 glyph 走字体子集（13 KB）；补给六件走透明 PNG 转 webp（80 KB）。
+# 补给那六个码位子集出来 701 KB——彩色图标的 COLR 数据本身就重。
+#
+#   python -m fontTools.subset "…/OTF/SJ-Gear.otf" \
+#     --unicodes=U+E107,U+E109,U+E10A --flavor=woff2 \
+#     --layout-features= --no-hinting --desubroutinize \
+#     --output-file=frontend/public/fonts/cup-icons/sj-gear.woff2
+#
+# 彩色字体 subset 前要装 lxml，否则 subset/svg.py 直接 ImportError。
+# 想启用 SJ 520（520 活动礼物）就把 unicodes 换成 U+E200-E208 重跑一次。
+# ---------------------------------------------------------------------------

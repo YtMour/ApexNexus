@@ -45,6 +45,12 @@ import ammoSniper from "./assets/ammo/sniper.webp";
 import ammoRounds from "./assets/ammo/rounds.webp";
 import ammoInfinity from "./assets/ammo/infinity.webp";
 import ammoBadge from "./assets/ammo/badge.webp";
+import supplyMed from "./assets/supply/med.webp";
+import supplyKit from "./assets/supply/kit.webp";
+import supplyCell from "./assets/supply/cell.webp";
+import supplyPhoenix from "./assets/supply/phoenix.webp";
+import supplyGearBlue from "./assets/supply/gear-blue.webp";
+import supplyGearGold from "./assets/supply/gear-gold.webp";
 import "./page.css";
 
 /** 波 P118.3 起住进 AppShell 站内壳。演示开关：dev server 恒开，
@@ -62,6 +68,16 @@ const AMMO = {
   badge: ammoBadge,
 } as const;
 const CREW_ICON = { flag: Flag, mic: Mic, video: Video } as const;
+
+/** 参赛须知六条的手绘补给图标（SJ Gear 那套透明 PNG 转的 webp）。 */
+const SUPPLY = {
+  med: supplyMed,
+  kit: supplyKit,
+  cell: supplyCell,
+  phoenix: supplyPhoenix,
+  gearBlue: supplyGearBlue,
+  gearGold: supplyGearGold,
+} as const;
 const SECTION_IDS: string[] = cupSections.map((s) => s.id);
 
 // 示例名单：报名状态只存在当前页面，不写账号也不写赛事接口。
@@ -437,7 +453,7 @@ function Rules() {
           {cupRules.map((r) => (
             <li key={r.title}>
               <h3>
-                <img src={AMMO[r.ammo]} alt="" width={320} height={310} loading="lazy" />
+                <img src={SUPPLY[r.icon]} alt="" loading="lazy" />
                 {r.title}
               </h3>
               <p>{r.body}</p>
