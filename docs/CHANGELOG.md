@@ -1,5 +1,14 @@
 # ApexNexus 更新记录
 
+## v35.34.10 — 波 P145.5：创建杯赛的两个 400 + 系列赛事生成（2027-01-01）
+
+- **「请求格式不正确」**：`buildCreateDefaults()` 的 `startsAt` 是 `toLocalInput()` 出来的 `"2027-01-08T19:30"`，datetime-local 格式**不带时区**。Go 那边 `StartsAt time.Time` 走 RFC3339，`bindJSON` 直接失败 —— 还没进到业务校验就 400 了。`create` mutation 里补 `iso()` 转换，`registrationDeadline` 同样。
+- **「队伍上限需在 2-20 之间」**：`normalizeTournamentMaxTeams` 卡 2-20。那个 20 是**单房**容量 —— 大逃杀一张图 20 队。按模式分档：大逃杀放到 400（母赛事要挂整届报名池），娱乐 4、竞技场 2 不变。前端 zod 上一轮已经放到 400。
+- **「每队人数固定为 3 人」**：`teamSize: 4` 被 `normalizeTournamentTeamSize` 打回。3 + 1 人制里替补不占 teamSize。payload 补 `teamSize: 3`。
+- **系列赛事生成**：一届杯赛不是一条 tournament，是 26 条。`planSeries()` 按 `CupFormat` 推 —— 海选 4 天 × 4 房 = 16 条（每房 20 队、前 4 保送）、复选 4 条、胜败分组 A/B 2 条、胜者组 / 败者首轮 / 败者次轮 3 条、决赛 1 条。每条带 `series: worlds-edge` 与可读的 `stage`（「海选 · 第1天 · A房」），逐条 POST，一条失败不中断，计数弹出来。赛制页签底部一块「系列赛事」带进度。
+- **审核闸**：子赛事全部 `reviewRequired: true`，杯赛要跟 `/admin/tournaments/teams` 那套走同一道战队与队员审核。
+- **母赛事去掉预填**：`NewCupForm` 不再塞「第一届 · 世界尽头杯」那一套，回到空表单。
+
 ## v35.34.9 — 波 P145.4：赛制参数化 + 参赛须知右卡撑满（2027-01-01）
 
 - **参赛须知右卡短一截**：`.chapter--split` 写的是 `align-items: start`，两栏各自按内容高 —— 说明栏 630、规则表 530，右卡底下短 100px。改成 `stretch`，行高由最高那栏定、`.paper` 的 `flex: 1` 跟着撑满。说明栏自己 `align-content: start` 顶对齐，下面留空是对的。上一轮加的 `flex: 1` 没用，因为 `.chapter-body` 本身就没被撑满。实测 aside 与 body 都是 630。

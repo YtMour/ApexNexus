@@ -694,25 +694,29 @@ func normalizeTournamentTeamSize(raw int, mode model.TournamentMode) (int, error
 
 // normalizeTournamentMaxTeams 校验队伍上限。
 //
-// 缺省按模式给默认值（大逃杀 20 / 娱乐 4 / 竞技场 2）；显式传值时仍走历史的
-// 2-20 区间，但竞技场与娱乐模式各自还有模式上限：竞技场是固定 2 队 3v3，
-// 娱乐局是 4 队混战，超出之后多出来的队伍根本排不进同一张图。
+// 缺省按模式给默认值（大逃杀 20 / 娱乐 4 / 竞技场 2）；竞技场与娱乐模式各自
+// 还有模式上限：竞技场是固定 2 队 3v3，娱乐局是 4 队混战，超出之后多出来的
+// 队伍根本排不进同一张图。
+//
+// 波 P145：大逃杀的上限从 20 放到 400。20 是**单房**容量——杯赛 320 队走的是
+// 海选分房（4 天 × 4 房 × 20 队），母赛事要挂得住整届的报名池，
+// 子赛事各自再按 20 队开。2-20 那档只对娱乐与竞技场还成立。
 func normalizeTournamentMaxTeams(raw int, mode model.TournamentMode) (int, error) {
 	if raw == 0 {
 		return mode.DefaultMaxTeams(), nil
 	}
-	if raw < 2 || raw > 20 {
-		return 0, BadRequest("队伍上限需在 2-20 之间")
-	}
+	limit := 20
 	switch mode {
 	case model.ModeArena:
-		if raw > model.ModeArena.DefaultMaxTeams() {
-			return 0, BadRequest("竞技场固定 %d 支队伍", model.ModeArena.DefaultMaxTeams())
-		}
+		limit = model.ModeArena.DefaultMaxTeams()
 	case model.ModeCasual:
-		if raw > model.ModeCasual.DefaultMaxTeams() {
-			return 0, BadRequest("娱乐模式最多 %d 支队伍", model.ModeCasual.DefaultMaxTeams())
-		}
+		limit = model.ModeCasual.DefaultMaxTeams()
+	case model.ModeBattleRoyale:
+		// 大逃杀可以挂整届报名池
+		limit = 400
+	}
+	if raw < 2 || raw > limit {
+		return 0, BadRequest("队伍上限需在 2-%d 之间", limit)
 	}
 	return raw, nil
 }

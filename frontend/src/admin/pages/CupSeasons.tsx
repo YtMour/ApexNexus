@@ -220,6 +220,102 @@ function deriveFormat(f: CupFormat): Derived {
   };
 }
 
+/**
+ * 系列赛事清单——一届杯赛不是一条 tournament，是一串。
+ *
+ * 后端的 20 队是**单房**容量：大逃杀一张图 20 队。320 队走海选分房，
+ * 母赛事挂整届报名池（波 P145 把 normalizeTournamentMaxTeams 的上限放到 400），
+ * 子赛事各自按 20 队开。
+ *
+ *   海选 4 天 × 4 房 = 16 条（每房前 4 保送）
+ *   复选 4 房          = 4 条（80 队分 4 房，每房前 10）
+ *   胜败分组 A/B       = 2 条（各 20 队）
+ *   胜者组 / 败者首轮 / 败者次轮 = 3 条
+ *   决赛               = 1 条
+ *   合计 26 条子赛事 + 母赛事
+ */
+type CupSeriesPlan = { title: string; stage: string; startsAt: string; maxTeams: number; note: string };
+
+const ROOM_LETTERS = "ABCDEFGH";
+
+function planSeries(f: CupFormat, startsAt: string, parentTitle: string): CupSeriesPlan[] {
+  const d = deriveFormat(f);
+  const base = new Date(startsAt).getTime();
+  const at = (offset: number, hour = 19, minute = 30) => {
+    const t = new Date(base + offset * 86400000);
+    t.setHours(hour, minute, 0, 0);
+    return t.toISOString();
+  };
+  const out: CupSeriesPlan[] = [];
+  for (let i = 0; i < f.qualDays * f.qualRooms; i += 1) {
+    const dayIdx = Math.floor(i / f.qualRooms);
+    const room = ROOM_LETTERS[i % f.qualRooms] ?? String((i % f.qualRooms) + 1);
+    out.push({
+      title: `${parentTitle} · 海选 第${dayIdx + 1}天 ${room}房`,
+      stage: `海选 · 第${dayIdx + 1}天 · ${room}房`,
+      startsAt: at(dayIdx),
+      maxTeams: 20,
+      note: `20 队一房，每房前 ${f.qualAdvance} 名直晋`,
+    });
+  }
+  for (let i = 0; i < f.repRooms; i += 1) {
+    const room = ROOM_LETTERS[i] ?? String(i + 1);
+    out.push({
+      title: `${parentTitle} · 海选复赛 ${room}房`,
+      stage: `海选复赛 · ${room}房`,
+      startsAt: at(f.qualDays),
+      maxTeams: 20,
+      note: `${d.field} 队分 ${f.repRooms} 房，每房前 ${f.repAdvance} 名晋级`,
+    });
+  }
+  const groupNames =
+    f.groupCount === 2 ? ["A组", "B组"] : Array.from({ length: f.groupCount }, (_, i) => `${ROOM_LETTERS[i]}组`);
+  groupNames.forEach((name) => {
+    out.push({
+      title: `${parentTitle} · 胜败分组 ${name}`,
+      stage: `胜败分组 · ${name}`,
+      startsAt: at(f.qualDays + 2, 19, 0),
+      maxTeams: 20,
+      note: `${d.perGroup} 队，前 ${f.winnersTop} 进胜者组`,
+    });
+  });
+  out.push(
+    {
+      title: `${parentTitle} · 淘汰赛 胜者组`,
+      stage: "淘汰赛 · 胜者组",
+      startsAt: at(f.qualDays + 3, 19, 0),
+      maxTeams: 20,
+      note: `${d.winners} 队一场，前 ${f.winnersTop} 名直进决赛`,
+    },
+    {
+      title: `${parentTitle} · 淘汰赛 败者组首轮`,
+      stage: "淘汰赛 · 败者组首轮",
+      startsAt: at(f.qualDays + 3, 19, 0),
+      maxTeams: 20,
+      note: `${d.losers} 队一场，前 ${Math.floor(d.losers / 2)} 名进次轮`,
+    },
+    {
+      title: `${parentTitle} · 淘汰赛 败者组次轮`,
+      stage: "淘汰赛 · 败者组次轮",
+      startsAt: at(f.qualDays + 4, 19, 0),
+      maxTeams: 20,
+      note: `${d.losers} 队争最后 ${Math.floor(d.losers / 2)} 个决赛席位`,
+    },
+    {
+      title: `${parentTitle} · 总决赛`,
+      stage: "总决赛",
+      startsAt: at(f.qualDays + 5, 19, 0),
+      maxTeams: 20,
+      note: `${d.final} 队从零起分，先到 ${f.mpThreshold} 分且赢下该局即夺冠`,
+    },
+  );
+  return out;
+}
+
+function planCount(f: CupFormat) {
+  return planSeries(f, "2027-01-08T11:30:00.000Z", "x").length;
+}
+
 const FORMAT_KEY = (id: string) => `apexnexus.cup-format:${id}`;
 
 function readFormat(id: string): CupFormat {
@@ -411,11 +507,17 @@ export default function CupSeasons() {
   const create = useMutation({
     mutationFn: (vars: NewCupValues) => {
       const base = buildCreateDefaults();
+      /* datetime-local 的 value 是 "2027-01-08T19:30"，Go 的 time.Time 要
+         RFC3339——不带时区直接 bindJSON 失败，弹「请求格式不正确」。 */
+      const iso = (value: string) => {
+        const d = new Date(value);
+        return Number.isNaN(d.getTime()) ? "" : d.toISOString();
+      };
       return api.post<TournamentView>("/admin/tournaments", {
         ...base,
         title: vars.title,
         description: vars.description,
-        startsAt: vars.startsAt,
+        startsAt: iso(vars.startsAt),
         kind: "official",
         mode: "battle_royale",
         format: vars.format,
@@ -424,10 +526,14 @@ export default function CupSeasons() {
         maxTeams: vars.maxTeams,
         publicTeamSlots: vars.maxTeams,
         entryMode: "teams",
+        /* battle_royale 固定 3 人——传 4 会被 normalizeTournamentTeamSize 打回 */
+        teamSize: 3,
+        reviewRequired: true,
         matchPointThreshold: vars.format === "match_point" ? vars.matchPointThreshold : undefined,
         totalMatches: vars.format === "points" ? vars.totalMatches : undefined,
         registrationMode: vars.registrationMode,
-        registrationDeadline: vars.registrationMode === "deadline" ? vars.registrationDeadline : "",
+        registrationDeadline:
+          vars.registrationMode === "deadline" && vars.registrationDeadline ? iso(vars.registrationDeadline) : "",
       });
     },
     onSuccess: (row) => {
@@ -443,6 +549,57 @@ export default function CupSeasons() {
       toast.error("创建失败：" + ((error as Error).message || String(error)));
     },
   });
+
+  const [seriesDone, setSeriesDone] = useState(0);
+  /** 逐条 POST 子赛事。一条失败不中断，失败计数最后弹出来。 */
+  const series = useMutation({
+    mutationFn: async (plan: CupSeriesPlan[]) => {
+      const base = buildCreateDefaults();
+      let failed = 0;
+      for (const item of plan) {
+        try {
+          await api.post<TournamentView>("/admin/tournaments", {
+            ...base,
+            title: item.title,
+            description: item.note,
+            startsAt: item.startsAt,
+            kind: "official",
+            mode: "battle_royale",
+            format: "match_point",
+            series: CUP_SERIES,
+            stage: item.stage,
+            maxTeams: item.maxTeams,
+            publicTeamSlots: item.maxTeams,
+            entryMode: "teams",
+            teamSize: 3,
+            matchPointThreshold: 50,
+            totalMatches: 6,
+            registrationMode: "fill",
+            registrationDeadline: "",
+            reviewRequired: true,
+            revealLeadHours: 0,
+            rewardType: "none",
+            rewards: [],
+          });
+          setSeriesDone((n) => n + 1);
+        } catch {
+          failed += 1;
+        }
+      }
+      return { total: plan.length, failed };
+    },
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: qk.admin("tournaments") });
+      void queryClient.invalidateQueries({ queryKey: ["tournaments"] });
+      if (result.failed) toast.error(`${result.total - result.failed} 条已建，${result.failed} 条失败`);
+      else toast.success(`${result.total} 条子赛事已创建`);
+    },
+  });
+
+  function createSeries(plan: CupSeriesPlan[]) {
+    setSeriesDone(0);
+    series.mutate(plan);
+  }
 
   const clone = useMutation({
     mutationFn: (id: string) => api.post<TournamentView>(`/admin/tournaments/${id}/clone`, { title: "" }),
@@ -699,6 +856,9 @@ export default function CupSeasons() {
           tab={tab}
           onTab={setTab}
           onClone={() => clone.mutate(current.id)}
+          onCreate={createSeries}
+          seriesCreating={series.isPending}
+          seriesDone={seriesDone}
           saving={patch.isPending}
           onSave={(payload) => patch.mutate({ id: current.id, payload })}
         />
@@ -747,6 +907,9 @@ function CupDetail({
   onTab,
   onSave,
   onClone,
+  onCreate,
+  seriesCreating,
+  seriesDone,
   saving,
 }: {
   row: TournamentView;
@@ -754,6 +917,9 @@ function CupDetail({
   onTab: (key: TabKey) => void;
   onSave: (payload: CupPatch) => void;
   onClone: () => void;
+  onCreate: (plan: CupSeriesPlan[]) => void;
+  seriesCreating: boolean;
+  seriesDone: number;
   saving: boolean;
 }) {
   const [draft, setDraft] = useState(() => toDraft(row));
@@ -892,7 +1058,15 @@ function CupDetail({
       )}
 
       {tab === "format" && (
-        <TabFormat startsAt={row.startsAt} stages={stages} onGenerate={setStages} />
+        <TabFormat
+          startsAt={row.startsAt}
+          stages={stages}
+          onGenerate={setStages}
+          parentTitle={row.title}
+          onCreate={onCreate}
+          creating={seriesCreating}
+          done={seriesDone}
+        />
       )}
 
       {tab === "maps" && (
@@ -1135,10 +1309,18 @@ function TabFormat({
   startsAt,
   stages,
   onGenerate,
+  parentTitle,
+  onCreate,
+  creating,
+  done,
 }: {
   startsAt: string;
   stages: StageRow[];
   onGenerate: (next: StageRow[]) => void;
+  parentTitle: string;
+  onCreate: (plan: CupSeriesPlan[]) => void;
+  creating: boolean;
+  done: number;
 }) {
   const [format, setFormat] = useState<CupFormat>(() => readFormat(CUP_SERIES));
   const derived = useMemo(() => deriveFormat(format), [format]);
@@ -1227,10 +1409,37 @@ function TabFormat({
         </ol>
       </div>
 
+      <div className="mt-4 border border-line bg-panel-2/40">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted">系列赛事</span>
+          <span className="font-mono text-[12px] tabular-nums text-muted">
+            {planCount(format)} 条子赛事 + 母赛事{done > 0 ? ` · 已建 ${done}` : ""}
+          </span>
+        </div>
+        <div className="px-3 py-3">
+          <p className="text-[12px] leading-relaxed text-muted">
+            一届杯赛不是一条 tournament。后端的 20 队是<b className="text-ink">单房</b>容量——
+            大逃杀一张图 20 队，320 队走海选分房。母赛事挂整届报名池，子赛事各自按 20 队开。
+          </p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onCreate(planSeries(format, startsAt, parentTitle))}
+              disabled={creating}
+            >
+              {creating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ListOrdered className="h-3.5 w-3.5" />}
+              {creating ? `创建中 ${done} / ${planCount(format)}` : "生成系列赛事"}
+            </Button>
+            <span className="font-mono text-[12px] text-muted">逐条 POST，建完在列表里按 stage 排</span>
+          </div>
+        </div>
+      </div>
+
       <p className="mt-3 flex gap-2 text-[12px] leading-relaxed text-muted">
         <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ember" />
-        参数存在浏览器本地（tournament 上还没有这几列）。后端加列之后把 readFormat 换成 query 即可，
-        推导与 UI 不动。现在阶段日程有 {stages.length} 行，点「按参数重排」整批覆盖。
+        参数存在浏览器本地（tournament 上还没有这几列）。阶段日程有 {stages.length} 行，
+        点「按参数重排」整批覆盖。
       </p>
     </div>
   );
