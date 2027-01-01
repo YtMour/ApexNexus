@@ -78,42 +78,52 @@ const MARK = { oopz: markOopz, kook: markKook } as const;
 /** 一条装饰的位置/大小/角度/周期。icon 必须是 SUPPLY 的真 key。 */
 type DriftItem = {
   icon: keyof typeof SUPPLY;
+  /** 起点与位移都是各自独立的向量——方向才真的不固定 */
   x: string;
   y: string;
+  dx: string;
+  dy: string;
   s: number;
   r: number;
+  spin: number;
   dur: number;
   delay: number;
   o: number;
 };
 
 const DRIFT: DriftItem[] = [
-  { icon: "med", x: "1%", y: "8vh", s: 58, r: -24, dur: 38, delay: -4, o: 0.24 },
-  { icon: "tri", x: "5%", y: "34vh", s: 28, r: 32, dur: 36, delay: -19, o: 0.26 },
-  { icon: "kit", x: "7%", y: "62vh", s: 44, r: 20, dur: 46, delay: -31, o: 0.2 },
-  { icon: "cell", x: "3%", y: "86vh", s: 50, r: -14, dur: 42, delay: -11, o: 0.22 },
-  { icon: "gearBlue", x: "8%", y: "18vh", s: 82, r: 8, dur: 54, delay: -25, o: 0.17 },
-  { icon: "phoenix", x: "6%", y: "48vh", s: 46, r: -20, dur: 44, delay: -37, o: 0.2 },
-  { icon: "gearGold", x: "93%", y: "12vh", s: 84, r: -10, dur: 52, delay: -6, o: 0.17 },
-  { icon: "med", x: "96%", y: "40vh", s: 52, r: 26, dur: 40, delay: -17, o: 0.23 },
-  { icon: "kit", x: "92%", y: "70vh", s: 42, r: -28, dur: 45, delay: -29, o: 0.2 },
-  { icon: "cell", x: "98%", y: "26vh", s: 48, r: 14, dur: 43, delay: -13, o: 0.22 },
-  { icon: "tri", x: "95%", y: "88vh", s: 26, r: -36, dur: 37, delay: -23, o: 0.26 },
-  { icon: "phoenix", x: "91%", y: "54vh", s: 44, r: 22, dur: 47, delay: -35, o: 0.19 },
-  { icon: "gearBlue", x: "22%", y: "30vh", s: 70, r: 16, dur: 56, delay: -21, o: 0.13 },
-  { icon: "med", x: "34%", y: "76vh", s: 46, r: -22, dur: 41, delay: -15, o: 0.14 },
-  { icon: "gearGold", x: "46%", y: "14vh", s: 74, r: 10, dur: 53, delay: -27, o: 0.12 },
-  { icon: "kit", x: "58%", y: "66vh", s: 42, r: -30, dur: 44, delay: -19, o: 0.14 },
-  { icon: "cell", x: "68%", y: "42vh", s: 44, r: -16, dur: 42, delay: -33, o: 0.13 },
-  { icon: "tri", x: "52%", y: "92vh", s: 24, r: 28, dur: 35, delay: -9, o: 0.2 },
-  { icon: "phoenix", x: "78%", y: "20vh", s: 44, r: 18, dur: 48, delay: -25, o: 0.13 },
-  { icon: "gearBlue", x: "40%", y: "54vh", s: 66, r: -12, dur: 55, delay: -17, o: 0.11 },
-  { icon: "med", x: "62%", y: "84vh", s: 44, r: 24, dur: 39, delay: -29, o: 0.13 },
-  { icon: "kit", x: "28%", y: "96vh", s: 40, r: -18, dur: 45, delay: -13, o: 0.13 },
-  { icon: "cell", x: "72%", y: "8vh", s: 42, r: -14, dur: 41, delay: -23, o: 0.12 },
-  { icon: "tri", x: "18%", y: "58vh", s: 24, r: 36, dur: 36, delay: -31, o: 0.22 },
-  { icon: "phoenix", x: "84%", y: "78vh", s: 42, r: 20, dur: 46, delay: -11, o: 0.13 },
-  { icon: "gearGold", x: "14%", y: "72vh", s: 68, r: -16, dur: 51, delay: -37, o: 0.14 },
+  { icon: "med", x: "4.5%", y: "101vh", s: 76, r: -12, spin: 92, dur: 46, delay: -36, o: 0.55, dx: "-22vw", dy: "+65vh" },
+  { icon: "kit", x: "97.5%", y: "104vh", s: 46, r: -27, spin: 79, dur: 30, delay: -16, o: 0.64, dx: "+12vw", dy: "+67vh" },
+  { icon: "cell", x: "6.2%", y: "67vh", s: 52, r: 18, spin: -62, dur: 50, delay: -47, o: 0.57, dx: "-1vw", dy: "+55vh" },
+  { icon: "phoenix", x: "4.5%", y: "30vh", s: 66, r: -72, spin: -51, dur: 41, delay: -12, o: 0.56, dx: "-10vw", dy: "+152vh" },
+  { icon: "gearBlue", x: "56.1%", y: "95vh", s: 28, r: -55, spin: 85, dur: 35, delay: -1, o: 0.43, dx: "+26vw", dy: "+46vh" },
+  { icon: "gearGold", x: "5.0%", y: "-9vh", s: 40, r: 45, spin: 67, dur: 53, delay: -16, o: 0.56, dx: "-8vw", dy: "+103vh" },
+  { icon: "tri", x: "96.6%", y: "8vh", s: 22, r: -71, spin: 34, dur: 51, delay: -21, o: 0.6, dx: "-17vw", dy: "+93vh" },
+  { icon: "med", x: "47.4%", y: "18vh", s: 40, r: -77, spin: -78, dur: 45, delay: -21, o: 0.47, dx: "+7vw", dy: "+53vh" },
+  { icon: "kit", x: "76.4%", y: "17vh", s: 28, r: 59, spin: 51, dur: 52, delay: -37, o: 0.39, dx: "+25vw", dy: "+67vh" },
+  { icon: "cell", x: "2.7%", y: "3vh", s: 66, r: 13, spin: -31, dur: 42, delay: -29, o: 0.5, dx: "-15vw", dy: "+127vh" },
+  { icon: "phoenix", x: "97.3%", y: "84vh", s: 40, r: 1, spin: -64, dur: 50, delay: -26, o: 0.56, dx: "+8vw", dy: "-40vh" },
+  { icon: "gearBlue", x: "8.0%", y: "4vh", s: 52, r: 54, spin: -61, dur: 32, delay: -28, o: 0.54, dx: "-11vw", dy: "+116vh" },
+  { icon: "gearGold", x: "4.9%", y: "6vh", s: 96, r: -70, spin: -56, dur: 55, delay: -41, o: 0.64, dx: "-7vw", dy: "+114vh" },
+  { icon: "tri", x: "78.0%", y: "86vh", s: 36, r: -37, spin: -37, dur: 63, delay: -39, o: 0.35, dx: "-14vw", dy: "+39vh" },
+  { icon: "med", x: "8.0%", y: "35vh", s: 52, r: -14, spin: 96, dur: 61, delay: -44, o: 0.62, dx: "-19vw", dy: "-59vh" },
+  { icon: "kit", x: "96.0%", y: "52vh", s: 76, r: -16, spin: -52, dur: 57, delay: -19, o: 0.58, dx: "-17vw", dy: "+60vh" },
+  { icon: "cell", x: "96.7%", y: "-2vh", s: 96, r: -21, spin: -59, dur: 27, delay: -1, o: 0.64, dx: "+3vw", dy: "+149vh" },
+  { icon: "phoenix", x: "3.8%", y: "18vh", s: 66, r: -68, spin: 68, dur: 33, delay: -30, o: 0.6, dx: "-20vw", dy: "+147vh" },
+  { icon: "gearBlue", x: "97.7%", y: "83vh", s: 76, r: 66, spin: 98, dur: 57, delay: -44, o: 0.48, dx: "+5vw", dy: "+107vh" },
+  { icon: "gearGold", x: "91.5%", y: "-18vh", s: 40, r: 55, spin: 46, dur: 44, delay: -16, o: 0.47, dx: "+20vw", dy: "-41vh" },
+  { icon: "tri", x: "97.2%", y: "-22vh", s: 26, r: 10, spin: 44, dur: 34, delay: -17, o: 0.47, dx: "-8vw", dy: "+43vh" },
+  { icon: "med", x: "97.2%", y: "61vh", s: 58, r: 69, spin: -57, dur: 39, delay: -6, o: 0.65, dx: "+3vw", dy: "+119vh" },
+  { icon: "kit", x: "95.0%", y: "98vh", s: 66, r: -68, spin: 79, dur: 45, delay: -38, o: 0.49, dx: "-13vw", dy: "+51vh" },
+  { icon: "cell", x: "5.4%", y: "32vh", s: 58, r: -22, spin: 59, dur: 61, delay: -23, o: 0.59, dx: "+0vw", dy: "+137vh" },
+  { icon: "phoenix", x: "91.6%", y: "63vh", s: 76, r: -16, spin: -59, dur: 50, delay: -22, o: 0.58, dx: "+12vw", dy: "+69vh" },
+  { icon: "gearBlue", x: "94.2%", y: "-21vh", s: 96, r: 63, spin: 99, dur: 27, delay: -18, o: 0.5, dx: "+8vw", dy: "+101vh" },
+  { icon: "gearGold", x: "42.7%", y: "100vh", s: 28, r: 17, spin: -83, dur: 50, delay: -28, o: 0.47, dx: "-7vw", dy: "+97vh" },
+  { icon: "tri", x: "78.1%", y: "101vh", s: 26, r: 54, spin: -55, dur: 47, delay: -24, o: 0.47, dx: "-17vw", dy: "+127vh" },
+  { icon: "med", x: "93.8%", y: "-16vh", s: 24, r: 67, spin: 86, dur: 36, delay: -24, o: 0.54, dx: "-3vw", dy: "+131vh" },
+  { icon: "kit", x: "5.1%", y: "64vh", s: 76, r: 33, spin: -89, dur: 57, delay: -44, o: 0.53, dx: "-3vw", dy: "+100vh" },
+  { icon: "cell", x: "1.8%", y: "92vh", s: 28, r: 63, spin: 38, dur: 56, delay: -26, o: 0.47, dx: "-0vw", dy: "+115vh" },
+  { icon: "phoenix", x: "1.1%", y: "36vh", s: 76, r: 18, spin: 52, dur: 52, delay: -10, o: 0.55, dx: "-11vw", dy: "+114vh" },
 ];
 
 function CupDrift() {
@@ -126,13 +136,15 @@ function CupDrift() {
           style={
             {
               "--x": d.x,
+              "--y": d.y,
+              "--dx": d.dx,
+              "--dy": d.dy,
               "--s": `${d.s}px`,
               "--r": `${d.r}deg`,
-              "--spin": `${d.r < 0 ? 44 : -44}deg`,
+              "--spin": `${d.spin}deg`,
               "--dur": `${d.dur}s`,
               "--delay": `${d.delay}s`,
               "--o": d.o,
-              insetBlockStart: d.y,
               backgroundImage: `url(${SUPPLY[d.icon]})`,
             } as CSSProperties
           }

@@ -421,8 +421,10 @@
 
 /* ============================== 3.5 背景飘浮装饰 ============================== */
 /* 纯色背景里飘的补给：容器 fixed 铺满视口、压在内容下面，落在纸卡上的被
-   不透明背景盖住，只在 gutter 与章节间隙露出来。只动 translate 与 rotate，
-   合成线程；prefers-reduced-motion 下停掉，元素靠 inset-block-start 静态散布。 */
+   不透明背景盖住，只在 gutter 与章节间隙露出来。
+   每个元素有自己独立的起点与位移向量 (dx, dy)——四成斜着走、一成往上飘、
+   其余主向下，方向才真的不固定。首尾各留一段 opacity 包络，
+   infinite 循环回到起点时不会闪一下。 */
 .worlds-edge .cup-drift {
   position: fixed;
   inset: 0;
@@ -433,6 +435,7 @@
 .worlds-edge .drift {
   position: absolute;
   inset-inline-start: var(--x);
+  inset-block-start: var(--y);
   inline-size: var(--s);
   block-size: var(--s);
   background-position: center;
@@ -440,20 +443,29 @@
   background-repeat: no-repeat;
   opacity: var(--o);
   rotate: var(--r);
-  /* 26 个元素各提 will-change 层太费内存——animation 本身就会提层 */
+  /* 深蓝底上再压一道影，图才浮得起来而不是糊在底色里 */
+  filter: drop-shadow(0 3px 14px #010a14cc) saturate(1.12);
 }
 @media (prefers-reduced-motion: no-preference) {
   .worlds-edge .drift {
-    animation: cup-fall var(--dur) linear var(--delay) infinite;
+    animation: cup-drift var(--dur) linear var(--delay) infinite;
   }
-  @keyframes cup-fall {
-    from {
-      translate: 0 -24vh;
+  @keyframes cup-drift {
+    0% {
+      translate: 0 0;
       rotate: var(--r);
+      opacity: 0;
     }
-    to {
-      translate: 0 124vh;
+    11% {
+      opacity: var(--o);
+    }
+    84% {
+      opacity: var(--o);
+    }
+    100% {
+      translate: var(--dx) var(--dy);
       rotate: calc(var(--r) + var(--spin));
+      opacity: 0;
     }
   }
 }
