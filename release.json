@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "version": "35.37.6",
+  "tag": "v35.37.6",
+  "commit": "a2b9315d7c5faf388a59ca476d7b0f4ea73a7f99",
+  "commit_short": "a2b9315",
+  "published_at": "2027-01-01T19:17:06Z",
+  "api_image": "ghcr.io/ytmour/apexnexus-api",
+  "web_image": "ghcr.io/ytmour/apexnexus-web",
+  "api_tag": "35.37.6",
+  "web_tag": "35.37.6",
+  "api_digest": "sha256:67b790a7af2e5dce633cacc258e09e79337f28803fee7cb546e68f8500df8a5a",
+  "web_digest": "sha256:817880517234789de478ff57928ef4c6895090c8a9c420a3dfd663933ebd6365",
+  "requires_db_migrate": false,
+  "migrations_added": [],
+  "changelog": "**Full Changelog**: https://github.com/YtMour/ApexNexus/compare/v35.37.5...v35.37.6\n"
+}
