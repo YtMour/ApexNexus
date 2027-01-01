@@ -1,5 +1,15 @@
 # ApexNexus 更新记录
 
+## v35.34.4 — 波 P144.4：手机 hero 内容压回图里（2027-01-01）
+
+窄屏也把内容叠在背景图上。桌面那套 `justify-self: end` + 13vw 右边距是为了给冰塔让位，手机没这个余地 —— 直接居中，图退回 `cover` 从 40% 处取，上下裁掉一点换内容叠上去。三个坑：
+
+- `hero-media` 用 `min-block-size: min(88vw, 430px)` 兜住内容高度，`max-block-size` 归零 —— 原来那条 `min(68vw, 94dvh)` 在 390 宽下只有 265px，装不下 328px 的内容。
+- **2417 行那条 `block-size: auto` + `object-fit: fill`** 是 P143.3 时代「内容回到图下方正常流」那版留下的，源序排在最后，把窄屏那条 `cover` 整条压掉 —— 图按 3:2 只占 260 高、media 343，下面空出一截深色。探针读到 `block: "259.875px" / fit: "fill"` 才定位到。
+- `.titlemark` 补 `aspect-ratio: 1600 / 495`。img 的 `block-size: auto` 要等解码，窄屏 hero-copy 那几行被压到 35px 时 img 照样溢出 67px，正好压住下面那行 slogan。
+
+斜压的「第一届」在窄屏压着字标的蓝色上沿，往上抬一档 + hero-copy 补 0.9rem 顶部内距。
+
 ## v35.34.3 — 波 P144.3：杯赛管理照赛事管理补齐 + 手机 hero 修好（2027-01-01）
 
 - **手机 hero 整块消失**：`hero-in` 住在 `hero-media` 里面（桌面靠 absolute `inset: 0` 对齐图的垂直中心）。窄屏它回正常流，就变成 media 的第二个流内子元素 —— 而 media 有 `max-block-size: min(68vw, 94dvh)` 与 `overflow: clip`，390 宽下上限只有 265px，正好把整块内容裁掉。窄屏 media 不限高、不裁。数据条的负 margin 35px 是第二个坑（`z-index: 8` 盖过 hero-in 的 7），窄屏一起归零 —— 那条覆盖必须排在 `.hero-strip` 定义之后，同特异性靠源序才赢。中间还漏了两处：注释块少了 `/*` 让整张 page.css 崩掉、新 media 块忘了收尾的 `}`。
