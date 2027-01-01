@@ -1,21 +1,5 @@
 # ApexNexus 更新记录
 
-## v35.37.4 — 波 P148：杯赛六个缺口收口（2027-01-02）
-
-> 波号让号：P147 整条被 hero 布局那条线占了（P147 / .1 / .2），这条线改 P148。
-> 代码注释里的波号一并 sed 过来。
-
-[docs/CUP_FLOW.md](CUP_FLOW.md) 第五节列的六条，逐条收。
-
-- **报名审核批量口**：后端 `registrationBulkAction` 一直认 `review-approve` / `review-reject` / `review-request-info`，前端 `ACTION_META` 只登记了 disqualify / withdraw / restore / select / bench 五个 —— 审核队列表头的勾选框在，勾了只能做那五个名额动作，**审不了**。`RegistrationActionKey` 补三项（文案写明「退回补材料的备注必填」，后端 `applyRegistrationReview` 那道校验），批量条上加「审核通过」直达按钮，不用绕「更多操作」。
-- **战队认证批量端点**：原来是 Teams 认证弹窗里 **for 循环**逐条 `PATCH /admin/teams/:id` —— 一届 320 支就是 320 个请求，中间失败逐条列，没有事务也没有一条批量审计。新增 `POST /admin/teams/verify` + `AdminVerifyTeams()`：走 `UpdateTeamByAdmin` 那条正路（rejected / none 时把状态推回 pending 的连带逻辑在里面），逐条收错、一条审计、回 `updated` 与 `failed`，上限 400 支。
-- **子赛事 reviewRequired 收口**：生成器 `CupStageGenerate` 早就是 `ReviewRequired: false`，缺的是波 P145.5 前端生成器建的那 27 条存量（那时硬写 true）。子赛事的队是抽签 / 分场塞进去的，不走公开报名，26 条各开一道闸没意义。`cup-series-fix.mjs` 收口（池子 true、子赛事 false），审计加一条断言 + 一条「池子该开闸」。
-- **两条线在界面上说清**：抽签队列看**审核态**，「参赛名单」勾正选与公布名单是另一条线。`cupDrawItem` 带 `PoolSeat` / `PoolReview`，房卡右边两个短标同时显示（`正选 / 审过`），面板文案写明互不阻塞。
-- **审核入口直达**：杯赛详情面板头加两个按钮 —— 「审核」跳 `/admin/tournaments/teams?event=<id>`、「战队认证」跳 `/admin/teams?verify=pending`。
-- **名单单自动补**：`CupEnsurePoolEntry` 钩子挂在 `POST /tournaments/:id/register` 之后 —— 报名成功且这条赛事是某届的池子（series 非空 + stage 归一成 pool）且该队无单，补一条 `source=self`、`batchId=cup-page` 的名单单。补不上不挡报名。补法放在报名那侧而不是抽签那侧：谁报的名谁负责留档。
-- **审计器修一处 TDZ**：`entryTeams` 在 F 段用、I 段才声明，报 `Cannot access before initialization`。
-- **验收**：本地全流程重演 + 十屏巡屏，审计 HIGH 0 · MED 0 · LOW 9（全是「五条轨道还没生成」这类正常项）。补出来的名单单 `Bassline | BL | self | provisioned | cup-page | 杯页报名自动补的名单单`；批量端点回 `updated: 3`，混一条不存在的 id 进去逐条报错、不拖累其它三条。
-
 ## v35.37.5 — 波 P147.2：hero 三块落位 + 响应式 + 横条 logo 吃满列宽（2027-01-02）
 
 联名横标收 16px（360 → 344，clamp 上限跟着收）。
@@ -34,6 +18,22 @@ hero 三块（桌面 1600）：
 赞助行横条 logo：
 
 - WALLHACK 260:73 → `block-size: 73px`、致动 620:180 → `75px`，`inline-size: 100%` 吃满列宽。四家都是 237/260 = 91% 填充。
+
+## v35.37.4 — 波 P148：杯赛六个缺口收口（2027-01-02）
+
+> 波号让号：P147 整条被 hero 布局那条线占了（P147 / .1 / .2），这条线改 P148。
+> 代码注释里的波号一并 sed 过来。
+
+[docs/CUP_FLOW.md](CUP_FLOW.md) 第五节列的六条，逐条收。
+
+- **报名审核批量口**：后端 `registrationBulkAction` 一直认 `review-approve` / `review-reject` / `review-request-info`，前端 `ACTION_META` 只登记了 disqualify / withdraw / restore / select / bench 五个 —— 审核队列表头的勾选框在，勾了只能做那五个名额动作，**审不了**。`RegistrationActionKey` 补三项（文案写明「退回补材料的备注必填」，后端 `applyRegistrationReview` 那道校验），批量条上加「审核通过」直达按钮，不用绕「更多操作」。
+- **战队认证批量端点**：原来是 Teams 认证弹窗里 **for 循环**逐条 `PATCH /admin/teams/:id` —— 一届 320 支就是 320 个请求，中间失败逐条列，没有事务也没有一条批量审计。新增 `POST /admin/teams/verify` + `AdminVerifyTeams()`：走 `UpdateTeamByAdmin` 那条正路（rejected / none 时把状态推回 pending 的连带逻辑在里面），逐条收错、一条审计、回 `updated` 与 `failed`，上限 400 支。
+- **子赛事 reviewRequired 收口**：生成器 `CupStageGenerate` 早就是 `ReviewRequired: false`，缺的是波 P145.5 前端生成器建的那 27 条存量（那时硬写 true）。子赛事的队是抽签 / 分场塞进去的，不走公开报名，26 条各开一道闸没意义。`cup-series-fix.mjs` 收口（池子 true、子赛事 false），审计加一条断言 + 一条「池子该开闸」。
+- **两条线在界面上说清**：抽签队列看**审核态**，「参赛名单」勾正选与公布名单是另一条线。`cupDrawItem` 带 `PoolSeat` / `PoolReview`，房卡右边两个短标同时显示（`正选 / 审过`），面板文案写明互不阻塞。
+- **审核入口直达**：杯赛详情面板头加两个按钮 —— 「审核」跳 `/admin/tournaments/teams?event=<id>`、「战队认证」跳 `/admin/teams?verify=pending`。
+- **名单单自动补**：`CupEnsurePoolEntry` 钩子挂在 `POST /tournaments/:id/register` 之后 —— 报名成功且这条赛事是某届的池子（series 非空 + stage 归一成 pool）且该队无单，补一条 `source=self`、`batchId=cup-page` 的名单单。补不上不挡报名。补法放在报名那侧而不是抽签那侧：谁报的名谁负责留档。
+- **审计器修一处 TDZ**：`entryTeams` 在 F 段用、I 段才声明，报 `Cannot access before initialization`。
+- **验收**：本地全流程重演 + 十屏巡屏，审计 HIGH 0 · MED 0 · LOW 9（全是「五条轨道还没生成」这类正常项）。补出来的名单单 `Bassline | BL | self | provisioned | cup-page | 杯页报名自动补的名单单`；批量端点回 `updated: 3`，混一条不存在的 id 进去逐条报错、不拖累其它三条。
 
 ## v35.37.1 — 波 P147.1：hero 撤回单列 + 三块内部斜对称（2027-01-02）
 
