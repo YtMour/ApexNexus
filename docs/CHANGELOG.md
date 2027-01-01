@@ -1,14 +1,13 @@
 # ApexNexus 更新记录
 
-## v35.33.7 — 波 P143.11：SJ Cup 图标字体与手绘补给（2027-01-01）
+## v35.33.7 — 波 P143.11：SJ Cup 手绘补给图标（2027-01-01）
 
 「世界尽头杯_图标字体」两套：SJ Gear（手绘补给与装备 U+E100–E10C）与 SJ 520（520 活动礼物 U+E200–E208），COLR/CPAL 彩色矢量 + SVG 回退。
 
 - **子集化对比**：全 13 个码位 843 KB，补给六件单独子集 701 KB——彩色图标的位图/COLR 数据本身就重。但三枚装饰 glyph（金三角 E107 / 金星光 E109 / 米白星光 E10A）只有 **13 KB**，那些是简单矢量。所以分两条路走。
-- **装饰走字体**：`public/fonts/cup-icons/sj-gear.woff2` 13 KB，`@font-face` + `font-display: block`（图标字体加载期别露豆腐块）。用在两处——章节标题右端一枚金星光、页脚手册那行两侧各一枚米白星光。用户点名不要大范围使用，就这两个位置。
-- **补给六件走 PNG**：小药 / 医疗箱 / 大电 / 凤凰治疗包 / 冰蓝装备组合 / 暗金装备组合，同批透明 PNG 转 webp 只有 **80 KB**（6 个），比字体的 701 KB 划算一个数量级，而且不用管 Firefox 的 SVG 回退。替换掉参赛须知六条原来的子弹图标——ammo 是弹药语义，手绘补给才配这套冰雪主题。`cupRules` 的 `ammo` 字段改 `icon`。
-- **子集命令**：`python -m fontTools.subset SJ-Gear.otf --unicodes=U+E107,U+E109,U+E10A --flavor=woff2 --layout-features= --no-hinting --desubroutinize`。彩色字体要 subset 得先装 `lxml`——`subset/svg.py` 没它会直接 `ImportError`，OTF 与 TTF 都躲不过。
-- SJ 520 那套（520 活动礼物）这一版用不上，子集出来 685 KB 没进仓库，要用时重跑一次子集命令即可。
+- **星星只留在主字标上**：P143.11 先把装饰 glyph 挂了两处——章节标题右端一枚金星光、页脚手册那行两侧各一枚米白星光。用户否掉：「除了世界尽头杯这个主图标使用星星，其他地方不要使用」。两处伪元素删掉，`public/fonts/cup-icons/sj-gear.woff2` 与 `@font-face` 一起走——星星是 SJ Cup 字标（`brand-cup.webp`）自带的，图片里就有，不需要字体再画一遍。
+- **子集命令留着**：`python -m fontTools.subset SJ-Gear.otf --unicodes=… --flavor=woff2 --layout-features= --no-hinting --desubroutinize`。彩色字体要 subset 得先装 `lxml`——`subset/svg.py` 没它会直接 `ImportError`，OTF 与 TTF 都躲不过。命令与码位表记在 `scripts/cup-hero-layers.py` 尾部，要用重跑一次。
+- SJ 520 那套（520 活动礼物 U+E200–E208）子集出来 685 KB，这一版没用到，没进仓库。
 
 ## v35.33.6 — 波 P143.10：赞助卡做减法 + 图片位（2027-01-01）
 
