@@ -273,11 +273,76 @@ export const cupPrizeNotes = [
 
 /** 页内锚点导航。 */
 export const cupSections = [
-  { no: "01", id: "facts", label: "赛事速览" },
-  { no: "02", id: "stages", label: "赛制日程" },
-  { no: "03", id: "prize", label: "奖金奖品" },
+  { no: "01", id: "prize", label: "奖金奖品" },
+  { no: "02", id: "facts", label: "赛事速览" },
+  { no: "03", id: "stages", label: "赛制日程" },
   { no: "04", id: "rules", label: "参赛须知" },
   { no: "05", id: "crew", label: "赛事阵容" },
   { no: "06", id: "signup", label: "战队报名" },
-  { no: "07", id: "teams", label: "参赛名单" },
+  { no: "07", id: "manage", label: "杯赛管理" },
+] as const;
+
+/**
+ * 杯赛赛季（第 07 章「杯赛管理」）。
+ *
+ * 账户体系回归常规注册流程之后，这一章不再是「开通账户的名单」——
+ * 名单是报名的结果，赛季才是组织者要建与管的东西。状态由起止日期与
+ * phase 推导，不存布尔，免得三个字段互相打脸。
+ */
+export type CupSeasonPhase = "planning" | "signup" | "live" | "done";
+
+export type CupSeason = {
+  code: string;
+  name: string;
+  phase: CupSeasonPhase;
+  /** 报名窗口 */
+  enroll: string;
+  /** 比赛窗口 */
+  window: string;
+  /** 队伍上限，0 表示不限 */
+  cap: number;
+  teams: number;
+  /** 现金奖池（元），0 表示纯实物 */
+  purse: number;
+  note: string;
+};
+
+export const cupPhaseLabel: Record<CupSeasonPhase, string> = {
+  planning: "筹备中",
+  signup: "报名中",
+  live: "进行中",
+  done: "已结束",
+};
+
+export const cupSeasons: CupSeason[] = [
+  {
+    code: "WEC-01",
+    name: "第一届 · 世界尽头杯",
+    phase: "signup",
+    enroll: "2026.12.20 – 2027.01.07",
+    window: "2027.01.08 – 01.17",
+    cap: 320,
+    teams: 286,
+    purse: 3150,
+    note: "3 + 1 人制，等级高于 100 级，赛点制 50 分",
+  },
+  {
+    code: "WEC-00",
+    name: "试办赛 · 冬训杯",
+    phase: "done",
+    enroll: "2026.08.01 – 08.14",
+    window: "2026.08.15 – 08.22",
+    cap: 96,
+    teams: 88,
+    purse: 0,
+    note: "仅积分赛，验证房间码保险箱与 ALGS 计分引擎",
+  },
+] as const;
+
+/** 新建赛季表单的默认值与可选赛制。 */
+export const cupSeasonFormats = [
+  { value: "points", label: "净分积分制 · 赛点 50 分" },
+  { value: "algs", label: "ALGS 名次分 + 击杀分" },
+  { value: "single", label: "单局淘汰" },
+  { value: "double", label: "双败淘汰" },
 ] as const;

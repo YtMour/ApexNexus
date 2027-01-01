@@ -1,8 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
-import { CalendarDays, ChevronsDown, Flag, Mic, Search, Trophy, Users, Video } from "lucide-react";
+import {
+  CalendarDays,
+  CalendarPlus,
+  ChevronsDown,
+  Flag,
+  Mic,
+  Shield,
+  Trophy,
+  Users,
+  Video,
+} from "lucide-react";
 
 import { Seo } from "@/components/Seo";
 import { EVO_LOGO } from "@/lib/skinIcon";
+import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/store/auth";
 import {
   cupCheckins,
@@ -17,6 +28,9 @@ import {
   cupSponsors,
   cupRules,
   cupSections,
+  cupPhaseLabel,
+  cupSeasonFormats,
+  cupSeasons,
   cupSignupChecklist,
   cupSignupRules,
   cupSlogan,
@@ -27,6 +41,7 @@ import {
   starterLimit,
   teamLimit,
 } from "./event";
+import type { CupSeason, CupSeasonPhase } from "./event";
 import { Chapter } from "./Chapter";
 import { CupPlayerPanels, CupScheduleCard } from "./CupPanels";
 
@@ -97,38 +112,38 @@ type DriftItem = {
 };
 
 const DRIFT: DriftItem[] = [
-  { icon: "med", x: "2.2%", y: "-9vh", s: 46, r: 51, spin: -90, dur: 43, delay: -5, o: 0.45, dx: "-21vw", dy: "+46vh" },
-  { icon: "kit", x: "5.4%", y: "4vh", s: 40, r: -54, spin: 85, dur: 42, delay: -34, o: 0.46, dx: "+9vw", dy: "+137vh" },
-  { icon: "cell", x: "1.4%", y: "14vh", s: 34, r: 50, spin: 44, dur: 55, delay: -13, o: 0.58, dx: "-8vw", dy: "+93vh" },
-  { icon: "phoenix", x: "6.0%", y: "30vh", s: 28, r: 8, spin: 49, dur: 37, delay: -17, o: 0.57, dx: "+7vw", dy: "+68vh" },
-  { icon: "gearBlue", x: "2.4%", y: "45vh", s: 24, r: 8, spin: 56, dur: 29, delay: -28, o: 0.61, dx: "-29vw", dy: "+52vh" },
-  { icon: "gearGold", x: "6.0%", y: "56vh", s: 52, r: -60, spin: 52, dur: 44, delay: -3, o: 0.56, dx: "+10vw", dy: "+126vh" },
-  { icon: "tri", x: "4.8%", y: "68vh", s: 36, r: 59, spin: -81, dur: 64, delay: -27, o: 0.51, dx: "+29vw", dy: "+38vh" },
-  { icon: "med", x: "1.8%", y: "83vh", s: 24, r: -16, spin: 62, dur: 31, delay: -30, o: 0.45, dx: "-9vw", dy: "+59vh" },
-  { icon: "kit", x: "5.4%", y: "94vh", s: 58, r: 49, spin: 98, dur: 35, delay: -24, o: 0.54, dx: "+16vw", dy: "+121vh" },
-  { icon: "cell", x: "1.0%", y: "110vh", s: 46, r: 44, spin: 73, dur: 45, delay: -36, o: 0.61, dx: "+26vw", dy: "+41vh" },
-  { icon: "phoenix", x: "16.3%", y: "-11vh", s: 34, r: -35, spin: -43, dur: 32, delay: -4, o: 0.43, dx: "+14vw", dy: "+112vh" },
-  { icon: "gearBlue", x: "16.8%", y: "-0vh", s: 40, r: -56, spin: 86, dur: 44, delay: -24, o: 0.47, dx: "+9vw", dy: "+119vh" },
-  { icon: "gearGold", x: "10.7%", y: "11vh", s: 40, r: -77, spin: -91, dur: 43, delay: -34, o: 0.4, dx: "+4vw", dy: "+97vh" },
-  { icon: "tri", x: "64.2%", y: "22vh", s: 36, r: 27, spin: 77, dur: 57, delay: -18, o: 0.42, dx: "+29vw", dy: "+65vh" },
-  { icon: "med", x: "70.7%", y: "33vh", s: 28, r: -2, spin: -55, dur: 53, delay: -10, o: 0.43, dx: "-11vw", dy: "+107vh" },
-  { icon: "kit", x: "50.5%", y: "46vh", s: 46, r: -43, spin: -89, dur: 54, delay: -33, o: 0.4, dx: "+11vw", dy: "+95vh" },
-  { icon: "cell", x: "10.7%", y: "57vh", s: 24, r: 56, spin: 71, dur: 26, delay: -12, o: 0.49, dx: "-15vw", dy: "+128vh" },
-  { icon: "phoenix", x: "58.2%", y: "68vh", s: 58, r: -40, spin: 35, dur: 46, delay: -21, o: 0.43, dx: "+22vw", dy: "+55vh" },
-  { icon: "gearBlue", x: "71.1%", y: "77vh", s: 96, r: 77, spin: -34, dur: 53, delay: -35, o: 0.42, dx: "-17vw", dy: "+142vh" },
-  { icon: "gearGold", x: "71.0%", y: "88vh", s: 96, r: 7, spin: -50, dur: 47, delay: -41, o: 0.45, dx: "+5vw", dy: "+117vh" },
-  { icon: "tri", x: "73.1%", y: "99vh", s: 26, r: -65, spin: 95, dur: 64, delay: -60, o: 0.45, dx: "+15vw", dy: "+94vh" },
-  { icon: "med", x: "49.6%", y: "110vh", s: 24, r: 1, spin: -76, dur: 53, delay: -43, o: 0.42, dx: "+12vw", dy: "+71vh" },
-  { icon: "kit", x: "96.0%", y: "-7vh", s: 28, r: -3, spin: 32, dur: 55, delay: -18, o: 0.46, dx: "-8vw", dy: "+44vh" },
-  { icon: "cell", x: "96.9%", y: "6vh", s: 76, r: 26, spin: 39, dur: 38, delay: -30, o: 0.5, dx: "-7vw", dy: "+117vh" },
-  { icon: "phoenix", x: "99.1%", y: "16vh", s: 28, r: -6, spin: 38, dur: 27, delay: -23, o: 0.52, dx: "-18vw", dy: "+138vh" },
-  { icon: "gearBlue", x: "96.1%", y: "30vh", s: 86, r: 0, spin: -85, dur: 47, delay: -38, o: 0.57, dx: "+1vw", dy: "+94vh" },
-  { icon: "gearGold", x: "94.8%", y: "43vh", s: 34, r: 28, spin: 51, dur: 27, delay: -2, o: 0.55, dx: "+8vw", dy: "+132vh" },
-  { icon: "tri", x: "93.4%", y: "54vh", s: 26, r: -67, spin: 85, dur: 44, delay: -26, o: 0.55, dx: "-10vw", dy: "+94vh" },
-  { icon: "med", x: "96.2%", y: "71vh", s: 40, r: 76, spin: 84, dur: 57, delay: -56, o: 0.57, dx: "+17vw", dy: "+136vh" },
-  { icon: "kit", x: "92.4%", y: "82vh", s: 66, r: 40, spin: -84, dur: 38, delay: -31, o: 0.51, dx: "-10vw", dy: "+64vh" },
-  { icon: "cell", x: "95.0%", y: "96vh", s: 40, r: -42, spin: 53, dur: 38, delay: -30, o: 0.49, dx: "+8vw", dy: "-40vh" },
-  { icon: "phoenix", x: "93.0%", y: "109vh", s: 58, r: -51, spin: 49, dur: 38, delay: -14, o: 0.49, dx: "+8vw", dy: "+126vh" },
+  { icon: "med", x: "2.2%", y: "-9vh", s: 46, r: 51, spin: -90, dur: 43, delay: -5, o: 0.64, dx: "-21vw", dy: "+46vh" },
+  { icon: "kit", x: "5.4%", y: "4vh", s: 40, r: -54, spin: 85, dur: 42, delay: -34, o: 0.65, dx: "+9vw", dy: "+137vh" },
+  { icon: "cell", x: "1.4%", y: "14vh", s: 34, r: 50, spin: 44, dur: 55, delay: -13, o: 0.82, dx: "-8vw", dy: "+93vh" },
+  { icon: "phoenix", x: "6.0%", y: "30vh", s: 28, r: 8, spin: 49, dur: 37, delay: -17, o: 0.81, dx: "+7vw", dy: "+68vh" },
+  { icon: "gearBlue", x: "2.4%", y: "45vh", s: 24, r: 8, spin: 56, dur: 29, delay: -28, o: 0.86, dx: "-29vw", dy: "+52vh" },
+  { icon: "gearGold", x: "6.0%", y: "56vh", s: 52, r: -60, spin: 52, dur: 44, delay: -3, o: 0.8, dx: "+10vw", dy: "+126vh" },
+  { icon: "tri", x: "4.8%", y: "68vh", s: 36, r: 59, spin: -81, dur: 64, delay: -27, o: 0.72, dx: "+29vw", dy: "+38vh" },
+  { icon: "med", x: "1.8%", y: "83vh", s: 24, r: -16, spin: 62, dur: 31, delay: -30, o: 0.64, dx: "-9vw", dy: "+59vh" },
+  { icon: "kit", x: "5.4%", y: "94vh", s: 58, r: 49, spin: 98, dur: 35, delay: -24, o: 0.77, dx: "+16vw", dy: "+121vh" },
+  { icon: "cell", x: "1.0%", y: "110vh", s: 46, r: 44, spin: 73, dur: 45, delay: -36, o: 0.86, dx: "+26vw", dy: "+41vh" },
+  { icon: "phoenix", x: "16.3%", y: "-11vh", s: 34, r: -35, spin: -43, dur: 32, delay: -4, o: 0.61, dx: "+14vw", dy: "+112vh" },
+  { icon: "gearBlue", x: "16.8%", y: "-0vh", s: 40, r: -56, spin: 86, dur: 44, delay: -24, o: 0.67, dx: "+9vw", dy: "+119vh" },
+  { icon: "gearGold", x: "10.7%", y: "11vh", s: 40, r: -77, spin: -91, dur: 43, delay: -34, o: 0.57, dx: "+4vw", dy: "+97vh" },
+  { icon: "tri", x: "64.2%", y: "22vh", s: 36, r: 27, spin: 77, dur: 57, delay: -18, o: 0.6, dx: "+29vw", dy: "+65vh" },
+  { icon: "med", x: "70.7%", y: "33vh", s: 28, r: -2, spin: -55, dur: 53, delay: -10, o: 0.61, dx: "-11vw", dy: "+107vh" },
+  { icon: "kit", x: "50.5%", y: "46vh", s: 46, r: -43, spin: -89, dur: 54, delay: -33, o: 0.57, dx: "+11vw", dy: "+95vh" },
+  { icon: "cell", x: "10.7%", y: "57vh", s: 24, r: 56, spin: 71, dur: 26, delay: -12, o: 0.7, dx: "-15vw", dy: "+128vh" },
+  { icon: "phoenix", x: "58.2%", y: "68vh", s: 58, r: -40, spin: 35, dur: 46, delay: -21, o: 0.61, dx: "+22vw", dy: "+55vh" },
+  { icon: "gearBlue", x: "71.1%", y: "77vh", s: 96, r: 77, spin: -34, dur: 53, delay: -35, o: 0.6, dx: "-17vw", dy: "+142vh" },
+  { icon: "gearGold", x: "71.0%", y: "88vh", s: 96, r: 7, spin: -50, dur: 47, delay: -41, o: 0.64, dx: "+5vw", dy: "+117vh" },
+  { icon: "tri", x: "73.1%", y: "99vh", s: 26, r: -65, spin: 95, dur: 64, delay: -60, o: 0.64, dx: "+15vw", dy: "+94vh" },
+  { icon: "med", x: "49.6%", y: "110vh", s: 24, r: 1, spin: -76, dur: 53, delay: -43, o: 0.6, dx: "+12vw", dy: "+71vh" },
+  { icon: "kit", x: "96.0%", y: "-7vh", s: 28, r: -3, spin: 32, dur: 55, delay: -18, o: 0.65, dx: "-8vw", dy: "+44vh" },
+  { icon: "cell", x: "96.9%", y: "6vh", s: 76, r: 26, spin: 39, dur: 38, delay: -30, o: 0.71, dx: "-7vw", dy: "+117vh" },
+  { icon: "phoenix", x: "99.1%", y: "16vh", s: 28, r: -6, spin: 38, dur: 27, delay: -23, o: 0.74, dx: "-18vw", dy: "+138vh" },
+  { icon: "gearBlue", x: "96.1%", y: "30vh", s: 86, r: 0, spin: -85, dur: 47, delay: -38, o: 0.81, dx: "+1vw", dy: "+94vh" },
+  { icon: "gearGold", x: "94.8%", y: "43vh", s: 34, r: 28, spin: 51, dur: 27, delay: -2, o: 0.78, dx: "+8vw", dy: "+132vh" },
+  { icon: "tri", x: "93.4%", y: "54vh", s: 26, r: -67, spin: 85, dur: 44, delay: -26, o: 0.78, dx: "-10vw", dy: "+94vh" },
+  { icon: "med", x: "96.2%", y: "71vh", s: 40, r: 76, spin: 84, dur: 57, delay: -56, o: 0.81, dx: "+17vw", dy: "+136vh" },
+  { icon: "kit", x: "92.4%", y: "82vh", s: 66, r: 40, spin: -84, dur: 38, delay: -31, o: 0.72, dx: "-10vw", dy: "+64vh" },
+  { icon: "cell", x: "95.0%", y: "96vh", s: 40, r: -42, spin: 53, dur: 38, delay: -30, o: 0.7, dx: "+8vw", dy: "-40vh" },
+  { icon: "phoenix", x: "93.0%", y: "109vh", s: 58, r: -51, spin: 49, dur: 38, delay: -14, o: 0.7, dx: "+8vw", dy: "+126vh" },
 ];
 
 function CupDrift() {
@@ -288,13 +303,91 @@ function Hero({ onCta, ctaLabel }: { onCta: () => void; ctaLabel: string }) {
   );
 }
 
+/* ---------------------------------- 奖池 --------------------------------- */
+
+function Prize() {
+  return (
+    <Chapter id="prize" no="01" title="奖金与奖品" sub="现金奖池 3,150 元 · 前十均有奖金">
+      {/* 金杯在左，奖台板在右——奖台跟标题分开摆会跟「前十均有奖金」讲重复的话 */}
+      <div className="paper paper--gold prize-head">
+        <img src={cupImg} alt="" width={1280} height={640} loading="lazy" />
+        <div className="prize-board">
+          <p className="prize-headline">
+            现金奖池 <strong>3,150 元</strong>
+            <span>前十名均有奖金</span>
+          </p>
+          <div className="podium">
+            {cupPrizes.map((p) => (
+              <article className={`tier tier--${p.tier}`} key={p.place}>
+                <span className="tier-place">{p.place}</span>
+                <strong>
+                  {p.amount}
+                  <i>{p.unit}</i>
+                </strong>
+                <span className="tier-note">{p.note}</span>
+                <span className="tier-step" aria-hidden />
+              </article>
+            ))}
+          </div>
+          <ul className="prize-tail">
+            {cupPrizeTail.map((p) => (
+              <li key={p.place}>
+                <b>{p.place}</b>
+                <strong>{p.amount}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className="paper">
+        <h3>实物奖品</h3>
+        <p className="cup-sub">四家金主，实物奖品共 12 件。</p>
+        <div className="sponsors-grid">
+          {cupSponsors.map((sp) => (
+            <article className="sponsor-card" key={sp.brand}>
+              <span className="sponsor-media">
+                {sp.mark === "pulsar" && (
+                  <img className="sponsor-logo--mono" src={sponsorPulsar} alt={sp.brand} width={640} height={220} loading="lazy" />
+                )}
+                {sp.mark === "zd" && <img src={zdMark} alt={sp.brand} width={620} height={191} loading="lazy" />}
+                {sp.mark === "epz" && <img src={sponsorEpz} alt={sp.brand} width={560} height={175} loading="lazy" />}
+                {sp.mark === null && <b className="sponsor-wordmark">{sp.brand}</b>}
+              </span>
+              <div className="sponsor-line">
+                <span className="sponsor-brand">{sp.brand}</span>
+              </div>
+              <h4>
+                {sp.item}
+                {sp.pick && <em>{sp.pick}</em>}
+              </h4>
+              <p className="sponsor-who">{sp.who}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+
+      <div className="paper">
+        <dl className="prize-notes">
+          {cupPrizeNotes.map((n) => (
+            <div key={n.label}>
+              <dt>{n.label}</dt>
+              <dd>{n.body}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </Chapter>
+  );
+}
+
 /* --------------------------------- 速览 --------------------------------- */
 
 const FACT_ICON = [CalendarDays, Users, Trophy, Flag];
 
 function Facts() {
   return (
-    <Chapter id="facts" no="01" title="赛事速览" sub="2027 年 1 月 · 北京时间">
+    <Chapter id="facts" no="02" title="赛事速览" sub="2027 年 1 月 · 北京时间">
       <dl className="facts">
         {cupFacts.map((f, i) => {
           const Icon = FACT_ICON[i] ?? CalendarDays;
@@ -323,7 +416,7 @@ function Stages() {
   return (
     <Chapter
       id="stages"
-      no="02"
+      no="03"
       title="赛制与日程"
       sub="决赛前共 25 场次、150 局"
       aside={
@@ -411,84 +504,6 @@ function Stages() {
         <p className="cup-note">
           休赛日 01.13 复核 40 强名单并公布分组。积分外卡：初赛每房 20 队，除 64 支直晋队外按六局净分取前 16 名，不加赛。
         </p>
-      </div>
-    </Chapter>
-  );
-}
-
-/* ---------------------------------- 奖池 --------------------------------- */
-
-function Prize() {
-  return (
-    <Chapter id="prize" no="03" title="奖金与奖品" sub="现金奖池 3,150 元 · 前十均有奖金">
-      {/* 金杯在左，奖台板在右——奖台跟标题分开摆会跟「前十均有奖金」讲重复的话 */}
-      <div className="paper paper--gold prize-head">
-        <img src={cupImg} alt="" width={1280} height={640} loading="lazy" />
-        <div className="prize-board">
-          <p className="prize-headline">
-            现金奖池 <strong>3,150 元</strong>
-            <span>前十名均有奖金</span>
-          </p>
-          <div className="podium">
-            {cupPrizes.map((p) => (
-              <article className={`tier tier--${p.tier}`} key={p.place}>
-                <span className="tier-place">{p.place}</span>
-                <strong>
-                  {p.amount}
-                  <i>{p.unit}</i>
-                </strong>
-                <span className="tier-note">{p.note}</span>
-                <span className="tier-step" aria-hidden />
-              </article>
-            ))}
-          </div>
-          <ul className="prize-tail">
-            {cupPrizeTail.map((p) => (
-              <li key={p.place}>
-                <b>{p.place}</b>
-                <strong>{p.amount}</strong>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      <div className="paper">
-        <h3>实物奖品</h3>
-        <p className="cup-sub">四家金主，实物奖品共 12 件。</p>
-        <div className="sponsors-grid">
-          {cupSponsors.map((sp) => (
-            <article className="sponsor-card" key={sp.brand}>
-              <span className="sponsor-media">
-                {sp.mark === "pulsar" && (
-                  <img className="sponsor-logo--mono" src={sponsorPulsar} alt={sp.brand} width={640} height={220} loading="lazy" />
-                )}
-                {sp.mark === "zd" && <img src={zdMark} alt={sp.brand} width={620} height={191} loading="lazy" />}
-                {sp.mark === "epz" && <img src={sponsorEpz} alt={sp.brand} width={560} height={175} loading="lazy" />}
-                {sp.mark === null && <b className="sponsor-wordmark">{sp.brand}</b>}
-              </span>
-              <div className="sponsor-line">
-                <span className="sponsor-brand">{sp.brand}</span>
-              </div>
-              <h4>
-                {sp.item}
-                {sp.pick && <em>{sp.pick}</em>}
-              </h4>
-              <p className="sponsor-who">{sp.who}</p>
-            </article>
-          ))}
-        </div>
-      </div>
-
-      <div className="paper">
-        <dl className="prize-notes">
-          {cupPrizeNotes.map((n) => (
-            <div key={n.label}>
-              <dt>{n.label}</dt>
-              <dd>{n.body}</dd>
-            </div>
-          ))}
-        </dl>
       </div>
     </Chapter>
   );
@@ -582,41 +597,193 @@ function Crew() {
   );
 }
 
-/* --------------------------------- 名单目录 ------------------------------- */
+/* --------------------------------- 杯赛管理 -------------------------------- */
 
-function Directory() {
-  const [keyword, setKeyword] = useState("");
-  const query = keyword.trim().toLowerCase();
-  const matches = teams.filter((t) =>
-    [t.name, t.tag, t.captain, ...t.players].some((value) => value.toLowerCase().includes(query)),
-  );
+/**
+ * 第 07 章。账户体系回归常规注册流程之后，这一章不再是「开通账户的名单」——
+ * 名单是报名的结果，赛季才是组织者要建与管的东西。
+ * canManage 由页面按角色传进来：非管理员看到同一份列表，只是没有写操作。
+ */
+function CupManage({ canManage }: { canManage: boolean }) {
+  const [rows, setRows] = useState<CupSeason[]>(() => cupSeasons.map((x) => ({ ...x })));
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState({ code: "", name: "", format: "points", enroll: "", window: "", cap: 320, purse: 0, note: "" });
+
+  const live = rows.filter((r) => r.phase === "live" || r.phase === "signup").length;
+  const total = rows.reduce((n, r) => n + r.teams, 0);
+  const purse = rows.reduce((n, r) => n + r.purse, 0);
+
+  function add(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const code = String(form.get("code") ?? "").trim();
+    const name = String(form.get("name") ?? "").trim();
+    if (!code || !name) return;
+    setRows((prev) => [
+      {
+        code,
+        name,
+        phase: "planning",
+        enroll: String(form.get("enroll") ?? "").trim() || "待定",
+        window: String(form.get("window") ?? "").trim() || "待定",
+        cap: Number(form.get("cap")) || 0,
+        teams: 0,
+        purse: Number(form.get("purse")) || 0,
+        note: String(form.get("note") ?? "").trim() || "—",
+      },
+      ...prev,
+    ]);
+    setDraft({ code: "", name: "", format: "points", enroll: "", window: "", cap: 320, purse: 0, note: "" });
+    setOpen(false);
+  }
+
+  function cycle(code: string) {
+    const order: CupSeasonPhase[] = ["planning", "signup", "live", "done"];
+    setRows((prev) =>
+      prev.map((r) => (r.code === code ? { ...r, phase: order[(order.indexOf(r.phase) + 1) % order.length] } : r)),
+    );
+  }
+
   return (
-    <Chapter id="teams" no="07" title="参赛战队" sub={CUP_DEMO ? "示例名单" : "参赛名单"}>
+    <Chapter
+      id="manage"
+      no="07"
+      title="杯赛管理"
+      sub="赛季的创建与推进"
+      aside={
+        <dl className="season-tally">
+          <div>
+            <dt>开放赛季</dt>
+            <dd>{live}</dd>
+          </div>
+          <div>
+            <dt>累计队伍</dt>
+            <dd>{total}</dd>
+          </div>
+          <div>
+            <dt>累计奖池</dt>
+            <dd>{purse ? `${purse.toLocaleString("zh-CN")} 元` : "—"}</dd>
+          </div>
+        </dl>
+      }
+    >
       <div className="paper">
-        <div className="listtop">
-          <b aria-live="polite">
-            {query ? "搜索结果" : CUP_DEMO ? "示例名单" : "参赛名单"} · {matches.length} 支战队
-          </b>
-          <label className="search">
-            <Search aria-hidden />
-            <input
-              aria-label="搜索战队或选手"
-              type="search"
-              placeholder="搜索战队或选手"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-            />
-          </label>
-        </div>
-        <div>
-          {matches.map((team) => (
-            <div className="team-row" key={team.tag}>
-              <Roster team={team} />
-            </div>
-          ))}
-          {!matches.length && (
-            <p>{teams.length ? "没有匹配的战队，试试其他关键词。" : "参赛名单即将公布。"}</p>
+        <div className="manage-head">
+          <p className="cup-sub">
+            赛季是杯赛的容器——报名窗口、赛制、奖池都挂在赛季上。状态按筹备 → 报名 → 进行 → 结束推进。
+          </p>
+          {canManage && (
+            <button type="button" className="btn gold" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+              <CalendarPlus aria-hidden />
+              <span>{open ? "收起" : "新建赛季"}</span>
+            </button>
           )}
+        </div>
+
+        {open && canManage && (
+          <form className="season-form" onSubmit={add}>
+            <label>
+              <span>赛季编号</span>
+              <input name="code" required placeholder="WEC-02" value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} />
+            </label>
+            <label>
+              <span>赛季名称</span>
+              <input name="name" required placeholder="第二届 · 世界尽头杯" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+            </label>
+            <label>
+              <span>赛制</span>
+              <select name="format" value={draft.format} onChange={(e) => setDraft({ ...draft, format: e.target.value })}>
+                {cupSeasonFormats.map((f) => (
+                  <option key={f.value} value={f.value}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>报名窗口</span>
+              <input name="enroll" placeholder="2027.06.01 – 06.20" value={draft.enroll} onChange={(e) => setDraft({ ...draft, enroll: e.target.value })} />
+            </label>
+            <label>
+              <span>比赛窗口</span>
+              <input name="window" placeholder="2027.06.21 – 06.30" value={draft.window} onChange={(e) => setDraft({ ...draft, window: e.target.value })} />
+            </label>
+            <label>
+              <span>队伍上限</span>
+              <input name="cap" type="number" min={0} step={1} value={draft.cap} onChange={(e) => setDraft({ ...draft, cap: Number(e.target.value) })} />
+            </label>
+            <label>
+              <span>现金奖池（元）</span>
+              <input name="purse" type="number" min={0} step={50} value={draft.purse} onChange={(e) => setDraft({ ...draft, purse: Number(e.target.value) })} />
+            </label>
+            <label className="season-form-note">
+              <span>备注</span>
+              <input name="note" placeholder="3 + 1 人制，等级高于 100 级" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
+            </label>
+            <button type="submit" className="btn ghost">
+              <Flag aria-hidden />
+              <span>创建</span>
+            </button>
+          </form>
+        )}
+
+        <div className="tablewrap">
+          <table className="seasons">
+            <thead>
+              <tr>
+                <th scope="col">赛季</th>
+                <th scope="col">状态</th>
+                <th scope="col">报名窗口</th>
+                <th scope="col">比赛窗口</th>
+                <th scope="col">队伍</th>
+                <th scope="col">奖池</th>
+                {canManage && <th scope="col">推进</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.code}>
+                  <th scope="row">
+                    <b>{r.name}</b>
+                    <span>{r.code}</span>
+                    <em>{r.note}</em>
+                  </th>
+                  <td>
+                    <span className={`season-phase phase--${r.phase}`}>{cupPhaseLabel[r.phase]}</span>
+                  </td>
+                  <td>{r.enroll}</td>
+                  <td>{r.window}</td>
+                  <td>
+                    {r.teams}
+                    {r.cap ? ` / ${r.cap}` : ""}
+                  </td>
+                  <td>{r.purse ? `${r.purse.toLocaleString("zh-CN")} 元` : "—"}</td>
+                  {canManage && (
+                    <td>
+                      <button type="button" className="season-cycle" onClick={() => cycle(r.code)}>
+                        推进
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="season-stats">
+          <p>
+            <Shield aria-hidden />
+            赛季一旦进入「进行中」，报名窗口关闭，队伍名单锁定为当届参赛名单。
+          </p>
+          <p>
+            <Users aria-hidden />
+            战队与选手的注册走站点常规流程，杯赛只认赛季内的报名记录。
+          </p>
+          <p>
+            <Trophy aria-hidden />
+            奖池与实物奖品挂在赛季上，历史赛季的奖池不再发放。
+          </p>
         </div>
       </div>
     </Chapter>
@@ -628,6 +795,8 @@ function Directory() {
 export default function WorldsEdgeCup() {
   const [applied, setApplied] = useState<Team>();
   const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
+  const navigate = useNavigate();
   const active = useActiveSection();
   const registration = useRef<HTMLFormElement>(null);
   const mine = useRef<HTMLDivElement>(null);
@@ -650,8 +819,17 @@ export default function WorldsEdgeCup() {
     setApplied(teams.find((t) => t.tag === tag));
   }
 
-  const goSignup = () =>
+  /* 立即报名：没登录先去注册页，回来落回 #signup。
+     已登录才滚到报名表——不然滚过去是一张要填 squad 的空表单，
+     而 squad 选项要账号才拉得到。 */
+  const canManage = user?.role === "admin" || user?.role === "maintainer" || user?.role === "organizer";
+  const goSignup = () => {
+    if (!token) {
+      navigate("/register", { state: { from: "/worlds-edge-cup#signup" } });
+      return;
+    }
     (applied ? mine : registration).current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
 
   return (
     <div className="worlds-edge">
@@ -686,9 +864,9 @@ export default function WorldsEdgeCup() {
       </nav>
 
       <div className="wrap">
+        <Prize />
         <Facts />
         <Stages />
-        <Prize />
         <Rules />
         <Crew />
 
@@ -741,12 +919,11 @@ export default function WorldsEdgeCup() {
           )}
         </Chapter>
 
-        <Directory />
+        <CupManage canManage={canManage} />
         <CupScheduleCard />
       </div>
 
       <footer className="cup-footer">
-        <img src={zdMark} alt="致动 ZD" width={620} height={191} loading="lazy" />
         <p className="handbook">{handbook}</p>
         <p>本赛事非 EA 或 ALGS 官方赛事，最终解释权归世界尽头电竞俱乐部所有。</p>
       </footer>

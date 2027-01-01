@@ -264,6 +264,9 @@
   .worlds-edge .hero-copy {
     justify-self: end;
     max-inline-size: clamp(420px, 32vw, 700px);
+    /* 贴死右边缘时主字标离画面中心太远——往回收一段。
+       1600 屏收 7vw 就是 112px，2560 屏封顶 120px 不再跟着长。 */
+    margin-inline-end: clamp(1.5rem, 8vw, 8.5rem);
   }
 }
 .worlds-edge .hero-copy {
@@ -2248,11 +2251,9 @@
   margin-block-start: clamp(2.6rem, 5vw, 4.6rem);
   padding: clamp(3.4rem, 7vw, 5.2rem) clamp(1rem, 5vw, 3rem) 2.2rem;
   text-align: center;
+  /* 雪带图挪到 AppShell 的 footer[data-cup]——那是站底的 EVO CUP 导航栏，
+     杯赛页脚只留手册那两行字 */
   background: #04121f;
-  background-image: url(./assets/footer-band.webp);
-  background-image: image-set(url(./assets/footer-band.webp) type("image/webp") 1x);
-  background-size: cover;
-  background-position: center bottom;
 }
 .worlds-edge .cup-footer p {
   margin: 0.3em 0;
@@ -2444,6 +2445,200 @@
   .worlds-edge .sponsors {
     gap: 0.7rem 1.2rem;
   }
+}
+
+/* ============================== 14.5 杯赛管理 ============================== */
+.worlds-edge .manage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem 1.4rem;
+  margin-block-end: 1.1rem;
+}
+.worlds-edge .manage-head .cup-sub {
+  margin: 0;
+  flex: 1 1 320px;
+}
+.worlds-edge .season-tally {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+}
+.worlds-edge .season-tally > div {
+  padding: 0.8rem 0.95rem;
+  border: 1px solid var(--line-soft);
+  background: #0b2b4a80;
+}
+.worlds-edge .season-tally dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.worlds-edge .season-tally dd {
+  margin: 0.2rem 0 0;
+  font: var(--num);
+  font-size: 1.5rem;
+  color: var(--gold);
+}
+.worlds-edge .season-form {
+  display: grid;
+  gap: 0.7rem 0.9rem;
+  margin-block-end: 1.2rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #c99a3c59;
+  background: #0b2b4a73;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+.worlds-edge .season-form label {
+  display: grid;
+  gap: 0.25rem;
+}
+.worlds-edge .season-form-note {
+  grid-column: 1 / -1;
+}
+.worlds-edge .season-form label > span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.worlds-edge .season-form input,
+.worlds-edge .season-form select {
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 0;
+  background: #04121f99;
+  color: var(--paper);
+  font: inherit;
+}
+.worlds-edge .season-form input:focus-visible,
+.worlds-edge .season-form select:focus-visible {
+  border-color: var(--ice);
+  outline: 1px solid var(--ice);
+}
+.worlds-edge .season-form .btn {
+  align-self: end;
+  justify-self: start;
+}
+/* 赛季表：第一列是赛季名 + 编号 + 备注三行。
+   .seasons 不吃 .stages 的行样式，列距与列宽得自己给——不然
+   「报名窗口 / 比赛窗口 / 队伍 / 奖池」四列会贴成一串数字。 */
+.worlds-edge .seasons {
+  inline-size: 100%;
+  /* 窄屏给个下限——100% 会把六列压成一串竖排字，
+     撑到 620px 让 .tablewrap 的 overflow 接管横向滚动 */
+  min-inline-size: 620px;
+  border-collapse: collapse;
+}
+.worlds-edge .seasons th,
+.worlds-edge .seasons td {
+  padding: 0.85rem 0.9rem;
+  border-block-end: 1px solid var(--line-soft);
+  text-align: start;
+  vertical-align: top;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+.worlds-edge .seasons thead th {
+  border-block-end: 1px solid #c99a3c59;
+  color: var(--ice);
+  font: var(--display);
+  font-size: 0.82rem;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.worlds-edge .seasons tbody th {
+  inline-size: 30%;
+}
+.worlds-edge .seasons tbody th b,
+.worlds-edge .seasons tbody th span,
+.worlds-edge .seasons tbody th em {
+  white-space: normal;
+}
+.worlds-edge .seasons tbody tr:last-child th,
+.worlds-edge .seasons tbody tr:last-child td {
+  border-block-end: 0;
+}
+.worlds-edge .seasons tbody th {
+  text-align: start;
+  font-weight: 400;
+}
+.worlds-edge .seasons tbody th b {
+  display: block;
+  color: var(--ice-hi);
+  font: var(--display);
+  font-size: 0.95rem;
+}
+.worlds-edge .seasons tbody th span {
+  color: var(--muted);
+  font: var(--display);
+  font-size: 0.76rem;
+  letter-spacing: 0.14em;
+}
+.worlds-edge .seasons tbody th em {
+  display: block;
+  margin-block-start: 0.25rem;
+  color: #7f9dbd;
+  font-size: 0.78rem;
+  font-style: normal;
+  line-height: 1.6;
+}
+.worlds-edge .season-phase {
+  display: inline-block;
+  padding: 0.16em 0.7em;
+  border: 1px solid currentColor;
+  color: var(--muted);
+  font: var(--display);
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.worlds-edge .phase--signup {
+  color: var(--ice);
+}
+.worlds-edge .phase--live {
+  border-color: transparent;
+  background: linear-gradient(160deg, var(--gold-hi), var(--gold) 55%, #e0912a);
+  color: #40260a;
+}
+.worlds-edge .phase--done {
+  color: #6f8bab;
+}
+.worlds-edge .season-cycle {
+  padding: 0.24em 0.8em;
+  border: 1px solid var(--line-soft);
+  border-radius: 0;
+  background: #04121f80;
+  color: var(--muted);
+  font: var(--display);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
+}
+.worlds-edge .season-cycle:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.worlds-edge .season-stats {
+  display: grid;
+  gap: 0.55rem;
+  margin-block-start: 1.1rem;
+}
+.worlds-edge .season-stats p {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.75;
+}
+.worlds-edge .season-stats svg {
+  flex: none;
+  margin-block-start: 0.28em;
+  inline-size: 1em;
+  block-size: 1em;
+  color: var(--gold);
 }
 
 /* ============================== 15. 动效与偏好 ============================== */

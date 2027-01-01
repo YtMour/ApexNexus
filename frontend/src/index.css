@@ -653,7 +653,13 @@ header[data-cup] .bg-white\/\[0\.03\] {
    冰晶带，站点页脚接在它下面——所以这里用纯深蓝细格纹，不再铺第二张冰晶图
    免得上下两条冰晶打架。顶边一道金线接住页脚带。容器放开 1680 上限。 */
 footer[data-cup] {
+  /* 雪带图从杯赛页脚挪到这里——站底的 EVO CUP 三平面导航栏才是它该待的地方。
+     图 1536×420，cover 居中偏下，两侧的冰塔正好托住左右两个平面。 */
   background:
+    /* 雪带图上面压一层渐隐遮罩——图两侧的冰塔太亮，三平面里的
+       说明文字与徽章会糊在冰晶上看不清 */
+    linear-gradient(#04121fb8, #04121fd9 62%, #04121ff2),
+    url(./features/worlds-edge/assets/footer-band.webp) center bottom / cover no-repeat,
     linear-gradient(90deg, #7fd8f50d 1px, transparent 1px) center top/40px 40px,
     linear-gradient(#7fd8f50d 1px, transparent 1px) center top/40px 40px,
     #04121f;

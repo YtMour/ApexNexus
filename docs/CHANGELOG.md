@@ -1,5 +1,17 @@
 # ApexNexus 更新记录
 
+## v35.34.0 — 波 P144：奖金奖品提到首位 + 杯赛管理 + 雪带归位（2027-01-01）
+
+六条一起。
+
+- **章节顺序**：奖金奖品从 03 提到 01，后面顺移。`cupSections` 重排 + `Prize` 组件块整体搬到 `Facts` 之前 + JSX 顺序 `<Prize /><Facts /><Stages />…`。三处 `no` 手动重编（prize 03→01、facts 01→02、stages 02→03），`SECTION_IDS` 由 `cupSections` map 出来所以自动跟着走。
+- **立即报名的登录闸**：`goSignup` 先看 `useAuthStore` 的 token，没有就 `navigate("/register", { state: { from: "/worlds-edge-cup#signup" } })`，有才 `scrollIntoView`。之前是无论登没登录都滚过去，滚到一张要填 squad 的空表单——而 squad 选项要账号才拉得到。
+- **主字标往中间**：`.hero-copy` 补 `margin-inline-end: clamp(1.5rem, 8vw, 8.5rem)`。上一版只做了 `justify-self: end`，1600 屏上主字标中心落在 1100，离视口中心 800 差 300px。
+- **杯赛管理取代参赛名单**：账户体系回归常规注册流程之后，07 那章不再是「开通账户的名单」——名单是报名的结果，赛季才是组织者要建与管的东西。`Directory` 换成 `CupManage`：左栏赛季总览（开放赛季 / 累计队伍 / 累计奖池），正文是赛季表 + 新建赛季表单 + 状态推进按钮。`canManage` 按 admin/maintainer/organizer 传进来，非管理员看同一份列表、没有写操作。状态用 `phase` 四态（筹备/报名/进行/结束）按序循环，不存三个布尔互相打脸。`Roster` 留着——报名区的战队选择卡还在用。
+- **雪带图归位**：`footer-band.webp` 从杯赛页脚挪到 `footer[data-cup]`（站底的 EVO CUP 三平面导航栏），图上的致动 logo 随之删掉——页脚只留手册那两行字。图上压一层 `linear-gradient(#04121fb8 → #04121ff2)` 遮罩，两侧冰塔太亮会把三平面里的说明文字与徽章糊掉。写第一遍时 `center bottom/c cover` 那个 `/c` 是手滑，整条 background 失效，雪带压根没画出来。
+- **装饰提亮**：32 个的 `o` 值统一 × 1.42，范围 0.40–0.60 提到 0.57–0.86。
+- **赛季表窄屏**：`min-inline-size: 620px`。写 `inline-size: 100%` 时 390 屏上六列压成一串竖排字，撑到 620 让 `.tablewrap` 的 overflow 接管横向滚动。
+
 ## v35.33.9 — 波 P143.12.1：折角金线断层（2027-01-01）
 
 右下与下边那两段金色短线跟斜切端点之间空出 13px。
