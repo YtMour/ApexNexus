@@ -260,27 +260,27 @@ function Hero({ onCta, ctaLabel }: { onCta: () => void; ctaLabel: string }) {
         {/* 内容住在 media 里，absolute inset:0 才对得上图的垂直中心——
             挂在 hero 下会被数据条与底部留白拉偏 150px */}
         <div className="hero-in">
-        <div className="hero-copy">
-          <p className="eyebrow eyebrow--mark">
-            <img src={coBrand} alt="世界尽头电竞俱乐部 × Evo 玩家社区" width={640} height={136} />
-          </p>
-          <div className="titlemark">
-            <span className="edition">{cupEdition}</span>
-            <img src={brandCup} alt={`${cupEdition}${cupTitle}`} width={1600} height={495} />
-          </div>
+        {/* 斜对称三段：联名横标钉左上、主字标居中、报名区钉右下。
+            三块各占一格，hero-in 是 12 列网格——左 4 中 4 右 4。 */}
+        <p className="eyebrow eyebrow--mark hero-brand">
+          <img src={coBrand} alt="世界尽头电竞俱乐部 × Evo 玩家社区" width={640} height={136} />
+        </p>
+        <div className="titlemark hero-title">
+          <span className="edition">{cupEdition}</span>
+          <img src={brandCup} alt={`${cupEdition}${cupTitle}`} width={1600} height={495} />
           <p className="slogan">{cupSlogan}</p>
-          <div className="hero-actions">
-            <button type="button" className="btn gold" id="participate" onClick={onCta}>
-              <Flag aria-hidden />
-              <span>{ctaLabel}</span>
-              <ChevronsDown aria-hidden />
-            </button>
-            <a className="btn ghost" href="#stages">
-              <CalendarDays aria-hidden />
-              <span>看赛程</span>
-            </a>
-          </div>
-          </div>
+        </div>
+        <div className="hero-actions hero-cta">
+          <button type="button" className="btn gold" id="participate" onClick={onCta}>
+            <Flag aria-hidden />
+            <span>{ctaLabel}</span>
+            <ChevronsDown aria-hidden />
+          </button>
+          <a className="btn ghost" href="#stages">
+            <CalendarDays aria-hidden />
+            <span>看赛程</span>
+          </a>
+        </div>
         </div>
       </div>
 

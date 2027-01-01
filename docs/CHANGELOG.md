@@ -1,5 +1,17 @@
 # ApexNexus 更新记录
 
+## v35.36.10 — 波 P147：hero 斜对称布局（2027-01-02）
+
+`hero-copy` 那个单列网格拆成三块各归各格：
+
+- `.hero-brand` —— 联名横标，`grid-column: 1 / span 5` 钉左上
+- `.hero-title` —— 主字标 + slogan，`grid-column: 3 / span 10` 居中偏右，`margin-block-start` 3–6.6rem 压到天空那一段
+- `.hero-cta` —— 两个按钮，`grid-column: 7 / span 6` + `align-self: end` 钉右下
+
+`hero-in` 从 `align-content: start` 的单列改 `grid-template-columns: repeat(12, minmax(0, 1fr))` + 两行。左上横标与右下报名区对角，主字标压中线偏右避开左半边的冰塔。
+
+窄屏（≤900）回原来的单列流。
+
 ## v35.36.9 — 波 P146.9：hero 真居中（2027-01-02）
 
 `margin-inline-end` 一路从 14rem 收到 2rem，titlemark 中心还是 1080 —— 视口中心是 800。
