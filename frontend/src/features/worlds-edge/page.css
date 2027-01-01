@@ -1446,7 +1446,9 @@ letter-spacing: 0.06em;
 }
 .worlds-edge .sponsor-row {
   display: grid;
-  grid-template-columns: minmax(148px, 196px) minmax(0, 1fr);
+  /* logo 列放宽：WALLHACK 是 286:50 的横条，196px 上限只能给到 34px 高，
+     右边那截 S 形标正好被列边缘切掉 */
+  grid-template-columns: minmax(180px, 300px) minmax(0, 1fr);
   gap: 1.4rem;
   align-items: start;
   padding: 1.2rem 1.3rem;
@@ -1460,18 +1462,22 @@ letter-spacing: 0.06em;
   display: grid;
   place-items: center start;
   align-self: stretch;
-  padding-inline-end: 1.2rem;
+  padding-inline-end: 1.4rem;
   border-inline-end: 1px solid #c99a3c4d;
 }
 .worlds-edge .sponsor-logo img {
-  /* block-size 锁高、inline-size: auto 跟比例走。原来还叠了 max-inline-size: 100%
-     —— 左列 168px 减去 padding 只剩 120px，宽一点的标（WALLHACK 286:50 的横条）
-     就被压到 120 宽、高度跟着缩到 21px，右边那截 S 形标直接被切掉。
-     列本身 minmax 化，宽标要多少给多少。 */
+  /* 34 → 52。WALLHACK 是 286:50 的横条，52px 高要 297px 宽——
+     列上限 300 刚好容得下。max-inline-size: 100% 保留但 object-fit: contain
+     不会裁，宽出来的部分只是缩小不是切掉。 */
   inline-size: auto;
-  block-size: 34px;
-  max-inline-size: none;
+  block-size: 52px;
+  max-inline-size: 100%;
   object-fit: contain;
+}
+/* 方标（Pulsar 341:112、致动 620:180、EPZ 560:175）在 52px 高下
+   宽度撑不满列，看着偏小。宽一点的给到 60px。 */
+.worlds-edge .sponsor-logo img:not([src*="wallhack"]) {
+  block-size: 60px;
 }
 .worlds-edge .sponsor-body {
   display: grid;
