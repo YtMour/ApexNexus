@@ -348,7 +348,7 @@ letter-spacing: 0.06em;
 @media (min-width: 900px) {
   .worlds-edge .hero-copy {
     justify-self: end;
-    max-inline-size: clamp(420px, 34vw, 760px);
+    max-inline-size: clamp(440px, 38vw, 880px);
     /* 贴死右边缘时主字标离画面中心太远——往回收一段。
        1600 屏收 7vw 就是 112px，2560 屏封顶 120px 不再跟着长。 */
     margin-inline-end: clamp(2rem, 14vw, 14rem);
@@ -385,7 +385,8 @@ letter-spacing: 0.06em;
 .worlds-edge .titlemark {
   position: relative;
   /* 580 在 1600 屏上偏小，放到 700；再往上提一点 */
-  inline-size: min(100%, 700px);
+  /* 580 → 700 → 820：1600 屏上一档一档放大 */
+  inline-size: min(100%, 820px);
   margin-block-start: -0.6rem;
   /* 高度兜住源图的 1600:495。img 的 block-size: auto 要等图片解码，
      窄屏 hero-copy 那几行被压到 35px 时 img 照样溢出 67px，

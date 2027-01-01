@@ -3,6 +3,13 @@
 ## v35.36.0 — 波 P146.1：参赛须知右卡填满 + hero 字标加大（2027-01-01）
 
 - **右卡底部一大片留白**：`.chapter--split > .chapter-body > .paper` 只有 `flex: 1`，纸卡本身撑满了 630，但里面的 `rulebook` 是普通流、`cup-note` 靠 `margin-block-start: auto` 钉底 —— 中间 135px 空着。纸卡改 flex 列，`rulebook` 加 `margin-block-start: auto` + `grid-auto-rows: 1fr` + `align-content: stretch`，六条行均分吃掉剩余高度，`li` 内容垂直居中。ul 从 431 涨到 524。
+- **hero 字标再加大**：`.titlemark` 700 → 820（1600 视口下受 `.hero-copy` 的 `max-inline-size` 卡到 608），`hero-copy` 上限 760 → 880。
+- **slogan 往下**：`.hero-copy` 的 gap `clamp(0.6rem, 1.3vw, 1.1rem)` → `clamp(0.9rem, 2vw, 1.7rem)`。
+- 本地 Docker 用 `docker-compose.yml + docker-compose.dev.yml` 重建 api 与 web 两个镜像（源码构建），构建戳 p146.1。
+
+## v35.36.0 — 波 P146.1：参赛须知右卡填满 + hero 字标加大（2027-01-01）
+
+- **右卡底部一大片留白**：`.chapter--split > .chapter-body > .paper` 只有 `flex: 1`，纸卡本身撑满了 630，但里面的 `rulebook` 是普通流、`cup-note` 靠 `margin-block-start: auto` 钉底 —— 中间 135px 空着。纸卡改 flex 列，`rulebook` 加 `margin-block-start: auto` + `grid-auto-rows: 1fr` + `align-content: stretch`，六条行均分吃掉剩余高度，`li` 内容垂直居中。ul 从 431 涨到 524。
 - **hero 字标再加大**：`.titlemark` 700 → 820，`hero-copy` 上限 760 → 880。
 - **slogan 往下**：`.hero-copy` 的 gap `clamp(0.6rem, 1.3vw, 1.1rem)` → `clamp(0.9rem, 2vw, 1.7rem)`，「APEX 就是最好玩的游戏啦」跟字标之间多留一档。
 

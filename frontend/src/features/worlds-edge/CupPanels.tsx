@@ -5,8 +5,8 @@
  *   我的战队  队徽/队名/角色 + 队员名单 + 队长就地编辑（队名/缩写/队徽）；
  *             没队的站内玩家从「参赛报名」把自己已有的队报进来（波 P124）。
  *   反馈面板  报名列表 + reviewStatus 审核线 + 备注。
- *   海选报名  波 P145.7 起队长只报一次报名池（母赛事），房由赛事组按报名
- *             顺序抽签随机落——不再是「16 个海选房摊开让队长自己挑」。
+ *   报名      波 P146 起只有一个按钮：打母赛事（报名池）的 register，
+ *             走 Registration 那套审核；房号与后续场次全由后台按报名顺序安排。
  *
  * 账号资料（昵称/QQ/简介/头像/两张段位图/改密码）不再在杯页里填——
  * 玩家直接走站点的注册与个人信息页，杯页只管报名这一件事。
@@ -119,6 +119,14 @@ type CupMe = {
   stageUnlock?: string;
   entryTournament?: CupTournament | null;
   poolRegistered?: boolean;
+  /** 波 P146：我在报名池的报名行——唯一那个报名按钮按它决定显示什么。 */
+  poolRegistration?: {
+    id: string;
+    status: string;
+    reviewStatus: string;
+    reviewNote: string;
+    createdAt: string;
+  } | null;
   myDrawRoom?: string;
   myDrawnAt?: string | null;
 };
@@ -166,8 +174,8 @@ function EntryStepper({ entry }: { entry: CupEntry }) {
     return (
       <ol className="cup-steps">
         <li className="done"><i />站内战队已选定</li>
-        <li className="done"><i />已报进世界尽头杯</li>
-        <li><i />等赛程开放后报名</li>
+        <li className="done"><i />已报名</li>
+        <li><i />等抽签分房</li>
       </ol>
     );
   }
@@ -260,7 +268,7 @@ function TeamRegisterCard() {
     mutationFn: () => api.post("/cup/entries/register", { teamId: picked }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cup-me"] });
-      toast.success("已报进世界尽头杯");
+      toast.success("已报名");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -268,9 +276,7 @@ function TeamRegisterCard() {
   return (
     <div className="paper cup-card">
       <h3>参赛报名</h3>
-      <p className="cup-sub">
-        你的队已经在站内？直接报进世界尽头杯；没有队的话先去战队页建队拉人。
-      </p>
+      <p className="cup-sub">你的队已经在站内？挑一支报进来；没有队的话先去战队页建队拉人。</p>
       {teams.length === 0 ? (
         <p className="cup-note">
           你还没进队——去<Link to="/teams">战队大厅</Link>创建或加入一支队，再回来报名。
@@ -294,7 +300,7 @@ function TeamRegisterCard() {
             disabled={!picked || regMut.isPending}
             onClick={() => regMut.mutate()}
           >
-            报进世界尽头杯
+            报名
           </button>
         </div>
       )}
@@ -309,13 +315,13 @@ function SelfRegisterButton({ teamId }: { teamId: string }) {
     mutationFn: () => api.post("/cup/entries/register", { teamId }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cup-me"] });
-      toast.success("已报进世界尽头杯");
+      toast.success("已报名");
     },
     onError: (e: Error) => toast.error(e.message),
   });
   return (
     <button className="btn gold" type="button" disabled={mut.isPending} onClick={() => mut.mutate()}>
-      报进世界尽头杯
+      报名
     </button>
   );
 }
@@ -385,7 +391,7 @@ function TeamPanels({ me }: { me: CupMe }) {
           )}
           {!entry && (
             <div className="cup-form">
-              <p className="cup-note">名单里还没有这支队——直接在杯页报进来,赛事组会在名单台账看到。</p>
+              <p className="cup-note">名单里还没有这支队——报一次名就行，赛事组会在名单台账看到。</p>
               <SelfRegisterButton teamId={me.team.id} />
             </div>
           )}
@@ -418,11 +424,15 @@ function TeamPanels({ me }: { me: CupMe }) {
 }
 
 /**
- * 海选报名卡（波 P145.7）。
+ * 报名卡（波 P145.7 建，P146 收成**一个按钮**）。
  *
- * 旧版把 16 个海选房摊开让队长自己挑——强队扎堆、弱队抱团，
- * 谁挑了「第 1 天 A 房」那房就必超卖。现在队长只报一次池子，
- * 房由赛事组按报名顺序抽签随机落（后台 /admin 杯赛积分榜页点「抽签分房」）。
+ * 一路上长出来三个说法：「参赛报名」挑队、「报进世界尽头杯」、「报进海选池」——
+ * 同一件事三种叫法，队长搞不清该点哪个。现在只有一个「报名」：
+ * 打母赛事（报名池）的 register，走 Registration 那套，
+ * 于是母赛事开了审核闸就自动进审核流（复用赛事战队管理那一套战队与队员审核）。
+ * 之后的房号、场次、进度全由后台管，队长这一屏只显示状态。
+ *
+ * 状态四档：未报名 → 报名 / 审核中（reviewStatus=pending）/ 已入池等抽签 / 抽到房。
  *
  * 老后端没回 entryTournament 时退回旧的平铺列表——部署期两边版本不同步也不白屏。
  */
@@ -434,8 +444,8 @@ function CupPoolCard({ me }: { me: CupMe }) {
   if (!pool) {
     return (
       <div className="paper cup-card">
-        <h3>系列赛事 · 队长报名</h3>
-        <p className="cup-sub">队长从这里进赛事报名;队员看进度就好。</p>
+        <h3>系列赛事</h3>
+        <p className="cup-sub">这一届的赛程与场次。</p>
         <ul className="cup-series">
           {flat.map((t) => (
             <li key={t.id}>
@@ -446,7 +456,7 @@ function CupPoolCard({ me }: { me: CupMe }) {
               <span className="cup-chips">
                 <Chip value={statusChip(t.status)} text={statusText(t.status)} />
                 <Link className="cup-link" to={`/tournaments/${t.slug || t.id}`}>
-                  去报名
+                  查看
                 </Link>
               </span>
             </li>
@@ -461,18 +471,25 @@ function CupPoolCard({ me }: { me: CupMe }) {
         .flatMap((s) => s.rows)
         .find((t) => t.stage === me.myDrawRoom)
     : undefined;
+  const reg = me.poolRegistration;
+  const reviewing = Boolean(reg && !me.myDrawRoom && reg.reviewStatus === "pending");
 
   return (
     <div className="paper cup-card">
-      <h3>海选报名</h3>
-      <p className="cup-sub">报一次池子就行——哪个海选房由赛事组按报名顺序抽签定，队长不挑房。</p>
+      <h3>报名</h3>
+      <p className="cup-sub">报一次就行——落在哪个海选房、后面打哪几场，都由赛事组按报名顺序安排。</p>
       {!me.poolRegistered ? (
         <div className="cup-form">
           <Link className="btn gold" to={`/tournaments/${pool.slug || pool.id}`}>
-            报进海选池
+            报名
           </Link>
           <span className="cup-note">{pool.title}</span>
         </div>
+      ) : reviewing ? (
+        <p className="cup-note">
+          已报名，<strong>审核中</strong>——赛事组核对战队与队员资料，过了就进抽签池。
+          {reg?.reviewNote ? <span className="cup-note">备注：{reg.reviewNote}</span> : null}
+        </p>
       ) : drawn ? (
         <>
           <p className="cup-note">
@@ -494,7 +511,7 @@ function CupPoolCard({ me }: { me: CupMe }) {
           </ul>
         </>
       ) : (
-        <p className="cup-note">已进池子，等赛事组抽签分房——抽到会在这里显示房号。</p>
+        <p className="cup-note">已入池，等赛事组抽签分房——抽到会在这里显示房号。</p>
       )}
     </div>
   );

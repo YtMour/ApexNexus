@@ -88,7 +88,16 @@ const REG_STATUS: Record<string, string> = {
   selected: "已选中",
 };
 
-type TabKey = "overview" | "quota" | "format" | "rewards" | "maps" | "require" | "stages" | "roster";
+type TabKey =
+  | "overview"
+  | "quota"
+  | "format"
+  | "rewards"
+  | "maps"
+  | "require"
+  | "stages"
+  | "tracks"
+  | "roster";
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: "overview", label: "概览" },
@@ -98,6 +107,8 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: "maps", label: "地图" },
   { key: "require", label: "参赛要求" },
   { key: "stages", label: "阶段日程" },
+  // 波 P146：真赛道——七轨状态、按轨生成、抽签、解锁闸都在这。
+  { key: "tracks", label: "阶段轨道" },
   { key: "roster", label: "报名队伍" },
 ];
 
@@ -442,6 +453,61 @@ function buildStages(f: CupFormat, startsAt: string): StageRow[] {
   ] as StageRow[];
 }
 
+/* ------------------------- 波 P146：阶段轨道与按轨生成 ------------------------- */
+
+/** /admin/cup-stages 的一条轨道。 */
+type CupTrack = {
+  key: string;
+  label: string;
+  note: string;
+  order: number;
+  state: "open" | "locked" | "done";
+  teams: number;
+  firstAt: string;
+  lastAt: string;
+  rows: { id: string; title: string; stage: string; status: string; startsAt: string }[];
+};
+
+type CupStagesView = { eventKey: string; unlock: string; forced: boolean; stages: CupTrack[] };
+
+type CupSeriesItem = {
+  eventKey: string;
+  title: string;
+  poolId: string;
+  poolTitle: string;
+  capacity: number;
+  total: number;
+  current: boolean;
+  tracks: Record<string, number>;
+  firstAt: string;
+  lastAt: string;
+};
+
+type CupSeriesList = { items: CupSeriesItem[]; current: string };
+
+/** 轨道键 → 生成表单的默认参数。 */
+const TRACK_DEFAULTS: Record<string, { days: number; rooms: number; note: string }> = {
+  qual: { days: 4, rooms: 4, note: "海选：几天 × 每天几房" },
+  rep: { days: 1, rooms: 4, note: "复赛：几个房" },
+  group: { days: 1, rooms: 2, note: "分组：几个组" },
+  winners: { days: 1, rooms: 1, note: "胜者组：一场" },
+  losers: { days: 1, rooms: 1, note: "败者组：固定两轮" },
+  final: { days: 1, rooms: 1, note: "总决赛：一场" },
+};
+
+const TRACK_STATE_LABEL: Record<string, string> = { open: "已开放", locked: "未开放", done: "已结束" };
+
+const UNLOCK_OPTIONS = [
+  { value: "auto", label: "自动（开赛前 72 小时）" },
+  { value: "pool", label: "放到 海选报名" },
+  { value: "qual", label: "放到 海选初赛" },
+  { value: "rep", label: "放到 海选复赛" },
+  { value: "group", label: "放到 胜败分组" },
+  { value: "winners", label: "放到 胜者组" },
+  { value: "losers", label: "放到 败者组" },
+  { value: "final", label: "放到 总决赛" },
+];
+
 /** PATCH 的载荷形状：只送这一屏能改的字段。 */
 type CupPatch = Partial<
   Pick<
@@ -464,8 +530,15 @@ type CupPatch = Partial<
     | "minAverageElo"
     | "reviewRequired"
     | "rewards"
+    // 波 P146：系列标识与阶段以前没有 PATCH 入口。
+    | "series"
+    | "stage"
   >
->;
+> & {
+  // 登记截止要能清空（回开赛前 3 小时），空时送 null 不是 ""——
+  // 后端那列是 *time.Time，"" 会在 bindJSON 阶段就 400。
+  registrationDeadline?: string | null;
+};
 
 /**
  * 赛事日期按 **UTC 的日历日**显示。
@@ -478,7 +551,12 @@ function day(value: string | null | undefined) {
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  const [, month, date] = d.toISOString().split("T");
+  // 波 P146：先切日期段、再切月日。原来直接对 split("T") 的结果解构
+  // [, month, date] —— 那个数组只有两段（"2027-01-06" 与 "12:14:12.123Z"），
+  // month 拿到时间、date 是 undefined，Number() 两个都是 NaN。
+  // 列表「窗口」列因此整屏印 NaN/NaN 截止 NaN/NaN（P145.6 那次改出来的）。
+  const [ymd] = d.toISOString().split("T");
+  const [, month, date] = ymd.split("-");
   return `${Number(month)}/${Number(date)}`;
 }
 
@@ -508,6 +586,32 @@ export default function CupSeasons() {
   const [status, setStatus] = useState<string>("all");
   const [confirmDelete, setConfirmDelete] = useState<string[] | null>(null);
   const [creating, setCreating] = useState(false);
+  /**
+   * 波 P146：当前届。以前 series 写死 CUP_SERIES 常量——第二届时整屏看不见。
+   * 现在从 /admin/cup-series 列届，下拉切，切完存 cup.eventKey 设置。
+   */
+  const [eventKey, setEventKey] = useState<string>(CUP_SERIES);
+
+  const seriesQ = useQuery({
+    queryKey: qk.admin("cup-series"),
+    queryFn: () => api.get<CupSeriesList>("/admin/cup-series"),
+  });
+  useEffect(() => {
+    const cur = seriesQ.data?.current;
+    if (cur) setEventKey(cur);
+  }, [seriesQ.data]);
+
+  const switchEvent = useMutation({
+    mutationFn: (key: string) => api.post<{ eventKey: string }>("/admin/cup-event", { eventKey: key }),
+    onSuccess: (r) => {
+      setEventKey(r.eventKey);
+      setSelected("");
+      void queryClient.invalidateQueries({ queryKey: qk.admin("cup-series") });
+      void queryClient.invalidateQueries({ queryKey: qk.admin("cup-stages") });
+      toast.success(`本届切到 ${r.eventKey}`);
+    },
+    onError: (e) => toast.error("切换失败：" + ((e as Error).message || String(e))),
+  });
 
   const list = useQuery({
     queryKey: qk.admin("tournaments"),
@@ -518,8 +622,11 @@ export default function CupSeasons() {
     },
   });
 
-  /** 杯赛视图：series 是 worlds-edge 的那几条。 */
-  const cups = useMemo(() => (list.data ?? []).filter((t) => t.series === CUP_SERIES), [list.data]);
+  /** 杯赛视图：series 等于当前届的那几条。 */
+  const cups = useMemo(
+    () => (list.data ?? []).filter((t) => t.series === eventKey),
+    [list.data, eventKey],
+  );
 
   useEffect(() => {
     if (!selected && cups.length) setSelected(cups[0].id);
@@ -710,7 +817,7 @@ export default function CupSeasons() {
       <PageHeader
         eyebrow="Cup · Series"
         title="杯赛管理"
-        description={`赛事管理的杯赛视图——只列 series 为 ${CUP_SERIES} 的赛事。名额、候补、状态、奖池、地图都是赛事本身的字段，改在这里与改在赛事管理里是同一份数据。`}
+        description={`赛事管理的杯赛视图——只列当前这一届的赛事。名额、候补、状态、奖池、地图都是赛事本身的字段，改在这里与改在赛事管理里是同一份数据。`}
         actions={
           <>
             <Button variant="ghost" onClick={exportCsv} disabled={!visible.length}>
@@ -750,6 +857,34 @@ export default function CupSeasons() {
 
       <Panel>
         <PanelHead title="杯赛列表" hint={`${visible.length} / ${cups.length} 个`} icon={Trophy} />
+        {/* 波 P146：本届下拉。以前 series 写死常量，第二届时整屏还是上一届。 */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted">本届</span>
+          <select
+            value={eventKey}
+            disabled={switchEvent.isPending}
+            onChange={(e) => switchEvent.mutate(e.target.value)}
+            className="rounded-md border border-line bg-surface-2 px-2 py-1 text-[12px] outline-none focus:border-ember/50"
+          >
+            {(seriesQ.data?.items ?? []).map((it) => (
+              <option key={it.eventKey} value={it.eventKey}>
+                {it.title || it.eventKey}（{it.eventKey} · {it.total} 场）
+              </option>
+            ))}
+            {(seriesQ.data?.items ?? []).length === 0 ? <option value={eventKey}>{eventKey}</option> : null}
+          </select>
+          {(() => {
+            const cur = (seriesQ.data?.items ?? []).find((it) => it.eventKey === eventKey);
+            return cur ? (
+              <span className="text-[12px] text-muted">
+                报名池「{cur.poolTitle || "—"}」· 名额 {cur.capacity || "—"} · 首末 {day(cur.firstAt)} → {day(cur.lastAt)}
+              </span>
+            ) : null;
+          })()}
+          <span className="ml-auto text-[12px] text-muted">
+            新建一届 = 建一条 series 填新 key 的母赛事，再回来看它出现在这个下拉里
+          </span>
+        </div>
         <Toolbar>
           <ToolbarField label="搜索" className="min-w-[180px] flex-1">
             <Input value={query} placeholder="标题或 slug" onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
@@ -979,6 +1114,7 @@ function CupDetail({
   seriesDone: number;
   saving: boolean;
 }) {
+  const queryClient = useQueryClient();
   const [draft, setDraft] = useState(() => toDraft(row));
   const [rewardDraft, setRewardDraft] = useState<RewardItem[]>(() => (row.rewards ?? []).map((r) => ({ ...r })));
   /** 阶段日程：本地一份，赛制页签能按参数重推 */
@@ -1000,7 +1136,11 @@ function CupDetail({
       maxTeams: draft.maxTeams,
       publicTeamSlots: draft.publicTeamSlots,
       registrationMode: draft.registrationMode,
-      registrationDeadline: draft.registrationDeadline,
+      // 空串 = 清除显式截止时间（回开赛前 3 小时）；后端那列是 *time.Time，
+      // 送 "" 会 bindJSON 失败，得送 null。
+      registrationDeadline: draft.registrationDeadline
+        ? new Date(draft.registrationDeadline).toISOString()
+        : null,
       teamSize: draft.teamSize,
       totalMatches: draft.totalMatches,
       matchPointThreshold: draft.matchPointThreshold,
@@ -1010,6 +1150,12 @@ function CupDetail({
       minAverageElo: draft.minAverageElo,
       reviewRequired: draft.reviewRequired,
       rewards: rewardDraft,
+      // 波 P146：这四个以前根本不在载荷里——开赛时间改不了、状态只能从
+      // 列表行内那个 Select 改、系列标识与阶段完全没有入口。
+      startsAt: draft.startsAt ? new Date(draft.startsAt).toISOString() : undefined,
+      status: draft.status,
+      series: draft.series,
+      stage: draft.stage,
     });
   }
 
@@ -1050,6 +1196,22 @@ function CupDetail({
               <option value="match_point">赛点制</option>
             </Select>
           </div>
+          {/* 波 P146：开赛时间与状态搬进这一屏——以前那句「去赛事管理改」
+              等于把一场赛事的编辑拆到两页，子赛事一多就没人找得着。 */}
+          <div>
+            <Label htmlFor="c-starts">开赛时间</Label>
+            <Input id="c-starts" type="datetime-local" value={draft.startsAt} onChange={(e) => set("startsAt", e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="c-status">状态</Label>
+            <Select id="c-status" value={draft.status} onChange={(e) => set("status", e.target.value as TournamentStatus)}>
+              {Object.entries(STATUS_LABEL).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </div>
           <div className="md:col-span-3">
             <Label htmlFor="c-desc">描述</Label>
             <Textarea id="c-desc" rows={2} value={draft.description} onChange={(e) => set("description", e.target.value)} />
@@ -1066,10 +1228,21 @@ function CupDetail({
             <Label htmlFor="c-map">首图</Label>
             <Input id="c-map" value={draft.map} placeholder="地图 id" onChange={(e) => set("map", e.target.value)} />
           </div>
+          {/* 波 P146：系列标识与阶段——杯赛系列就是靠这两列聚起来的，
+              以前只能在建赛时填、建完没处改。 */}
+          <div>
+            <Label htmlFor="c-series">系列标识</Label>
+            <Input id="c-series" value={draft.series} placeholder="例：worlds-edge" onChange={(e) => set("series", e.target.value.trim())} />
+          </div>
+          <div className="md:col-span-2">
+            <Label htmlFor="c-stage">阶段</Label>
+            <Input id="c-stage" value={draft.stage} placeholder="例：海选 · 第1天 · A房；留空 = 报名池" onChange={(e) => set("stage", e.target.value)} />
+          </div>
           <div className="md:col-span-3">
             <p className="border border-line bg-panel-2/40 px-3 py-2.5 text-[12px] leading-relaxed text-muted">
-              开赛时间、报名截止、状态与删除动作在赛事管理那一屏——这里只改杯赛常动的字段。
-              已确认 {row.confirmedCount} · 已报名 {row.registeredCount} · 候补 {row.waitlistCount ?? 0}。
+              这一屏改的就是这条赛事本身，跟赛事管理是同一份数据。已确认 {row.confirmedCount} ·
+              已报名 {row.registeredCount} · 候补 {row.waitlistCount ?? 0}。
+              系列留空 = 不属于任何一届；阶段留空 = 这条就是**报名池**（母赛事），队报进来、抽签分房。
             </p>
           </div>
         </div>
@@ -1168,11 +1341,20 @@ function CupDetail({
 
       {tab === "stages" && <TabStages stages={stages} onChange={setStages} />}
 
+      {tab === "tracks" && (
+        <CupTracksPanel eventKey={row.series || CUP_SERIES} onRefresh={() => void queryClient.invalidateQueries()} />
+      )}
+
       {tab === "roster" && <RosterPanel tournamentId={row.id} />}
     </Panel>
   );
 }
 
+/**
+ * 详情面板的草稿。波 P146 起它要覆盖**全部**可改字段——
+ * 原来少了开赛时间、状态、系列标识与阶段四个，那四个要么改不了、
+ * 要么得回赛事管理那一屏改，运营在杯赛管理里点半天找不到入口。
+ */
 type Draft = {
   title: string;
   description: string;
@@ -1188,6 +1370,11 @@ type Draft = {
   landingMaps: string[];
   minAverageElo: number;
   reviewRequired: boolean;
+  /** 波 P146 补的四个。 */
+  startsAt: string;
+  status: TournamentStatus;
+  series: string;
+  stage: string;
 };
 
 function toDraft(row: TournamentView): Draft {
@@ -1206,6 +1393,10 @@ function toDraft(row: TournamentView): Draft {
     landingMaps: row.landingMaps ?? [],
     minAverageElo: row.minAverageElo ?? 0,
     reviewRequired: row.reviewRequired ?? false,
+    startsAt: toInput(row.startsAt),
+    status: (row.status as TournamentStatus) ?? "draft",
+    series: row.series ?? "",
+    stage: row.stage ?? "",
   };
 }
 
@@ -1736,5 +1927,242 @@ function NewCupForm({ onSubmit, pending }: { onSubmit: (payload: NewCupValues) =
         </div>
       </form>
     </Panel>
+  );
+}
+
+/* ============================ 阶段轨道面板（波 P146） ============================ */
+
+/**
+ * 阶段轨道：一届杯赛的七条轨，一轨一轨长出来。
+ *
+ * 旧口径是「点一次生成整届 27 条」——赛制一改就得删了重建，而删的时候报名与
+ * 赛果已经挂上去了。现在：报名池先建（母赛事），海选点几次几房点出来，
+ * 海选打完抽完签、晋级名单出来，再点复赛 4 房；分组、淘汰、决赛同理。
+ *
+ * 生成器在**后端**（service/cup_stage_gen.go）——前端生成器时代那个 8 小时
+ * 时区坑（setHours 走浏览器本地时间）就是这么来的。这边只传参数。
+ */
+function CupTracksPanel({ eventKey, onRefresh }: { eventKey: string; onRefresh: () => void }) {
+  const stagesQ = useQuery({
+    queryKey: qk.admin("cup-stages", eventKey),
+    queryFn: () => api.get<CupStagesView>(`/admin/cup-stages?eventKey=${encodeURIComponent(eventKey)}`),
+  });
+
+  const [track, setTrack] = useState<keyof typeof TRACK_DEFAULTS>("qual");
+  const def = TRACK_DEFAULTS[track] ?? { days: 1, rooms: 4, note: "" };
+  const [days, setDays] = useState(def.days);
+  const [rooms, setRooms] = useState(def.rooms);
+  const [advance, setAdvance] = useState(4);
+  const [cap, setCap] = useState(20);
+  const [map, setMap] = useState("worlds-edge,storm-point,edistrict");
+  const [hour, setHour] = useState(11);
+  const [minute, setMinute] = useState(30);
+  const [force, setForce] = useState(false);
+  const [startsAt, setStartsAt] = useState("");
+
+  useEffect(() => {
+    const d = TRACK_DEFAULTS[track];
+    if (d) {
+      setDays(d.days);
+      setRooms(d.rooms);
+    }
+  }, [track]);
+
+  const refresh = () => {
+    void stagesQ.refetch();
+    onRefresh();
+  };
+
+  const genMut = useMutation({
+    mutationFn: () =>
+      api.post<{ created: { stage: string }[]; skipped: string[] }>(
+        `/admin/cup-stages/generate?eventKey=${encodeURIComponent(eventKey)}`,
+        {
+          eventKey,
+          track,
+          days,
+          rooms,
+          advance,
+          maxTeams: cap,
+          map,
+          hour,
+          minute,
+          force,
+          startsAt: startsAt ? new Date(startsAt).toISOString() : undefined,
+        },
+      ),
+    onSuccess: (r) => {
+      toast.success(
+        r.created.length
+          ? `生成 ${r.created.length} 场${r.skipped.length ? ` · 跳过已存在 ${r.skipped.length}` : ""}`
+          : `${r.skipped.length} 场都已存在——要改就勾上「覆盖已存在」`,
+      );
+      refresh();
+    },
+    onError: (e) => toast.error("生成失败：" + ((e as Error).message || String(e))),
+  });
+
+  const unlockMut = useMutation({
+    mutationFn: (unlock: string) => api.post<{ unlock: string }>("/admin/cup-stages/unlock", { unlock }),
+    onSuccess: (r) => {
+      toast.success(r.unlock ? `杯页解锁到「${r.unlock}」` : "解锁闸回到自动");
+      refresh();
+    },
+    onError: (e) => toast.error("解锁失败：" + ((e as Error).message || String(e))),
+  });
+
+  const drawMut = useMutation({
+    mutationFn: (dryRun: boolean) =>
+      api.post<{ queued: number; placed: number; dryRun: boolean; overflow: { teamName: string }[] }>(
+        `/admin/cup-entries/draw?eventKey=${encodeURIComponent(eventKey)}`,
+        { eventKey, track, dryRun },
+      ),
+    onSuccess: (r) => {
+      toast.message(
+        `${r.dryRun ? "预览" : "落库"}：${r.placed}/${r.queued} 队落房`,
+        r.overflow.length ? { description: `超员 ${r.overflow.length} 队等外卡` } : undefined,
+      );
+      refresh();
+    },
+    onError: (e) => toast.error("抽签失败：" + ((e as Error).message || String(e))),
+  });
+
+  const stages = stagesQ.data?.stages ?? [];
+
+  return (
+    <div className="space-y-4 px-4 py-4">
+      <div className="flex flex-wrap items-center gap-3 border border-line bg-panel-2/40 px-3 py-2.5">
+        <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted">解锁闸</span>
+        <select
+          value={stagesQ.data?.unlock ?? "auto"}
+          disabled={unlockMut.isPending}
+          onChange={(e) => unlockMut.mutate(e.target.value)}
+          className="rounded-md border border-line bg-surface-2 px-2 py-1 text-[12px] outline-none focus:border-ember/50"
+        >
+          {UNLOCK_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        {stagesQ.data?.forced ? <span className="text-[11px] text-amber-300">人工闸压过时间推算</span> : null}
+        <span className="ml-auto text-[12px] text-muted">
+          杯页只展开「已开放 / 已结束」的轨道，紧跟的那一轨收成一张卡
+        </span>
+      </div>
+
+      <div className="grid gap-px bg-line/40 md:grid-cols-2 xl:grid-cols-4">
+        {stages.map((s) => (
+          <button
+            key={s.key}
+            type="button"
+            onClick={() => {
+              if (TRACK_DEFAULTS[s.key as keyof typeof TRACK_DEFAULTS]) {
+                setTrack(s.key as keyof typeof TRACK_DEFAULTS);
+              }
+            }}
+            className="bg-panel px-3 py-2.5 text-left"
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="text-[13px] font-semibold text-ink">{s.label}</span>
+              <span
+                className={`rounded-full border px-1.5 py-0.5 text-[11px] ${
+                  s.state === "open"
+                    ? "border-ember/40 bg-ember/10 text-ember"
+                    : s.state === "done"
+                      ? "border-line text-muted"
+                      : "border-amber-400/40 bg-amber-400/10 text-amber-300"
+                }`}
+              >
+                {TRACK_STATE_LABEL[s.state] ?? s.state}
+              </span>
+            </span>
+            <span className="mt-0.5 block font-mono text-[11px] tabular-nums text-muted">
+              {s.rows.length} 场 · {day(s.firstAt)} → {day(s.lastAt)} · 名额合计 {s.teams}
+            </span>
+            <span className="mt-1 block text-[11px] leading-relaxed text-muted">{s.note}</span>
+          </button>
+        ))}
+        {stages.length === 0 ? (
+          <div className="bg-panel px-3 py-6 text-center text-[12px] text-muted">
+            这一届还没有赛事——先建报名池（母赛事），再来这页点轨道生成
+          </div>
+        ) : null}
+      </div>
+
+      <div className="border border-line bg-panel-2/40">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line px-3 py-2">
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted">生成一轨</span>
+          <select
+            value={track}
+            onChange={(e) => setTrack(e.target.value as keyof typeof TRACK_DEFAULTS)}
+            className="rounded-md border border-line bg-surface-2 px-2 py-1 text-[12px] outline-none focus:border-ember/50"
+          >
+            {Object.entries(TRACK_DEFAULTS).map(([key, v]) => (
+              <option key={key} value={key}>
+                {v.note}
+              </option>
+            ))}
+          </select>
+          <span className="text-[12px] text-muted">{def.note}</span>
+        </div>
+        <div className="grid gap-3 px-3 py-3 md:grid-cols-3 xl:grid-cols-6">
+          <div>
+            <Label htmlFor="g-days">天数</Label>
+            <Input id="g-days" type="number" min={1} max={14} step={1} value={days} onChange={(e) => setDays(Number(e.target.value))} />
+          </div>
+          <div>
+            <Label htmlFor="g-rooms">房 / 组数</Label>
+            <Input id="g-rooms" type="number" min={1} max={8} step={1} value={rooms} onChange={(e) => setRooms(Number(e.target.value))} />
+          </div>
+          <div>
+            <Label htmlFor="g-advance">每房保送</Label>
+            <Input id="g-advance" type="number" min={0} max={20} step={1} value={advance} onChange={(e) => setAdvance(Number(e.target.value))} />
+          </div>
+          <div>
+            <Label htmlFor="g-cap">单场容量</Label>
+            <Input id="g-cap" type="number" min={2} max={400} step={1} value={cap} onChange={(e) => setCap(Number(e.target.value))} />
+          </div>
+          <div>
+            <Label htmlFor="g-hour">开赛钟点（UTC）</Label>
+            <div className="flex items-center gap-1">
+              <Input id="g-hour" type="number" min={0} max={23} step={1} value={hour} onChange={(e) => setHour(Number(e.target.value))} />
+              <span className="text-[12px] text-muted">:</span>
+              <Input id="g-min" type="number" min={0} max={59} step={5} value={minute} onChange={(e) => setMinute(Number(e.target.value))} />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="g-starts">首场时间（留空 = 跟报名池同日）</Label>
+            <Input id="g-starts" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />
+          </div>
+          <div className="md:col-span-3 xl:col-span-4">
+            <Label htmlFor="g-map">地图（逗号分隔，按局轮）</Label>
+            <Input id="g-map" value={map} onChange={(e) => setMap(e.target.value)} />
+          </div>
+          <div className="flex items-end gap-2">
+            <label className="flex items-center gap-1.5 text-[12px] text-muted">
+              <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
+              覆盖已存在
+            </label>
+            <Button size="sm" variant="ghost" disabled={genMut.isPending} onClick={() => genMut.mutate()}>
+              {genMut.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ListOrdered className="h-3.5 w-3.5" />}
+              生成这一轨
+            </Button>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2">
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted">这一轨抽签</span>
+          <Button size="sm" variant="ghost" disabled={drawMut.isPending} onClick={() => drawMut.mutate(true)}>
+            预览分房
+          </Button>
+          <Button size="sm" variant="ghost" disabled={drawMut.isPending} onClick={() => drawMut.mutate(false)}>
+            落库分房
+          </Button>
+          <span className="text-[12px] text-muted">
+            按报名顺序切天、天内随机落房；已分过的不挪窝，要重抽去「杯赛积分榜」的分场面板
+          </span>
+        </div>
+      </div>
+    </div>
   );
 }
