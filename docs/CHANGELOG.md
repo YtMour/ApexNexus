@@ -1,5 +1,15 @@
 # ApexNexus 更新记录
 
+## v35.34.6 — 波 P145.1：杯赛管理改成赛事管理的杯赛视图（2027-01-01）
+
+上一版拿本地 `useState<CupSeason[]>` 自己存了一份赛季配置，等于把赛事管理重画一遍 —— 用户说得对：杯赛本身就是 tournament。
+
+- **复用 tournament**：`series: "worlds-edge"` 是波 P120 合作赛事管线留下的标识。名额（`maxTeams` / `publicTeamSlots` / `usedSlots`）、候补（`waitlistCount`）、状态机（`registering → checkin → ongoing → finished → cancelled`）、奖池（`rewards: RewardItem[]`）、地图（`map` / `landingMaps`）、参赛要求（`teamSize` / `minAverageElo` / `reviewRequired`）全都已经在 tournament 上。列表走 `/admin/tournaments` 筛 series，编辑走 `PATCH /admin/tournaments/:id`，复制走 `/clone`，批量删除走 `/admin/bulk-delete`，报名队伍直接复用 Registrations.tsx 导出的 `fetchAdminRegistrations`。七个页签：概览 / 名额与候补 / 奖池 / 地图 / 参赛要求 / 阶段日程 / 报名队伍。
+- **卡手**：编辑从「每次击键 setState 全量 rows」改成**本地草稿 + 保存按钮**，`PATCH` 只在点保存时发一次。阶段日程一个页签就 8 行 × 5 个受控输入，击键即 setState 会让整块列表跟着重渲染。详情面板 `key={current.id}`，切赛事整块重挂载，草稿不串。状态改成行内 Select 直接 PATCH。
+- **测试数据出清**：`demoTeams` 上一轮搬进 event.ts 成 `cupRoster`（为了后台读同一份），结果它脱离了 `CUP_DEMO` 折叠、随入口 chunk 进了生产。这轮撤回 WorldsEdgeCup.tsx —— 后台的报名队伍走真接口，前台那份继续受 `CUP_DEMO` 保护。生产构建里 Rollup 常量折叠之后队名一处不剩，`cup-prod-audit` 的 `ROSTER_WORDS` 豁免组删掉。
+- **harness 补 mock**：`/admin/tournaments` 与 `/tournaments` 合并一条分支、杯赛那条补 `series` / `stage` / `rewards` 六档、`/admin/registrations` 给五条覆盖 confirmed / pending / waitlist。
+- **两处 Invalid Date**：mock 与旧数据没有 `startsAt` / `registrationClosesAt`，`new Date(undefined).toLocaleDateString()` 直接印出来。加 `day()` 兜底。报名行的状态是 `confirmed` / `pending` 这套词，跟赛事状态两套，补 `REG_STATUS` 中文表。
+
 ## v35.34.5 — 波 P145：零报名专属赛开闸后门禁不撤（2027-01-01）
 
 PATCH：生产猎杀培训杯输密码后 toast「已进入专属赛场」但界面还是门。闸没关——standings 带 token 200、detail 带同 token 锁桩形：开闸走全视图，零报名时 regs 是 nil，响应顶层 locked 标志「Locked && regs==nil」把全视图也判成锁桩，前端门禁吃这个标志不撤。dev 复现：零报名锁赛 detail locked=true regs=null / standings 200。

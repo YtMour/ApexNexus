@@ -1,37 +1,29 @@
 /**
- * 杯赛管理（波 P144.3）——赛季的创建、配置、名额与推进。
+ * 杯赛管理（波 P145）——赛事管理的杯赛视图。
  *
- * 这一屏原来叫「杯赛名单」，链路是甲方回填 CSV → 导入 → 勾选批量开通账号
- * → 导出账号密码清单发回甲方。账户体系回归站点常规注册流程之后那条链路
- * 作废：账号谁都能注册，杯赛只认赛季内的报名记录。
+ * 为什么不是另起一套：杯赛本身就是 tournament。`series: "worlds-edge"` 是
+ * 波 P120 合作赛事管线留下的标识，名额（maxTeams / publicTeamSlots /
+ * usedSlots）、候补（waitlistCount）、报名（/admin/registrations）、状态机
+ * （registering → checkin → ongoing → finished）、奖池（rewards: RewardItem[]）、
+ * 地图（map / landingMaps / 逐局排期）全都已经在 tournament 上了。
+ * 之前那版 CupSeason 拿本地 state 自己存了一份，等于把赛事管理重画一遍 ——
+ * 所以这版全部走 /admin/tournaments 与 /admin/registrations。
  *
- * 功能照 /admin/tournaments 那一屏对齐——批量选择、复制、开放报名确认、
- * 删除确认、状态机、导出都在。赛季详情六个页签：概览 / 名额与候补 /
- * 地图轮换 / 奖池 / 参赛要求 / 阶段日程 / 报名队伍。
- *
- * 名额为什么不是死数：320 是房量算出来的（80 队 × 4 房），活动爆了就得扩。
- * 所以 cap 可以是 0（不限），满了走两条路之一——进候补队列等人退，
- * 或者按 expandStep 一批批放名额进来，expandMax 兜住房量上限。
- *
- * 数据暂存本地（cupSeasons 那份）。后端接口定了换 query/mutation，
- * patch 的形状就是 CupSeason 本身，表单与表格不动。
+ * 编辑用本地草稿 + 保存按钮，不是每次击键 PATCH：
+ * 阶段日程一个页签就有 8 行 × 5 个受控输入，击键即 PATCH 会让整块列表跟着重渲染。
  */
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
-  CalendarPlus,
-  Check,
-  ClipboardList,
+  CalendarRange,
   Copy,
   Download,
-  Expand,
   Layers,
   ListOrdered,
   Map as MapIcon,
   Save,
-  Trash2,
   Trophy,
-  UserCheck,
   UserPlus,
   Users,
   Wallet,
@@ -41,23 +33,20 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/form";
-import {
-  cupPhaseLabel,
-  cupSeasonFormats,
-  cupRoster,
-  cupSeasons,
-  type CupSeason,
-  type CupSeasonPhase,
-} from "@/features/worlds-edge/event";
+import { api, qk } from "@/lib/api";
+import type { RewardItem, TournamentStatus, TournamentView } from "@/lib/types";
+import { cupPhaseLabel, cupStages } from "@/features/worlds-edge/event";
 
 import {
   AdminTabs,
   EmptyBlock,
+  ErrorBlock,
   Metric,
   MiniBar,
   PageHeader,
   Panel,
   PanelHead,
+  SkeletonRows,
   THead,
   TH,
   TR,
@@ -66,250 +55,217 @@ import {
   Toolbar,
   ToolbarField,
 } from "../components/AdminKit";
+import { fetchAdminRegistrations, type AdminRegistrationRow } from "./Registrations";
 
-const PHASE_ORDER: CupSeasonPhase[] = ["planning", "signup", "live", "done"];
+/** 杯赛系列标识。赛事管理里建赛事时填这个才会出现在这一屏。 */
+const CUP_SERIES = "worlds-edge";
 
-const PHASE_CLASS: Record<CupSeasonPhase, string> = {
-  planning: "border-line text-muted",
-  signup: "border-sky-400/50 text-sky-300",
-  live: "border-transparent bg-ember text-white",
-  done: "border-line/60 text-muted/70",
+const STATUS_LABEL: Record<string, string> = {
+  draft: "筹备中",
+  registering: "报名中",
+  checkin: "报名已截止",
+  ongoing: "进行中",
+  finished: "已结束",
+  cancelled: "已取消",
 };
 
-type TabKey = "overview" | "quota" | "maps" | "prizes" | "require" | "stages" | "roster";
+/** 后端 PATCH 只接受这几个（draft 不在可写集合里）。 */
+const PATCHABLE: TournamentStatus[] = ["registering", "checkin", "ongoing", "finished", "cancelled"];
+
+/** 报名行的状态跟赛事状态是两套词表，别混。 */
+const REG_STATUS: Record<string, string> = {
+  pending: "待审核",
+  confirmed: "已确认",
+  waitlist: "候补",
+  bench: "替补",
+  withdrawn: "已退出",
+  disqualified: "取消资格",
+  restored: "已恢复",
+  selected: "已选中",
+};
+
+type TabKey = "overview" | "quota" | "rewards" | "maps" | "require" | "stages" | "roster";
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: "overview", label: "概览" },
   { key: "quota", label: "名额与候补" },
-  { key: "maps", label: "地图轮换" },
-  { key: "prizes", label: "奖池" },
+  { key: "rewards", label: "奖池" },
+  { key: "maps", label: "地图" },
   { key: "require", label: "参赛要求" },
   { key: "stages", label: "阶段日程" },
   { key: "roster", label: "报名队伍" },
 ];
 
-type Patch = (next: Partial<CupSeason>) => void;
+/** PATCH 的载荷形状：只送这一屏能改的字段。 */
+type CupPatch = Partial<
+  Pick<
+    TournamentView,
+    | "title"
+    | "description"
+    | "status"
+    | "startsAt"
+    | "registrationClosesAt"
+    | "registrationDeadline"
+    | "registrationMode"
+    | "maxTeams"
+    | "publicTeamSlots"
+    | "teamSize"
+    | "totalMatches"
+    | "matchPointThreshold"
+    | "format"
+    | "map"
+    | "landingMaps"
+    | "minAverageElo"
+    | "reviewRequired"
+    | "rewards"
+  >
+>;
+
+/** mock 与旧数据可能没有 startsAt，直接 toLocaleDateString 会印 Invalid Date。 */
+function day(value: string | null | undefined) {
+  if (!value) return "—";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("zh-CN");
+}
 
 function yuan(n: number) {
   return n ? `${n.toLocaleString("zh-CN")} 元` : "—";
 }
 
-/** 名额状态：不限 / 有余量 / 满 / 超额。 */
-function quotaState(row: CupSeason) {
-  if (!row.cap) return { key: "open", pct: 0, label: "不限名额" } as const;
-  const pct = Math.min(100, Math.round((row.teams / row.cap) * 100));
-  if (row.teams > row.cap) return { key: "over", pct: 100, label: `超额 ${row.teams - row.cap} 队` } as const;
-  if (row.teams === row.cap) return { key: "full", pct: 100, label: "已满" } as const;
-  return { key: "room", pct, label: `余 ${row.cap - row.teams} 队` } as const;
+function cashTotal(rewards: RewardItem[] | undefined) {
+  return (rewards ?? []).reduce((sum, r) => sum + (r.kind === "cash" ? r.amount * Math.max(1, r.rankTo - r.rankFrom + 1) : 0), 0);
 }
 
-/** 报名队伍页签：名额内取 teams，超出部分按候补算。 */
-function rosterOf(row: CupSeason) {
-  const pool = cupRoster.slice(0, Math.max(row.teams, 0));
-  const seated = pool.slice(0, row.cap || pool.length);
-  const waiting = pool.slice(row.cap || pool.length);
-  return { seated, waiting };
-}
-
-function toCsv(rows: CupSeason[]) {
-  const head = ["code", "name", "phase", "format", "enroll", "window", "cap", "teams", "waitlist", "purse", "note"];
-  const body = rows.map((r) =>
-    [r.code, r.name, r.phase, r.format, r.enroll, r.window, r.cap, r.teams, r.waitlist, r.purse, r.note]
-      .map((v) => `"${String(v).replace(/"/g, '""')}"`)
-      .join(","),
-  );
-  return [head.join(","), ...body].join("\n");
+/** toISOString 的本地版本，datetime-local 的 value 要这个。 */
+function toInput(value: string | null | undefined) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export default function CupSeasons() {
-  const [rows, setRows] = useState<CupSeason[]>(() => cupSeasons.map((x) => ({ ...x })));
-  const [selected, setSelected] = useState<string>(cupSeasons[0]?.code ?? "");
-  const [checked, setChecked] = useState<string[]>([]);
+  const queryClient = useQueryClient();
+  const [selected, setSelected] = useState<string>("");
   const [tab, setTab] = useState<TabKey>("overview");
-  const [creating, setCreating] = useState(false);
-  const [dirty, setDirty] = useState<Record<string, boolean>>({});
+  const [checked, setChecked] = useState<string[]>([]);
   const [query, setQuery] = useState("");
-  const [phase, setPhase] = useState<string>("all");
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [cloning, setCloning] = useState<string | null>(null);
+  const [status, setStatus] = useState<string>("all");
+  const [confirmDelete, setConfirmDelete] = useState<string[] | null>(null);
 
-  const current = rows.find((r) => r.code === selected);
-  const visible = rows.filter((r) => {
-    if (phase !== "all" && r.phase !== phase) return false;
-    const q = query.trim().toLowerCase();
-    return !q || r.code.toLowerCase().includes(q) || r.name.toLowerCase().includes(q);
-  });
-  const live = rows.filter((r) => r.phase === "signup" || r.phase === "live");
-  const teams = rows.reduce((n, r) => n + r.teams, 0);
-  const waiting = rows.reduce((n, r) => n + r.waitlist, 0);
-  const capOpen = live.reduce((n, r) => n + r.cap, 0);
-  const purse = rows.reduce((n, r) => n + r.purse, 0);
-
-  const patch = useMemo(
-    () => (code: string, next: Partial<CupSeason>) => {
-      setRows((prev) => prev.map((r) => (r.code === code ? { ...r, ...next } : r)));
-      setDirty((prev) => ({ ...prev, [code]: true }));
+  const list = useQuery({
+    queryKey: qk.admin("tournaments"),
+    queryFn: async () => {
+      const payload = await api.get<{ items?: TournamentView[] } | TournamentView[]>("/admin/tournaments");
+      const all = Array.isArray(payload) ? payload : (payload?.items ?? []);
+      return all;
     },
-    [],
-  );
+  });
 
-  function toggle(code: string) {
-    setChecked((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
-  }
+  /** 杯赛视图：series 是 worlds-edge 的那几条。 */
+  const cups = useMemo(() => (list.data ?? []).filter((t) => t.series === CUP_SERIES), [list.data]);
 
-  function create(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const code = String(form.get("code") ?? "").trim().toUpperCase();
-    const name = String(form.get("name") ?? "").trim();
-    if (!code || !name) return;
-    if (rows.some((r) => r.code === code)) {
-      toast.error(`赛季编号 ${code} 已存在`);
-      return;
-    }
-    setRows((prev) => [
-      {
-        code,
-        name,
-        phase: "planning",
-        enroll: String(form.get("enroll") ?? "").trim() || "待定",
-        window: String(form.get("window") ?? "").trim() || "待定",
-        cap: Number(form.get("cap")) || 0,
-        teams: 0,
-        purse: Number(form.get("purse")) || 0,
-        note: String(form.get("note") ?? "").trim() || "—",
-        maps: [
-          { rounds: "第 1–2 局", maps: "世界尽头" },
-          { rounds: "第 3–4 局", maps: "风暴点" },
-        ],
-        prizes: [{ place: "冠军", amount: "" }],
-        require: { roster: "3 首发 + 1 替补", level: 100, perPlayer: "每人限报一队", sign: "赛前 30 分钟签到" },
-        format: String(form.get("format") ?? "points"),
-        overflow: "expand",
-        expandStep: 64,
-        expandMax: 0,
-        waitlist: 0,
-        stages: rows[0]?.stages ?? [],
-      },
-      ...prev,
-    ]);
-    setCreating(false);
-    setSelected(code);
-    setTab("overview");
-    toast.success(`${name} 已创建，状态：筹备中`);
-  }
+  useEffect(() => {
+    if (!selected && cups.length) setSelected(cups[0].id);
+  }, [cups, selected]);
 
-  /** 复制一份：配置全带走，队伍数与候补清零，状态回筹备中。 */
-  function clone(code: string) {
-    const src = rows.find((r) => r.code === code);
-    if (!src) return;
-    let n = 2;
-    let next = `${src.code}-02`;
-    while (rows.some((r) => r.code === next)) {
-      n += 1;
-      next = `${src.code}-${String(n).padStart(2, "0")}`;
-    }
-    setRows((prev) => [
-      { ...src, code: next, name: src.name.replace(/第[一二三四五六七八九十]+届/, `第${"一二三四五六七八九十"[n - 1] ?? n}届`), teams: 0, waitlist: 0, phase: "planning" },
-      ...prev,
-    ]);
-    setSelected(next);
-    setTab("overview");
-    toast.success(`已复制为 ${next}，改好窗口就能开放报名`);
-  }
-
-  function advance(code: string) {
-    const row = rows.find((r) => r.code === code);
-    if (!row) return;
-    const next = PHASE_ORDER[(PHASE_ORDER.indexOf(row.phase) + 1) % PHASE_ORDER.length];
-    patch(code, { phase: next });
-    toast.success(`${row.code} → ${cupPhaseLabel[next]}`);
-  }
-
-  function bulkAdvance() {
-    checked.forEach((code) => {
-      const row = rows.find((r) => r.code === code);
-      if (!row) return;
-      const next = PHASE_ORDER[(PHASE_ORDER.indexOf(row.phase) + 1) % PHASE_ORDER.length];
-      setRows((prev) => prev.map((r) => (r.code === code ? { ...r, phase: next } : r)));
+  const current = cups.find((t) => t.id === selected);
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return cups.filter((t) => {
+      if (status !== "all" && t.status !== status) return false;
+      return !q || t.title.toLowerCase().includes(q) || (t.slug ?? "").toLowerCase().includes(q);
     });
-    toast.success(`${checked.length} 个赛季已推进`);
+  }, [cups, query, status]);
+
+  const openCount = cups.filter((t) => t.status === "registering" || t.status === "ongoing").length;
+  const confirmed = cups.reduce((n, t) => n + (t.confirmedCount ?? 0), 0);
+  const slots = cups.filter((t) => t.status === "registering").reduce((n, t) => n + (t.maxTeams || 0), 0);
+  const waiting = cups.reduce((n, t) => n + (t.waitlistCount ?? 0), 0);
+  const purse = cups.reduce((n, t) => n + cashTotal(t.rewards), 0);
+
+  const patch = useMutation({
+    mutationFn: (vars: { id: string; payload: CupPatch }) =>
+      api.patch<TournamentView>(`/admin/tournaments/${vars.id}`, vars.payload),
+    onSuccess: (row) => {
+      void queryClient.setQueryData<TournamentView[]>(qk.admin("tournaments"), (prev) =>
+        (prev ?? []).map((t) => (t.id === row.id ? { ...t, ...row } : t)),
+      );
+      void queryClient.invalidateQueries({ queryKey: qk.tournament(row.id) });
+    },
+  });
+
+  const clone = useMutation({
+    mutationFn: (id: string) => api.post<TournamentView>(`/admin/tournaments/${id}/clone`, { title: "" }),
+    onSuccess: (row) => {
+      void queryClient.invalidateQueries({ queryKey: qk.admin("tournaments") });
+      setSelected(row.id);
+      toast.success(`已复制为《${row.title}》，改好窗口就能开放报名`);
+    },
+  });
+
+  const bulkDelete = useMutation({
+    mutationFn: (ids: string[]) =>
+      api.post("/admin/bulk-delete", { resource: "tournaments", ids }),
+    onSuccess: (_data, ids) => {
+      void queryClient.invalidateQueries({ queryKey: qk.admin("tournaments") });
+      setChecked([]);
+      setConfirmDelete(null);
+      if (ids.includes(selected)) setSelected("");
+      toast.success(`${ids.length} 个赛事已删除`);
+    },
+  });
+
+  function toggle(id: string) {
+    setChecked((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]));
   }
 
-  function remove(code: string) {
-    const target = rows.find((r) => r.code === code);
-    setConfirmDelete(null);
-    if (!target) return;
-    setRows((prev) => prev.filter((r) => r.code !== code));
-    if (selected === code) setSelected(rows.find((r) => r.code !== code)?.code ?? "");
-    toast.success(`${code} 已删除`);
-  }
-
-  function removeChecked() {
-    const codes = checked;
-    setRows((prev) => prev.filter((r) => !codes.includes(r.code)));
-    setChecked([]);
-    if (codes.includes(selected)) setSelected(rows.find((r) => !codes.includes(r.code))?.code ?? "");
-    toast.success(`${codes.length} 个赛季已删除`);
-  }
-
-  function revert(code: string) {
-    const source = (cupSeasons as readonly CupSeason[]).find((r) => r.code === code);
-    if (!source) {
-      toast.error("这个赛季没有内置模板，刷新页面恢复初始值");
-      return;
-    }
-    setRows((prev) => prev.map((r) => (r.code === code ? { ...source } : r)));
-    setDirty((prev) => ({ ...prev, [code]: false }));
-    toast.success(`${code} 已还原`);
+  function setStatusOf(row: TournamentView, next: TournamentStatus) {
+    patch.mutate({ id: row.id, payload: { status: next } });
+    toast.success(`${row.title} → ${STATUS_LABEL[next] ?? next}`);
   }
 
   function exportCsv() {
-    const blob = new Blob(["\ufeff" + toCsv(visible)], { type: "text/csv;charset=utf-8" });
+    const head = ["id", "title", "slug", "status", "maxTeams", "confirmedCount", "registeredCount", "waitlistCount", "rewardsCash"];
+    const body = visible.map((t) =>
+      [t.id, t.title, t.slug, t.status, t.maxTeams, t.confirmedCount, t.registeredCount, t.waitlistCount ?? 0, cashTotal(t.rewards)]
+        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+        .join(","),
+    );
+    const blob = new Blob(["\ufeff" + [head.join(","), ...body].join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `cup-seasons-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `cup-tournaments-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success(`导出 ${visible.length} 个赛季`);
-  }
-
-  /** 放名额：一次加 expandStep，expandMax 非零时兜住上限。 */
-  function expand(row: CupSeason) {
-    const room = row.expandMax ? row.expandMax - row.cap : Infinity;
-    if (room <= 0) {
-      toast.error(`已扩到上限 ${row.expandMax} 队，再放要先开房`);
-      return;
-    }
-    const add = Math.min(row.expandStep, room);
-    patch(row.code, { cap: row.cap + add });
-    toast.success(`名额 ${row.cap} → ${row.cap + add}（+${add}）`);
+    toast.success(`导出 ${visible.length} 个赛事`);
   }
 
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Cup · Seasons"
+        eyebrow="Cup · Series"
         title="杯赛管理"
-        description="赛季是杯赛的容器——报名窗口、赛制、名额、地图轮换、奖池、参赛要求都挂在赛季上。战队与选手的注册走站点常规流程，杯赛只认赛季内的报名记录。"
+        description={`赛事管理的杯赛视图——只列 series 为 ${CUP_SERIES} 的赛事。名额、候补、状态、奖池、地图都是赛事本身的字段，改在这里与改在赛事管理里是同一份数据。`}
         actions={
           <>
-            <Button variant="ghost" onClick={exportCsv}>
+            <Button variant="ghost" onClick={exportCsv} disabled={!visible.length}>
               <Download className="h-4 w-4" />
               导出
             </Button>
-            <Button onClick={() => setCreating((v) => !v)} aria-expanded={creating}>
-              <CalendarPlus className="h-4 w-4" />
-              {creating ? "收起表单" : "新建赛季"}
+            <Button variant="ghost" onClick={() => void queryClient.invalidateQueries({ queryKey: qk.admin("tournaments") })}>
+              刷新
             </Button>
           </>
         }
         meta={
           <>
-            <span>开放赛季 {live.length}</span>
-            <span>累计队伍 {teams}</span>
-            <span>开放名额 {capOpen || "不限"}</span>
+            <span>杯赛 {cups.length}</span>
+            <span>开放 {openCount}</span>
+            <span>已确认 {confirmed}</span>
+            <span>报名中名额 {slots || "不限"}</span>
             <span>候补 {waiting}</span>
             <span>累计奖池 {yuan(purse)}</span>
           </>
@@ -317,101 +273,41 @@ export default function CupSeasons() {
       />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <Metric label="开放赛季" value={live.length} hint="报名中 + 进行中" icon={CalendarDays} tone="ember" />
-        <Metric label="累计队伍" value={teams} hint="全部赛季合计" icon={Users} />
-        <Metric label="开放名额" value={capOpen || "不限"} hint="开放赛季的 cap 之和" icon={Layers} />
-        <Metric label="候补队列" value={waiting} hint="满了进候补的赛季合计" icon={UserPlus} tone="ember" />
-        <Metric label="累计奖池" value={yuan(purse)} hint="历史赛季不再发放" icon={Wallet} />
+        <Metric label="杯赛" value={cups.length} hint={`series: ${CUP_SERIES}`} icon={CalendarDays} tone="ember" />
+        <Metric label="已确认队伍" value={confirmed} hint="全部杯赛合计" icon={Users} />
+        <Metric label="报名中名额" value={slots || "不限"} hint="status = registering 的 maxTeams 之和" icon={Layers} />
+        <Metric label="候补队列" value={waiting} hint="报满进候补的合计" icon={UserPlus} tone="ember" />
+        <Metric label="累计奖池" value={yuan(purse)} hint="rewards 里 kind = cash 的部分" icon={Wallet} />
       </div>
 
-      {creating && (
-        <Panel>
-          <PanelHead title="新建赛季" hint="状态初始为筹备中，地图与奖池先给空壳" icon={CalendarPlus} />
-          <form className="grid gap-3 px-4 py-4 md:grid-cols-3 xl:grid-cols-4" onSubmit={create}>
-            <div>
-              <Label htmlFor="season-code">赛季编号</Label>
-              <Input id="season-code" name="code" required placeholder="WEC-02" autoComplete="off" />
-            </div>
-            <div>
-              <Label htmlFor="season-name">赛季名称</Label>
-              <Input id="season-name" name="name" required placeholder="第二届 · 世界尽头杯" autoComplete="off" />
-            </div>
-            <div>
-              <Label htmlFor="season-format">赛制</Label>
-              <Select id="season-format" name="format" defaultValue="points">
-                {cupSeasonFormats.map((f) => (
-                  <option key={f.value} value={f.value}>
-                    {f.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="season-cap">队伍上限（0 = 不限）</Label>
-              <Input id="season-cap" name="cap" type="number" min={0} step={1} defaultValue={0} />
-            </div>
-            <div>
-              <Label htmlFor="season-enroll">报名窗口</Label>
-              <Input id="season-enroll" name="enroll" placeholder="2027.06.01 – 06.20" autoComplete="off" />
-            </div>
-            <div>
-              <Label htmlFor="season-window">比赛窗口</Label>
-              <Input id="season-window" name="window" placeholder="2027.06.21 – 06.30" autoComplete="off" />
-            </div>
-            <div>
-              <Label htmlFor="season-purse">现金奖池（元）</Label>
-              <Input id="season-purse" name="purse" type="number" min={0} step={50} defaultValue={0} />
-            </div>
-            <div className="md:col-span-2 xl:col-span-3">
-              <Label htmlFor="season-note">备注</Label>
-              <Input id="season-note" name="note" placeholder="3 + 1 人制，等级高于 100 级" autoComplete="off" />
-            </div>
-            <div className="flex items-end md:col-span-3 xl:col-span-4">
-              <Button type="submit">创建赛季</Button>
-            </div>
-          </form>
-        </Panel>
-      )}
-
       <Panel>
-        <PanelHead title="赛季列表" hint={`${visible.length} / ${rows.length} 个`} icon={Trophy} />
+        <PanelHead title="杯赛列表" hint={`${visible.length} / ${cups.length} 个`} icon={Trophy} />
         <Toolbar>
           <ToolbarField label="搜索" className="min-w-[180px] flex-1">
-            <Input
-              value={query}
-              placeholder="编号或名称"
-              onChange={(e) => setQuery(e.target.value)}
-              autoComplete="off"
-            />
+            <Input value={query} placeholder="标题或 slug" onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
           </ToolbarField>
-          <ToolbarField label="状态" className="w-[140px]">
-            <Select value={phase} onChange={(e) => setPhase(e.target.value)}>
+          <ToolbarField label="状态" className="w-[150px]">
+            <Select value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="all">全部</option>
-              {PHASE_ORDER.map((p) => (
-                <option key={p} value={p}>
-                  {cupPhaseLabel[p]}
+              {Object.entries(STATUS_LABEL).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
                 </option>
               ))}
             </Select>
           </ToolbarField>
-          <div className="flex items-end gap-2">
-            {checked.length > 0 && (
-              <>
-                <span className="pb-2 font-mono text-[12px] text-muted">已选 {checked.length}</span>
-                <Button variant="ghost" size="sm" onClick={bulkAdvance}>
-                  <ListOrdered className="h-3.5 w-3.5" />
-                  批量推进
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setConfirmDelete("")}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                  批量删除
-                </Button>
-                <Button variant="ghost" size="sm" aria-label="取消选择" onClick={() => setChecked([])}>
-                  <X className="h-3.5 w-3.5" />
-                </Button>
-              </>
-            )}
-          </div>
+          {checked.length > 0 && (
+            <div className="flex items-end gap-2">
+              <span className="pb-2 font-mono text-[12px] text-muted">已选 {checked.length}</span>
+              <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(checked)}>
+                <ListOrdered className="h-3.5 w-3.5" />
+                批量删除
+              </Button>
+              <Button variant="ghost" size="sm" aria-label="取消选择" onClick={() => setChecked([])}>
+                <X className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          )}
         </Toolbar>
         <TableWrap minWidth="min-w-[1040px]">
           <THead>
@@ -421,10 +317,10 @@ export default function CupSeasons() {
                   type="checkbox"
                   aria-label="全选"
                   checked={checked.length > 0 && checked.length === visible.length}
-                  onChange={(e) => setChecked(e.target.checked ? visible.map((r) => r.code) : [])}
+                  onChange={(e) => setChecked(e.target.checked ? visible.map((t) => t.id) : [])}
                 />
               </TH>
-              <TH>赛季</TH>
+              <TH>赛事</TH>
               <TH>状态</TH>
               <TH>名额</TH>
               <TH>窗口</TH>
@@ -433,82 +329,107 @@ export default function CupSeasons() {
             </TR>
           </THead>
           <tbody>
-            {visible.map((r) => {
-              const q = quotaState(r);
-              return (
-                <TR key={r.code} className={selected === r.code ? "bg-panel-2/70" : undefined}>
-                  <TD>
-                    <input
-                      type="checkbox"
-                      aria-label={`选择 ${r.code}`}
-                      checked={checked.includes(r.code)}
-                      onChange={() => toggle(r.code)}
-                    />
-                  </TD>
-                  <TD>
-                    <button type="button" className="block text-left" onClick={() => setSelected(r.code)}>
-                      <span className="flex items-center gap-2">
-                        <span className={`h-3 w-[3px] shrink-0 ${selected === r.code ? "bg-ember" : "bg-transparent"}`} />
-                        <span className="font-semibold text-ink">{r.name}</span>
-                      </span>
-                      <span className="mt-0.5 block font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
-                        {r.code}
-                        {dirty[r.code] ? <span className="ml-2 text-ember">未保存</span> : null}
-                      </span>
-                      <span className="mt-1 block text-[12px] leading-relaxed text-muted">{r.note}</span>
-                    </button>
-                  </TD>
-                  <TD>
-                    <span
-                      className={`inline-flex items-center border px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] ${PHASE_CLASS[r.phase]}`}
-                    >
-                      {cupPhaseLabel[r.phase]}
-                    </span>
-                  </TD>
-                  <TD>
-                    <div className="min-w-[132px]">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="tabular-nums text-ink">
-                          {r.teams}
-                          <span className="text-muted"> / {r.cap || "∞"}</span>
+            {list.isPending ? (
+              <TR>
+                <TD colSpan={7}>
+                  <SkeletonRows rows={3} />
+                </TD>
+              </TR>
+            ) : list.isError ? (
+              <TR>
+                <TD colSpan={7}>
+                  <ErrorBlock
+                    title="列表拉不下来"
+                    message={String((list.error as Error)?.message ?? list.error)}
+                    onRetry={() => void list.refetch()}
+                  />
+                </TD>
+              </TR>
+            ) : (
+              visible.map((t) => {
+                const cap = t.maxTeams || 0;
+                const used = t.usedSlots ?? t.confirmedCount ?? 0;
+                const pct = cap ? Math.min(100, Math.round((used / cap) * 100)) : 0;
+                return (
+                  <TR key={t.id} className={selected === t.id ? "bg-panel-2/70" : undefined}>
+                    <TD>
+                      <input type="checkbox" aria-label={`选择 ${t.title}`} checked={checked.includes(t.id)} onChange={() => toggle(t.id)} />
+                    </TD>
+                    <TD>
+                      <button type="button" className="block text-left" onClick={() => setSelected(t.id)}>
+                        <span className="flex items-center gap-2">
+                          <span className={`h-3 w-[3px] shrink-0 ${selected === t.id ? "bg-ember" : "bg-transparent"}`} />
+                          <span className="font-semibold text-ink">{t.title}</span>
                         </span>
-                        <span className={`font-mono text-[11px] ${q.key === "over" ? "text-ember" : "text-muted"}`}>
-                          {q.label}
+                        <span className="mt-0.5 block font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
+                          {t.slug}
+                          {t.stage ? <span className="ml-2 text-ember">{t.stage}</span> : null}
                         </span>
+                        {t.description ? (
+                          <span className="mt-1 block text-[12px] leading-relaxed text-muted">{t.description}</span>
+                        ) : null}
+                      </button>
+                    </TD>
+                    <TD>
+                      <span className="inline-flex items-center border border-line px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
+                        {STATUS_LABEL[t.status] ?? t.status}
+                      </span>
+                    </TD>
+                    <TD>
+                      <div className="min-w-[132px]">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="tabular-nums text-ink">
+                            {used}
+                            <span className="text-muted"> / {cap || "∞"}</span>
+                          </span>
+                          {(t.waitlistCount ?? 0) > 0 ? (
+                            <span className="font-mono text-[11px] text-muted">候补 {t.waitlistCount}</span>
+                          ) : null}
+                        </div>
+                        {cap ? <MiniBar value={pct} className="mt-1" /> : null}
                       </div>
-                      {r.cap ? <MiniBar value={q.pct} className="mt-1" /> : null}
-                      {r.waitlist ? (
-                        <span className="mt-1 block font-mono text-[11px] text-muted">候补 {r.waitlist}</span>
-                      ) : null}
-                    </div>
-                  </TD>
-                  <TD className="whitespace-nowrap text-muted">
-                    <span className="block">{r.enroll}</span>
-                    <span className="block text-[12px]">{r.window}</span>
-                  </TD>
-                  <TD className="text-right tabular-nums">{yuan(r.purse)}</TD>
-                  <TD className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="sm" title="推进到下一个状态" onClick={() => advance(r.code)}>
-                        推进
-                      </Button>
-                      <Button variant="ghost" size="sm" title="复制赛季" aria-label={`复制 ${r.code}`} onClick={() => setCloning(r.code)}>
-                        <Copy className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button variant="ghost" size="sm" title="删除赛季" aria-label={`删除 ${r.code}`} onClick={() => setConfirmDelete(r.code)}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </TD>
-                </TR>
-              );
-            })}
-            {!visible.length && (
+                    </TD>
+                    <TD className="whitespace-nowrap text-muted">
+                      <span className="block">{day(t.startsAt)}</span>
+                      <span className="block text-[12px]">截止 {day(t.registrationClosesAt)}</span>
+                    </TD>
+                    <TD className="text-right tabular-nums">{yuan(cashTotal(t.rewards))}</TD>
+                    <TD className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Select
+                          className="h-7 w-[112px] text-[12px]"
+                          aria-label={`${t.title} 的状态`}
+                          value={t.status}
+                          onChange={(e) => setStatusOf(t, e.target.value as TournamentStatus)}
+                        >
+                          {Object.entries(STATUS_LABEL).map(([key, label]) => (
+                            <option key={key} value={key}>
+                              {label}
+                            </option>
+                          ))}
+                        </Select>
+                        <Button variant="ghost" size="sm" title="复制赛事" aria-label="复制" onClick={() => clone.mutate(t.id)} disabled={clone.isPending}>
+                          <Copy className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button variant="ghost" size="sm" title="删除" aria-label="删除" onClick={() => setConfirmDelete([t.id])}>
+                          X
+                        </Button>
+                      </div>
+                    </TD>
+                  </TR>
+                );
+              })
+            )}
+            {!list.isPending && !visible.length && (
               <TR>
                 <TD colSpan={7}>
                   <EmptyBlock
-                    title={rows.length ? "没有匹配的赛季" : "还没有赛季"}
-                    hint={rows.length ? "换个关键词或者把状态切回全部。" : "用右上角的「新建赛季」建第一个。"}
+                    title={cups.length ? "没有匹配的赛事" : `还没有 series 为 ${CUP_SERIES} 的赛事`}
+                    hint={
+                      cups.length
+                        ? "换个关键词或者把状态切回全部。"
+                        : "去「赛事」新建一条，系列标识填 worlds-edge，这一屏就会列出来。"
+                    }
                   />
                 </TD>
               </TR>
@@ -518,84 +439,35 @@ export default function CupSeasons() {
       </Panel>
 
       {current && (
-        <Panel>
-          <PanelHead
-            title={current.name}
-            hint={`${current.code} · ${cupPhaseLabel[current.phase]}`}
-            icon={ClipboardList}
-            actions={
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  title="复制这份配置"
-                  onClick={() => setCloning(current.code)}
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  复制
-                </Button>
-                <Button variant="ghost" size="sm" title="还原内置模板" onClick={() => revert(current.code)}>
-                  还原
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setDirty((prev) => ({ ...prev, [current.code]: false }));
-                    toast.success(`${current.code} 已保存`);
-                  }}
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  保存
-                </Button>
-              </>
-            }
-          />
-          <AdminTabs tabs={TABS} value={tab} onChange={setTab} className="px-2" />
-
-          {tab === "overview" && <TabOverview row={current} patch={(n) => patch(current.code, n)} />}
-          {tab === "quota" && (
-            <TabQuota
-              row={current}
-              patch={(n) => patch(current.code, n)}
-              onExpand={() => expand(current)}
-            />
-          )}
-          {tab === "maps" && <TabMaps row={current} patch={(n) => patch(current.code, n)} />}
-          {tab === "prizes" && <TabPrizes row={current} patch={(n) => patch(current.code, n)} />}
-          {tab === "require" && <TabRequire row={current} patch={(n) => patch(current.code, n)} />}
-          {tab === "stages" && <TabStages row={current} patch={(n) => patch(current.code, n)} />}
-          {tab === "roster" && <TabRoster row={current} />}
-        </Panel>
+        <CupDetail
+          key={current.id}
+          row={current}
+          tab={tab}
+          onTab={setTab}
+          onClone={() => clone.mutate(current.id)}
+          saving={patch.isPending}
+          onSave={(payload) => patch.mutate({ id: current.id, payload })}
+        />
       )}
 
-      {/* 删除确认：单个走 code，批量走空串 */}
-      {confirmDelete !== null && (
+      {confirmDelete && (
         <Panel>
           <PanelHead
-            title={confirmDelete ? "删除赛季" : `删除 ${checked.length} 个赛季`}
-            hint="只删赛季配置，已产生的报名记录留在赛事里"
-            icon={Trash2}
+            title={confirmDelete.length > 1 ? `删除 ${confirmDelete.length} 个赛事` : "删除赛事"}
+            hint="走 /admin/bulk-delete，与赛事管理里的删除同一条路"
+            icon={Layers}
           />
           <div className="px-4 py-4">
-            {confirmDelete ? (
-              <p className="text-[13px] leading-relaxed text-muted">
-                「{rows.find((r) => r.code === confirmDelete)?.name}」的配置、地图轮换、奖池明细与阶段日程一起删掉。
-                {rows.find((r) => r.code === confirmDelete)?.teams
-                  ? ` 这个赛季已有 ${rows.find((r) => r.code === confirmDelete)!.teams} 支队伍报名。`
-                  : ""}
-              </p>
-            ) : (
-              <p className="text-[13px] leading-relaxed text-muted">
-                选中的 {checked.length} 个赛季一起删掉：{checked.join("、")}。
-              </p>
-            )}
+            <p className="text-[13px] leading-relaxed text-muted">
+              {confirmDelete.map((id) => cups.find((t) => t.id === id)?.title ?? id).join("、")}
+              {" "}一起删掉。报名记录跟着走。
+            </p>
             <div className="mt-3 flex gap-2">
               <Button
                 variant="danger"
-                onClick={() => (confirmDelete ? remove(confirmDelete) : removeChecked())}
+                disabled={bulkDelete.isPending}
+                onClick={() => bulkDelete.mutate(confirmDelete)}
               >
-                <Trash2 className="h-4 w-4" />
                 确认删除
               </Button>
               <Button variant="ghost" onClick={() => setConfirmDelete(null)}>
@@ -605,336 +477,337 @@ export default function CupSeasons() {
           </div>
         </Panel>
       )}
+    </div>
+  );
+}
 
-      {/* 复制确认 */}
-      {cloning && (
-        <Panel>
-          <PanelHead title="复制赛季" hint="配置全带走，队伍数与候补清零" icon={Copy} />
-          <div className="px-4 py-4">
-            <p className="text-[13px] leading-relaxed text-muted">
-              按「{rows.find((r) => r.code === cloning)?.name}」复制一份，赛制、地图轮换、奖池、参赛要求、阶段日程
-              全部继承，状态回到筹备中，改好报名与比赛窗口就能开放。
-            </p>
-            <div className="mt-3 flex gap-2">
-              <Button
-                onClick={() => {
-                  clone(cloning);
-                  setCloning(null);
-                }}
-              >
-                <Copy className="h-4 w-4" />
-                确认复制
-              </Button>
-              <Button variant="ghost" onClick={() => setCloning(null)}>
-                取消
-              </Button>
-            </div>
+/* ================================ 详情面板 ================================ */
+
+/**
+ * 详情面板自己持一份草稿，保存才 PATCH。
+ * key 挂在外面挂 current.id，切赛事时整块重挂载，草稿不会串。
+ */
+function CupDetail({
+  row,
+  tab,
+  onTab,
+  onSave,
+  onClone,
+  saving,
+}: {
+  row: TournamentView;
+  tab: TabKey;
+  onTab: (key: TabKey) => void;
+  onSave: (payload: CupPatch) => void;
+  onClone: () => void;
+  saving: boolean;
+}) {
+  const [draft, setDraft] = useState(() => toDraft(row));
+  const [rewardDraft, setRewardDraft] = useState<RewardItem[]>(() => (row.rewards ?? []).map((r) => ({ ...r })));
+
+  /** 服务端数据变了（别人改的 / 保存回来）跟着走，除非本地正在改。 */
+  useEffect(() => {
+    setDraft(toDraft(row));
+    setRewardDraft((row.rewards ?? []).map((r) => ({ ...r })));
+  }, [row]);
+
+  const set = <K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) =>
+    setDraft((prev) => ({ ...prev, [key]: value }));
+
+  function save() {
+    onSave({
+      title: draft.title,
+      description: draft.description,
+      maxTeams: draft.maxTeams,
+      publicTeamSlots: draft.publicTeamSlots,
+      registrationMode: draft.registrationMode,
+      registrationDeadline: draft.registrationDeadline,
+      teamSize: draft.teamSize,
+      totalMatches: draft.totalMatches,
+      matchPointThreshold: draft.matchPointThreshold,
+      format: draft.format,
+      map: draft.map,
+      landingMaps: draft.landingMaps,
+      minAverageElo: draft.minAverageElo,
+      reviewRequired: draft.reviewRequired,
+      rewards: rewardDraft,
+    });
+  }
+
+  return (
+    <Panel>
+      <PanelHead
+        title={row.title}
+        hint={`${row.slug} · ${STATUS_LABEL[row.status] ?? row.status}`}
+        icon={CalendarRange}
+        actions={
+          <>
+            <Button variant="ghost" size="sm" onClick={onClone}>
+              <Copy className="h-3.5 w-3.5" />
+              复制
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => onSave({})} title="丢弃本地改动">
+              还原
+            </Button>
+            <Button size="sm" onClick={save} disabled={saving}>
+              <Save className="h-3.5 w-3.5" />
+              {saving ? "保存中" : "保存"}
+            </Button>
+          </>
+        }
+      />
+      <AdminTabs tabs={TABS} value={tab} onChange={onTab} className="px-2" />
+
+      {tab === "overview" && (
+        <div className="grid gap-3 px-4 py-4 md:grid-cols-3">
+          <div className="md:col-span-2">
+            <Label htmlFor="c-title">标题</Label>
+            <Input id="c-title" value={draft.title} onChange={(e) => set("title", e.target.value)} />
           </div>
-        </Panel>
-      )}
-    </div>
-  );
-}
-
-/* --------------------------------- 页签 ---------------------------------- */
-
-function TabOverview({ row, patch }: { row: CupSeason; patch: Patch }) {
-  const q = quotaState(row);
-  return (
-    <div className="grid gap-3 px-4 py-4 md:grid-cols-3">
-      <div>
-        <Label htmlFor="ov-name">赛季名称</Label>
-        <Input id="ov-name" value={row.name} onChange={(e) => patch({ name: e.target.value })} />
-      </div>
-      <div>
-        <Label htmlFor="ov-format">赛制</Label>
-        <Select id="ov-format" value={row.format} onChange={(e) => patch({ format: e.target.value })}>
-          {cupSeasonFormats.map((f) => (
-            <option key={f.value} value={f.value}>
-              {f.label}
-            </option>
-          ))}
-        </Select>
-      </div>
-      <div>
-        <Label htmlFor="ov-phase">状态</Label>
-        <Select id="ov-phase" value={row.phase} onChange={(e) => patch({ phase: e.target.value as CupSeasonPhase })}>
-          {PHASE_ORDER.map((p) => (
-            <option key={p} value={p}>
-              {cupPhaseLabel[p]}
-            </option>
-          ))}
-        </Select>
-      </div>
-      <div>
-        <Label htmlFor="ov-enroll">报名窗口</Label>
-        <Input id="ov-enroll" value={row.enroll} onChange={(e) => patch({ enroll: e.target.value })} />
-      </div>
-      <div>
-        <Label htmlFor="ov-window">比赛窗口</Label>
-        <Input id="ov-window" value={row.window} onChange={(e) => patch({ window: e.target.value })} />
-      </div>
-      <div>
-        <Label htmlFor="ov-note">备注</Label>
-        <Input id="ov-note" value={row.note} onChange={(e) => patch({ note: e.target.value })} />
-      </div>
-      <div className="md:col-span-3">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border border-line bg-panel-2/40 px-3 py-2.5">
-          <span className="flex items-center gap-2 text-[12px] text-muted">
-            <Users className="h-3.5 w-3.5 text-ember" />
-            已报名 <b className="tabular-nums text-ink">{row.teams}</b>
-          </span>
-          <span className="flex items-center gap-2 text-[12px] text-muted">
-            <Layers className="h-3.5 w-3.5 text-ember" />
-            名额 <b className="tabular-nums text-ink">{row.cap || "不限"}</b>
-          </span>
-          <span className="flex items-center gap-2 text-[12px] text-muted">
-            <UserPlus className="h-3.5 w-3.5 text-ember" />
-            候补 <b className="tabular-nums text-ink">{row.waitlist}</b>
-          </span>
-          <span className="flex items-center gap-2 text-[12px] text-muted">
-            <Wallet className="h-3.5 w-3.5 text-ember" />
-            奖池 <b className="tabular-nums text-ink">{yuan(row.purse)}</b>
-          </span>
-          <span className="ml-auto font-mono text-[12px] text-muted">{q.label}</span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** 名额与候补：cap、溢出策略、扩容、候补队列。 */
-function TabQuota({ row, patch, onExpand }: { row: CupSeason; patch: Patch; onExpand: () => void }) {
-  const q = quotaState(row);
-  const over = row.cap ? row.teams - row.cap : 0;
-  const roster = rosterOf(row);
-  return (
-    <div className="px-4 py-4">
-      <div className="grid gap-3 md:grid-cols-3">
-        <div>
-          <Label htmlFor="q-cap">队伍上限（0 = 不限）</Label>
-          <Input
-            id="q-cap"
-            type="number"
-            min={0}
-            step={1}
-            value={row.cap}
-            onChange={(e) => patch({ cap: Number(e.target.value) })}
-          />
-        </div>
-        <div>
-          <Label htmlFor="q-overflow">名额满了怎么办</Label>
-          <Select
-            id="q-overflow"
-            value={row.overflow}
-            onChange={(e) => patch({ overflow: e.target.value as "waitlist" | "expand" })}
-          >
-            <option value="expand">自动扩容（按步进放名额）</option>
-            <option value="waitlist">进候补队列（等人退出）</option>
-          </Select>
-        </div>
-        <div>
-          <Label htmlFor="q-step">每次扩容</Label>
-          <Input
-            id="q-step"
-            type="number"
-            min={1}
-            step={1}
-            value={row.expandStep}
-            onChange={(e) => patch({ expandStep: Number(e.target.value) || 1 })}
-          />
-        </div>
-        <div>
-          <Label htmlFor="q-max">扩容上限（0 = 不限）</Label>
-          <Input
-            id="q-max"
-            type="number"
-            min={0}
-            step={1}
-            value={row.expandMax}
-            onChange={(e) => patch({ expandMax: Number(e.target.value) })}
-          />
-        </div>
-        <div>
-          <Label htmlFor="q-waitlist">候补队列</Label>
-          <Input
-            id="q-waitlist"
-            type="number"
-            min={0}
-            step={1}
-            value={row.waitlist}
-            onChange={(e) => patch({ waitlist: Number(e.target.value) })}
-          />
-        </div>
-        <div className="flex items-end">
-          <Button onClick={onExpand} disabled={!row.cap}>
-            <Expand className="h-4 w-4" />
-            放 {row.expandStep} 个名额
-          </Button>
-        </div>
-      </div>
-
-      <div className="mt-4 border border-line bg-panel-2/40 px-3 py-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <span className="font-mono text-[12px] uppercase tracking-[0.14em] text-muted">名额占用</span>
-          <span className="text-[13px] text-ink">
-            <b className="tabular-nums">{row.teams}</b>
-            <span className="text-muted"> / {row.cap || "∞"}</span>
-            <span className={`ml-3 font-mono text-[12px] ${q.key === "over" ? "text-ember" : "text-muted"}`}>
-              {q.label}
-            </span>
-          </span>
-        </div>
-        {row.cap ? <MiniBar value={q.pct} className="mt-2" /> : null}
-        <p className="mt-2 flex gap-2 text-[12px] leading-relaxed text-muted">
-          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ember" />
-          {row.overflow === "expand"
-            ? `满了按 ${row.expandStep} 一队一批放进来${row.expandMax ? `，最多扩到 ${row.expandMax} 队` : "（不限上限）"}——房量够就一直放。`
-            : "满了进候补队列，有人退出按报名先后顺位补上。"}
-          {over > 0 ? ` 当前超额 ${over} 队。` : ""}
-        </p>
-      </div>
-
-      {row.waitlist > 0 && (
-        <div className="mt-3">
-          <PanelHead title="候补队列" hint={`${row.waitlist} 支`} icon={UserPlus} className="border-x border-t" />
-          <TableWrap>
-            <THead>
-              <TR>
-                <TH>队伍</TH>
-                <TH>队长</TH>
-                <TH>报名顺序</TH>
-                <TH className="text-right">操作</TH>
-              </TR>
-            </THead>
-            <tbody>
-              {roster.waiting.slice(0, 6).map((t, i) => (
-                <TR key={t.tag}>
-                  <TD>
-                    <span className="font-semibold text-ink">{t.name}</span>
-                    <span className="ml-2 font-mono text-[11px] text-muted">{t.tag}</span>
-                  </TD>
-                  <TD className="text-muted">{t.captain}</TD>
-                  <TD className="tabular-nums text-muted">#{i + 1}</TD>
-                  <TD className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      title="转成正式名额（cap 跟着 +1）"
-                      onClick={() => patch({ cap: row.cap + 1, waitlist: Math.max(0, row.waitlist - 1) })}
-                    >
-                      <UserCheck className="h-3.5 w-3.5" />
-                      转正
-                    </Button>
-                  </TD>
-                </TR>
-              ))}
-            </tbody>
-          </TableWrap>
+          <div>
+            <Label htmlFor="c-format">赛制</Label>
+            <Select id="c-format" value={draft.format} onChange={(e) => set("format", e.target.value as "points" | "match_point")}>
+              <option value="points">净分积分制</option>
+              <option value="match_point">赛点制</option>
+            </Select>
+          </div>
+          <div className="md:col-span-3">
+            <Label htmlFor="c-desc">描述</Label>
+            <Textarea id="c-desc" rows={2} value={draft.description} onChange={(e) => set("description", e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="c-matches">总场次</Label>
+            <Input id="c-matches" type="number" min={0} step={1} value={draft.totalMatches} onChange={(e) => set("totalMatches", Number(e.target.value))} />
+          </div>
+          <div>
+            <Label htmlFor="c-mp">赛点分</Label>
+            <Input id="c-mp" type="number" min={0} step={1} value={draft.matchPointThreshold} onChange={(e) => set("matchPointThreshold", Number(e.target.value))} />
+          </div>
+          <div>
+            <Label htmlFor="c-map">首图</Label>
+            <Input id="c-map" value={draft.map} placeholder="地图 id" onChange={(e) => set("map", e.target.value)} />
+          </div>
+          <div className="md:col-span-3">
+            <p className="border border-line bg-panel-2/40 px-3 py-2.5 text-[12px] leading-relaxed text-muted">
+              开赛时间、报名截止、状态与删除动作在赛事管理那一屏——这里只改杯赛常动的字段。
+              已确认 {row.confirmedCount} · 已报名 {row.registeredCount} · 候补 {row.waitlistCount ?? 0}。
+            </p>
+          </div>
         </div>
       )}
-    </div>
+
+      {tab === "quota" && (
+        <div className="grid gap-3 px-4 py-4 md:grid-cols-3">
+          <div>
+            <Label htmlFor="c-max">队伍上限（0 = 不限）</Label>
+            <Input id="c-max" type="number" min={0} step={1} value={draft.maxTeams} onChange={(e) => set("maxTeams", Number(e.target.value))} />
+          </div>
+          <div>
+            <Label htmlFor="c-slots">公开名额（0 = 不限）</Label>
+            <Input id="c-slots" type="number" min={0} step={1} value={draft.publicTeamSlots} onChange={(e) => set("publicTeamSlots", Number(e.target.value))} />
+          </div>
+          <div>
+            <Label htmlFor="c-mode">报名关闭方式</Label>
+            <Select id="c-mode" value={draft.registrationMode} onChange={(e) => set("registrationMode", e.target.value as "fill" | "deadline")}>
+              <option value="fill">报满即停</option>
+              <option value="deadline">截止时间</option>
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="c-deadline">显式报名截止</Label>
+            <Input id="c-deadline" type="datetime-local" value={draft.registrationDeadline} onChange={(e) => set("registrationDeadline", e.target.value)} />
+          </div>
+          <div className="md:col-span-2">
+            <p className="h-full border border-line bg-panel-2/40 px-3 py-2.5 text-[12px] leading-relaxed text-muted">
+              报满之后进候补队列，按报名先后排（后端 waitlistPos）。
+              当前已确认 {row.confirmedCount}、候补 {row.waitlistCount ?? 0}——
+              要放名额就改上面那个队伍上限，保存即生效，不用另走一条扩容接口。
+            </p>
+          </div>
+        </div>
+      )}
+
+      {tab === "rewards" && (
+        <RewardEditor
+          rows={rewardDraft}
+          onChange={setRewardDraft}
+          total={cashTotal(rewardDraft)}
+        />
+      )}
+
+      {tab === "maps" && (
+        <div className="grid gap-3 px-4 py-4 md:grid-cols-2">
+          <div>
+            <Label htmlFor="c-map2">首图</Label>
+            <Input id="c-map2" value={draft.map} onChange={(e) => set("map", e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="c-landing">落点图（逗号分隔）</Label>
+            <Input id="c-landing" value={draft.landingMaps.join(", ")} onChange={(e) => set("landingMaps", e.target.value.split(",").map((s) => s.trim()).filter(Boolean))} />
+          </div>
+          <div className="md:col-span-2">
+            <p className="flex gap-2 border border-line bg-panel-2/40 px-3 py-2.5 text-[12px] leading-relaxed text-muted">
+              <MapIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ember" />
+              赛事页「地图轮换」那一栏读的是 event.ts 里的 cupMaps（世界尽头 → 风暴点 → 电力区）。
+              这里的首图与落点图给赛事详情用，两边各管一段。
+            </p>
+          </div>
+        </div>
+      )}
+
+      {tab === "require" && (
+        <div className="grid gap-3 px-4 py-4 md:grid-cols-3">
+          <div>
+            <Label htmlFor="c-size">每队上场人数</Label>
+            <Input id="c-size" type="number" min={1} step={1} value={draft.teamSize} onChange={(e) => set("teamSize", Number(e.target.value))} />
+          </div>
+          <div>
+            <Label htmlFor="c-elo">平均 ELO 下限（0 = 不限）</Label>
+            <Input id="c-elo" type="number" min={0} step={50} value={draft.minAverageElo} onChange={(e) => set("minAverageElo", Number(e.target.value))} />
+          </div>
+          <div>
+            <Label htmlFor="c-review">报名审核闸</Label>
+            <Select id="c-review" value={draft.reviewRequired ? "on" : "off"} onChange={(e) => set("reviewRequired", e.target.value === "on")}>
+              <option value="off">不审（报了就算）</option>
+              <option value="on">先审后占位</option>
+            </Select>
+          </div>
+        </div>
+      )}
+
+      {tab === "stages" && (
+        <div className="px-4 py-4">
+          <Toolbar>
+            <ToolbarField label="说明" className="flex-1">
+              <p className="text-[12px] leading-relaxed text-muted">
+                八个阶段的日期与晋级规则跟着赛季走，赛事页与这一屏读同一份。
+                要改单届日期在赛事管理里改 tournament 的 startsAt。
+              </p>
+            </ToolbarField>
+          </Toolbar>
+          <StageTable stages={cupStages} window={row.startsAt} />
+        </div>
+      )}
+
+      {tab === "roster" && <RosterPanel tournamentId={row.id} />}
+    </Panel>
   );
 }
 
-function TabMaps({ row, patch }: { row: CupSeason; patch: Patch }) {
-  const set = (i: number, key: "rounds" | "maps", value: string) =>
-    patch({ maps: row.maps.map((m, j) => (j === i ? { ...m, [key]: value } : m)) });
-  return (
-    <div className="px-4 py-4">
-      <Toolbar>
-        <ToolbarField label="说明" className="flex-1">
-          <p className="text-[12px] leading-relaxed text-muted">
-            每轮从净分排名。这里只配「哪几局打哪张图」，局数由赛定。
-          </p>
-        </ToolbarField>
-        <Button variant="ghost" size="sm" onClick={() => patch({ maps: [...row.maps, { rounds: "", maps: "" }] })}>
-          加一轮
-        </Button>
-      </Toolbar>
-      <TableWrap>
-        <THead>
-          <TR>
-            <TH>轮次</TH>
-            <TH>地图</TH>
-            <TH className="text-right">操作</TH>
-          </TR>
-        </THead>
-        <tbody>
-          {row.maps.map((m, i) => (
-            <TR key={i}>
-              <TD className="w-1/4">
-                <Input className="max-w-[240px]" value={m.rounds} placeholder="第 1–2 局" onChange={(e) => set(i, "rounds", e.target.value)} />
-              </TD>
-              <TD>
-                <Input className="max-w-[360px]" value={m.maps} placeholder="世界尽头" onChange={(e) => set(i, "maps", e.target.value)} />
-              </TD>
-              <TD className="text-right">
-                <Button variant="ghost" size="sm" aria-label="删除这一轮" onClick={() => patch({ maps: row.maps.filter((_, j) => j !== i) })}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </TD>
-            </TR>
-          ))}
-          {!row.maps.length && (
-            <TR>
-              <TD colSpan={3}>
-                <EmptyBlock title="没有轮次" hint="用「加一轮」补上地图轮换。" />
-              </TD>
-            </TR>
-          )}
-        </tbody>
-      </TableWrap>
-    </div>
-  );
+type Draft = {
+  title: string;
+  description: string;
+  maxTeams: number;
+  publicTeamSlots: number;
+  registrationMode: "fill" | "deadline";
+  registrationDeadline: string;
+  teamSize: number;
+  totalMatches: number;
+  matchPointThreshold: number;
+  format: "points" | "match_point";
+  map: string;
+  landingMaps: string[];
+  minAverageElo: number;
+  reviewRequired: boolean;
+};
+
+function toDraft(row: TournamentView): Draft {
+  return {
+    title: row.title,
+    description: row.description,
+    maxTeams: row.maxTeams ?? 0,
+    publicTeamSlots: row.publicTeamSlots ?? 0,
+    registrationMode: row.registrationMode ?? "fill",
+    registrationDeadline: toInput(row.registrationDeadline),
+    teamSize: row.teamSize ?? 3,
+    totalMatches: row.totalMatches ?? 0,
+    matchPointThreshold: row.matchPointThreshold ?? 0,
+    format: row.format ?? "points",
+    map: row.map ?? "",
+    landingMaps: row.landingMaps ?? [],
+    minAverageElo: row.minAverageElo ?? 0,
+    reviewRequired: row.reviewRequired ?? false,
+  };
 }
 
-function TabPrizes({ row, patch }: { row: CupSeason; patch: Patch }) {
-  const set = (i: number, key: "place" | "amount", value: string) =>
-    patch({ prizes: row.prizes.map((p, j) => (j === i ? { ...p, [key]: value } : p)) });
+/** 奖池：目标名次范围 + 现金 / 实物。跟 RewardItem 一一对应。 */
+function RewardEditor({ rows, onChange, total }: { rows: RewardItem[]; onChange: (next: RewardItem[]) => void; total: number }) {
+  const set = (i: number, patch: Partial<RewardItem>) =>
+    onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
     <div className="px-4 py-4">
       <Toolbar>
         <ToolbarField label="现金合计" className="shrink-0">
-          <p className="font-mono text-[13px] tabular-nums text-ink">{yuan(row.purse)}</p>
+          <p className="font-mono text-[13px] tabular-nums text-ink">{yuan(total)}</p>
         </ToolbarField>
         <ToolbarField label="说明" className="flex-1">
           <p className="text-[12px] leading-relaxed text-muted">
-            概览里的「现金奖池」是总数，这里是一档一档的明细。实物奖品在赛事页的赞助卡里。
+            名次奖励按每支战队算，MVP 按个人算。现金填金额，实物填名称与数量。
           </p>
         </ToolbarField>
-        <Button variant="ghost" size="sm" onClick={() => patch({ prizes: [...row.prizes, { place: "", amount: "" }] })}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => onChange([...rows, { target: "rank", rankFrom: 0, rankTo: 0, kind: "cash", name: "", quantity: 1, amount: 0 }])}
+        >
           加一档
         </Button>
       </Toolbar>
       <TableWrap>
         <THead>
           <TR>
-            <TH>名次</TH>
-            <TH>奖金</TH>
+            <TH>目标</TH>
+            <TH>名次范围</TH>
+            <TH>类型</TH>
+            <TH>名称 / 数量</TH>
+            <TH>金额</TH>
             <TH className="text-right">操作</TH>
           </TR>
         </THead>
         <tbody>
-          {row.prizes.map((p, i) => (
+          {rows.map((r, i) => (
             <TR key={i}>
-              <TD className="w-1/4">
-                <Input className="max-w-[240px]" value={p.place} placeholder="冠军" onChange={(e) => set(i, "place", e.target.value)} />
+              <TD className="w-[92px]">
+                <Select value={r.target} onChange={(e) => set(i, { target: e.target.value as "rank" | "mvp" })}>
+                  <option value="rank">名次</option>
+                  <option value="mvp">MVP</option>
+                </Select>
+              </TD>
+              <TD className="w-[150px]">
+                <div className="flex items-center gap-1">
+                  <Input className="w-16" type="number" min={0} value={r.rankFrom} onChange={(e) => set(i, { rankFrom: Number(e.target.value) })} />
+                  <span className="text-muted">–</span>
+                  <Input className="w-16" type="number" min={0} value={r.rankTo} onChange={(e) => set(i, { rankTo: Number(e.target.value) })} />
+                </div>
+              </TD>
+              <TD className="w-[100px]">
+                <Select value={r.kind} onChange={(e) => set(i, { kind: e.target.value as "item" | "cash" })}>
+                  <option value="cash">现金</option>
+                  <option value="item">实物</option>
+                </Select>
               </TD>
               <TD>
-                <Input className="max-w-[360px]" value={p.amount} placeholder="1,200 元" onChange={(e) => set(i, "amount", e.target.value)} />
+                <div className="flex items-center gap-2">
+                  <Input value={r.name} placeholder={r.kind === "cash" ? "现金奖励" : "奖品名称"} onChange={(e) => set(i, { name: e.target.value })} />
+                  {r.kind === "item" && (
+                    <Input className="w-20" type="number" min={1} value={r.quantity} onChange={(e) => set(i, { quantity: Number(e.target.value) })} />
+                  )}
+                </div>
+              </TD>
+              <TD className="w-[120px]">
+                <Input type="number" min={0} step={50} value={r.amount} onChange={(e) => set(i, { amount: Number(e.target.value) })} />
               </TD>
               <TD className="text-right">
-                <Button variant="ghost" size="sm" aria-label="删除这一档" onClick={() => patch({ prizes: row.prizes.filter((_, j) => j !== i) })}>
-                  <Trash2 className="h-3.5 w-3.5" />
+                <Button variant="ghost" size="sm" aria-label="删除这一档" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+                  <X className="h-3.5 w-3.5" />
                 </Button>
               </TD>
             </TR>
           ))}
-          {!row.prizes.length && (
+          {!rows.length && (
             <TR>
-              <TD colSpan={3}>
-                <EmptyBlock title="没有奖档" hint="用「加一档」补上。" />
+              <TD colSpan={6}>
+                <EmptyBlock title="还没有奖档" hint="用「加一档」补上冠军那一行。" />
               </TD>
             </TR>
           )}
@@ -944,51 +817,9 @@ function TabPrizes({ row, patch }: { row: CupSeason; patch: Patch }) {
   );
 }
 
-function TabRequire({ row, patch }: { row: CupSeason; patch: Patch }) {
-  const set = (key: keyof CupSeason["require"], value: string | number) =>
-    patch({ require: { ...row.require, [key]: value } });
+function StageTable({ stages, window: startAt }: { stages: typeof cupStages; window: string }) {
   return (
-    <div className="grid gap-3 px-4 py-4 md:grid-cols-2">
-      <div>
-        <Label htmlFor="rq-roster">上场人数</Label>
-        <Input id="rq-roster" value={row.require.roster} onChange={(e) => set("roster", e.target.value)} />
-      </div>
-      <div>
-        <Label htmlFor="rq-level">账号等级下限</Label>
-        <Input id="rq-level" type="number" min={0} step={1} value={row.require.level} onChange={(e) => set("level", Number(e.target.value))} />
-      </div>
-      <div>
-        <Label htmlFor="rq-per">报队限制</Label>
-        <Input id="rq-per" value={row.require.perPlayer} onChange={(e) => set("perPlayer", e.target.value)} />
-      </div>
-      <div>
-        <Label htmlFor="rq-sign">签到</Label>
-        <Input id="rq-sign" value={row.require.sign} onChange={(e) => set("sign", e.target.value)} />
-      </div>
-      <div className="md:col-span-2">
-        <p className="flex gap-2 border border-line bg-panel-2/40 px-3 py-2.5 text-[12px] leading-relaxed text-muted">
-          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ember" />
-          这四项渲染到赛事页「参赛须知」的报名要求块。等级与人数是硬门槛，报名页在前端就拦一道。
-        </p>
-      </div>
-    </div>
-  );
-}
-
-/** 阶段日程：结构共用，日期各届自己改。 */
-function TabStages({ row, patch }: { row: CupSeason; patch: Patch }) {
-  const set = (i: number, key: "date" | "time" | "phase" | "rules" | "detail", value: string) =>
-    patch({ stages: row.stages.map((st, j) => (j === i ? { ...st, [key]: value } : st)) });
-  return (
-    <div className="px-4 py-4">
-      <Toolbar>
-        <ToolbarField label="说明" className="flex-1">
-          <p className="text-[12px] leading-relaxed text-muted">
-            这一届的日期直接改，别的赛季不受影响——每个赛季存自己那份 stages。
-          </p>
-        </ToolbarField>
-        <span className="shrink-0 font-mono text-[12px] uppercase tracking-[0.14em] text-muted">{row.window}</span>
-      </Toolbar>
+    <>
       <TableWrap>
         <THead>
           <TR>
@@ -1000,109 +831,126 @@ function TabStages({ row, patch }: { row: CupSeason; patch: Patch }) {
           </TR>
         </THead>
         <tbody>
-          {row.stages.map((st, i) => (
-            <TR key={i}>
-              <TD className="w-[130px]">
-                <Input value={st.date} onChange={(e) => set(i, "date", e.target.value)} />
-              </TD>
-              <TD className="w-[100px]">
-                <Input value={st.time} onChange={(e) => set(i, "time", e.target.value)} />
-              </TD>
-              <TD className="w-[160px]">
-                <Input value={st.phase} onChange={(e) => set(i, "phase", e.target.value)} />
-              </TD>
-              <TD className="w-[150px]">
-                <Input value={st.rules} onChange={(e) => set(i, "rules", e.target.value)} />
-              </TD>
-              <TD>
-                <Input value={st.detail} onChange={(e) => set(i, "detail", e.target.value)} />
-              </TD>
+          {stages.map((st) => (
+            <TR key={st.phase + st.date}>
+              <TD className="whitespace-nowrap font-semibold text-ink">{st.date}</TD>
+              <TD className="whitespace-nowrap text-muted">{st.time}</TD>
+              <TD className="whitespace-nowrap font-semibold text-ink">{st.phase}</TD>
+              <TD className="whitespace-nowrap text-muted">{st.rules}</TD>
+              <TD className="text-muted">{st.detail}</TD>
             </TR>
           ))}
-          {!row.stages.length && (
-            <TR>
-              <TD colSpan={5}>
-                <EmptyBlock title="没有阶段" hint="从概览页签的「复制」拿一份别的赛季配置。" />
-              </TD>
-            </TR>
-          )}
         </tbody>
       </TableWrap>
       <p className="mt-3 flex gap-2 text-[12px] leading-relaxed text-muted">
-        <MapIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ember" />
-        地图轮换见「地图轮换」页签，奖池明细见「奖池」页签。
+        <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ember" />
+        开赛 {startAt && !Number.isNaN(new Date(startAt).getTime()) ? new Date(startAt).toLocaleString("zh-CN") : "未定"}。
+        赛事页的「赛制与日程」读同一份 cupStages。
       </p>
-    </div>
+    </>
   );
 }
 
-/** 报名队伍：名额内是正式名单，超出的按候补列。 */
-function TabRoster({ row }: { row: CupSeason }) {
-  const roster = rosterOf(row);
+/** 报名队伍：真实数据，走 /admin/registrations?tournamentId=。 */
+function RosterPanel({ tournamentId }: { tournamentId: string }) {
   const [keyword, setKeyword] = useState("");
+  const [only, setOnly] = useState<string>("all");
+  const list = useQuery({
+    queryKey: qk.admin("registrations", tournamentId),
+    queryFn: () => fetchAdminRegistrations(tournamentId),
+    placeholderData: (prev) => prev,
+  });
+
+  const rows = list.data?.rows ?? [];
   const q = keyword.trim().toLowerCase();
-  const seated = roster.seated.filter((t) => [t.name, t.tag, t.captain].some((v) => v.toLowerCase().includes(q)));
+  const filtered = rows.filter((r) => {
+    if (only !== "all" && r.status !== only) return false;
+    return !q || [r.team?.name ?? "", r.team?.tag ?? "", ...rosterNames(r)].some((v) => v.toLowerCase().includes(q));
+  });
+  const counts = rows.reduce<Record<string, number>>((acc, r) => {
+    acc[r.status] = (acc[r.status] ?? 0) + 1;
+    return acc;
+  }, {});
+
   return (
     <div className="px-4 py-4">
       <Toolbar>
         <ToolbarField label="搜索" className="min-w-[200px] flex-1">
-          <Input value={keyword} placeholder="队名、队标或队长" onChange={(e) => setKeyword(e.target.value)} autoComplete="off" />
+          <Input value={keyword} placeholder="队名、队标或队员" onChange={(e) => setKeyword(e.target.value)} autoComplete="off" />
         </ToolbarField>
-        <span className="shrink-0 pb-2 font-mono text-[12px] text-muted">
-          正式 {roster.seated.length} · 候补 {roster.waiting.length}
-        </span>
+        <ToolbarField label="状态" className="w-[150px]">
+          <Select value={only} onChange={(e) => setOnly(e.target.value)}>
+            <option value="all">全部 {rows.length}</option>
+            {Object.entries(counts).map(([key, n]) => (
+              <option key={key} value={key}>
+                {REG_STATUS[key] ?? key} {n}
+              </option>
+            ))}
+          </Select>
+        </ToolbarField>
       </Toolbar>
-      <TableWrap>
-        <THead>
-          <TR>
-            <TH>队伍</TH>
-            <TH>队长</TH>
-            <TH>队员</TH>
-            <TH className="text-right">名单</TH>
-          </TR>
-        </THead>
-        <tbody>
-          {seated.map((t) => (
-            <TR key={t.tag}>
-              <TD>
-                <span className="font-semibold text-ink">{t.name}</span>
-                <span className="ml-2 font-mono text-[11px] text-muted">{t.tag}</span>
-              </TD>
-              <TD className="text-muted">{t.captain}</TD>
-              <TD className="text-muted">{t.players.join("、")}</TD>
-              <TD className="text-right">
-                <span className="inline-flex items-center border border-sky-400/40 px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-sky-300">
-                  正式
-                </span>
-              </TD>
+      {list.isPending ? (
+        <SkeletonRows rows={4} />
+      ) : list.isError ? (
+        <ErrorBlock
+          title="报名列表拉不下来"
+          message={String((list.error as Error)?.message ?? list.error)}
+          onRetry={() => void list.refetch()}
+        />
+      ) : (
+        <TableWrap>
+          <THead>
+            <TR>
+              <TH>队伍</TH>
+              <TH>状态</TH>
+              <TH>候补位</TH>
+              <TH>队均 ELO</TH>
+              <TH>阵容</TH>
+              <TH className="text-right">报名于</TH>
             </TR>
-          ))}
-          {roster.waiting
-            .filter((t) => [t.name, t.tag, t.captain].some((v) => v.toLowerCase().includes(q)))
-            .map((t, i) => (
-              <TR key={"w" + t.tag}>
+          </THead>
+          <tbody>
+            {filtered.map((r) => (
+              <TR key={r.id}>
                 <TD>
-                  <span className="font-semibold text-ink">{t.name}</span>
-                  <span className="ml-2 font-mono text-[11px] text-muted">{t.tag}</span>
+                  <span className="font-semibold text-ink">{r.team?.name ?? "—"}</span>
+                  {r.team?.tag ? <span className="ml-2 font-mono text-[11px] text-muted">{r.team.tag}</span> : null}
                 </TD>
-                <TD className="text-muted">{t.captain}</TD>
-                <TD className="text-muted">{t.players.join("、")}</TD>
-                <TD className="text-right">
+                <TD>
                   <span className="inline-flex items-center border border-line px-2 py-0.5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted">
-                    候补 {i + 1}
+                    {REG_STATUS[r.status] ?? r.status}
                   </span>
+                </TD>
+                <TD className="tabular-nums text-muted">{r.waitlistPos || "—"}</TD>
+                <TD className="tabular-nums text-muted">{r.teamAvgElo ?? "—"}</TD>
+                <TD className="text-muted">{rosterNames(r).join("、") || "—"}</TD>
+                <TD className="text-right whitespace-nowrap text-muted">
+                  {day(r.createdAt)}
                 </TD>
               </TR>
             ))}
-          {!seated.length && !roster.waiting.length && (
-            <TR>
-              <TD colSpan={4}>
-                <EmptyBlock title="还没有队伍" hint="赛季进入报名中之后这里会有名单。" />
-              </TD>
-            </TR>
-          )}
-        </tbody>
-      </TableWrap>
+            {!filtered.length && (
+              <TR>
+                <TD colSpan={6}>
+                  <EmptyBlock
+                    title={rows.length ? "没有匹配的队伍" : "还没有报名"}
+                    hint={rows.length ? "换个关键词或者把状态切回全部。" : "开放报名之后这里会有名单。"}
+                  />
+                </TD>
+              </TR>
+            )}
+          </tbody>
+        </TableWrap>
+      )}
     </div>
   );
+}
+
+/** 阵容昵称：行级 roster 优先，回落到 team.roster。 */
+function rosterNames(r: AdminRegistrationRow): string[] {
+  const rows =
+    (r as { roster?: { nick?: string; nickname?: string }[] }).roster ??
+    (r.team as { roster?: { nick?: string; nickname?: string }[] } | null)?.roster ??
+    [];
+  return rows.map((p) => p.nick ?? p.nickname ?? "").filter(Boolean);
 }

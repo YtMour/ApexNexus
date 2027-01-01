@@ -396,17 +396,3 @@ export const cupSeasonFormats = [
   { value: "double", label: "双败淘汰" },
 ] as const;
 
-/**
- * 示例报名队伍。前台赛事页的报名区与后台的杯赛管理读同一份——
- * 后台要按名额切正式名单与候补，得有队伍可切。
- */
-export const cupRoster = [
-  { tag: "FF", name: "霜火小队", captain: "小雪", players: ["青柠", "阿洛"], color: "#1c61d7" },
-  { tag: "MO", name: "橘子汽水", captain: "橙子", players: ["柚子", "乌龙"], color: "#c45313" },
-  { tag: "PG", name: "企鹅冲锋队", captain: "冰块", players: ["团子", "阿白"], color: "#097866" },
-  { tag: "SN", name: "雪线之上", captain: "松露", players: ["谷雨", "三七"], color: "#6652c7" },
-  { tag: "SK", name: "晴空万里", captain: "风铃", players: ["阿飞", "北岛"], color: "#0d79b5" },
-  { tag: "ST", name: "星轨列车", captain: "布丁", players: ["洛洛", "蓝莓"], color: "#b2376d" },
-  { tag: "AZ", name: "暗号电台", captain: "回音", players: ["噪点", "残响"], color: "#8a5b2b" },
-  { tag: "NV", name: "夜航星", captain: "灯塔", players: ["罗盘", "舷窗"], color: "#3f4fa8" },
-];

@@ -20,18 +20,6 @@ const DEMO_WORDS = [
   "示例名单", "仅供演示", "重置演示", "模拟提交报名", "模拟报名",
 ];
 
-/**
- * 杯赛示例名单的队名与队长昵称——波 P144.3 把 demoTeams 搬进 event.ts
- * 成 cupRoster，后台的杯赛管理要按名额切正式与候补，得读同一份。
- * 于是它们进了入口 chunk（CupSeasons 与杯页共享 event.ts），不再受
- * CUP_DEMO 折叠保护。接了真实报名接口之后这一组可以撤掉。
- */
-const ROSTER_WORDS = [
-  "霜火小队", "橘子汽水", "企鹅冲锋队", "雪线之上", "晴空万里", "星轨列车",
-  "暗号电台", "夜航星",
-  "小雪", "冰块", "松露", "风铃", "布丁",
-];
-
 /** 真内容抽查——反过来证明 chunk 不是空壳。 */
 const REAL_WORDS = [
   "世界尽头杯", "参赛须知", "地图轮换", "名次分", "3,150",
@@ -76,7 +64,6 @@ console.log(`\n杯页   ${cupName}  ${cup.length}B`);
 
 const blobs = { [entryName]: entry, [cupName]: cup };
 let leaks = 0;
-let roster = 0;
 for (const w of DEMO_WORDS) {
   for (const [name, text] of Object.entries(blobs)) {
     const n = hit(text, w);
@@ -86,11 +73,7 @@ for (const w of DEMO_WORDS) {
     }
   }
 }
-for (const w of ROSTER_WORDS) {
-  for (const text of Object.values(blobs)) roster += hit(text, w);
-}
 console.log(leaks ? `\n演示串漏 ${leaks} 处——CUP_DEMO 没折干净` : `\n演示串 0 处——生产构建干净`);
-console.log(roster ? `示例名单 ${roster} 处（cupRoster 随入口 chunk 进生产，接了真接口再撤）` : "");
 
 // 素材名两种形态：`ammo/light-C4g_6MZl.webp`（子目录）与 `cup-BPY58GM0.webp`（顶层），
 // 前缀里混着 badge / example-history 这类带连字符的词，所以先捞全部 .webp 再按
