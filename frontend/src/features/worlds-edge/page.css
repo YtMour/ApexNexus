@@ -1492,12 +1492,104 @@ letter-spacing: 0.06em;
   color: var(--gold);
 }
 
-/* ---- 赞助卡（照宣传册 02/03 的头部条 + 明细结构）---- */
+/* ---- 赞助：竖向一排，每行左 logo 右图 + 文 ---- */
 .worlds-edge .sponsors-grid {
   display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 1px;
   margin-block-start: 0.9rem;
+  border-radius: 12px;
+  overflow: clip;
+  background: var(--line-soft);
+}
+.worlds-edge .sponsor-row {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 1.4rem;
+  align-items: start;
+  padding: 1.2rem 1.3rem;
+  background: #0b2b4a;
+}
+.worlds-edge .sponsor-row:nth-child(even) {
+  background: #0d2f52;
+}
+/* logo 那一列竖着放，跟海报的头部条一样 */
+.worlds-edge .sponsor-logo {
+  display: grid;
+  place-items: center start;
+  align-self: stretch;
+  padding-inline-end: 1.2rem;
+  border-inline-end: 1px solid #c99a3c4d;
+}
+.worlds-edge .sponsor-logo img {
+  inline-size: auto;
+  max-inline-size: 100%;
+  block-size: 30px;
+  object-fit: contain;
+}
+.worlds-edge .sponsor-body {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  min-inline-size: 0;
+}
+.worlds-edge .sponsor-blurb {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.85;
+}
+.worlds-edge .sponsor-shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.worlds-edge .sponsor-shots li {
+  display: grid;
+  gap: 0.3rem;
+  justify-items: center;
+}
+.worlds-edge .sponsor-shots img {
+  /* 海报抠出来的图底色是那一版的水面蓝，跟卡片底对得上，不做 alpha */
+  inline-size: 132px;
+  block-size: 96px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  object-fit: cover;
+  transition: border-color 0.22s;
+}
+.worlds-edge .sponsor-shots li:hover img {
+  border-color: #c99a3c8c;
+}
+.worlds-edge .sponsor-shots span {
+  color: var(--muted);
+  font: var(--display);
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+}
+.worlds-edge .sponsor-pick {
+  padding: 0.1em 0.6em;
+  border: 1px solid var(--line-gold);
+  border-radius: 999px;
+  color: var(--gold);
+  font:
+    400 0.72rem/1.5 "Microsoft YaHei",
+    sans-serif;
+  font-style: normal;
+}
+@media (max-width: 760px) {
+  .worlds-edge .sponsor-row {
+    grid-template-columns: 1fr;
+    gap: 0.8rem;
+  }
+  .worlds-edge .sponsor-logo {
+    padding-block-end: 0.8rem;
+    padding-inline-end: 0;
+    border-block-end: 1px solid #c99a3c4d;
+    border-inline-end: 0;
+  }
 }
 .worlds-edge .sponsor-card {
   position: relative;

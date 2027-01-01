@@ -444,7 +444,7 @@ function CupPoolCard({ me }: { me: CupMe }) {
                 {t.stage && <small className="cup-stage">{t.stage}</small>}
               </div>
               <span className="cup-chips">
-                <Chip value={t.status} text={statusText(t.status)} />
+                <Chip value={statusChip(t.status)} text={statusText(t.status)} />
                 <Link className="cup-link" to={`/tournaments/${t.slug || t.id}`}>
                   去报名
                 </Link>
@@ -485,7 +485,7 @@ function CupPoolCard({ me }: { me: CupMe }) {
                 <small className="cup-note">{formatDateTime(drawn.startsAt)}</small>
               </div>
               <span className="cup-chips">
-                <Chip value={drawn.status} text={statusText(drawn.status)} />
+                <Chip value={statusChip(drawn.status)} text={statusText(drawn.status)} />
                 <Link className="cup-link" to={`/tournaments/${drawn.slug || drawn.id}`}>
                   看这场
                 </Link>
@@ -500,17 +500,51 @@ function CupPoolCard({ me }: { me: CupMe }) {
   );
 }
 
-/** 赛事状态中文（三处复用）。 */
+/**
+ * 赛事状态中文（三处复用）。
+ *
+ * 取值是后端的 TournamentStatus：draft / registering / checkin / ongoing /
+ * finished / cancelled。`checkin` 沿用签到时代的旧名，现在的意思是
+ * 「报名已截止、等开赛」。旧代码判的是 `registration_open`——那个值后端
+ * 从来不返回，所以杯页每一场都印着英文原词。`registration_open` 与 `live`
+ * 留着兼容，哪天视图层真加了也不炸。
+ */
 function statusText(status: string) {
-  return status === "registration_open"
-    ? "报名中"
-    : status === "live"
-      ? "进行中"
-      : status === "finished"
-        ? "已结束"
-        : status === "draft"
-          ? "筹备中"
-          : status;
+  switch (status) {
+    case "registration_open":
+    case "registering":
+      return "报名中";
+    case "checkin":
+      return "等开赛";
+    case "live":
+    case "ongoing":
+      return "进行中";
+    case "finished":
+      return "已结束";
+    case "cancelled":
+      return "已取消";
+    case "draft":
+      return "筹备中";
+    default:
+      return status;
+  }
+}
+
+/** 状态章配色：跟 statusText 同一套取值。 */
+const STATUS_CHIP: Record<string, string> = {
+  registration_open: "open",
+  registering: "open",
+  checkin: "pending",
+  live: "live",
+  ongoing: "live",
+  finished: "finished",
+  cancelled: "none",
+  draft: "none",
+};
+
+/** 状态章：<Chip> 的 value + 文案一起给。 */
+function statusChip(status: string) {
+  return STATUS_CHIP[status] ?? "none";
 }
 
 export function CupPlayerPanels() {
@@ -682,7 +716,7 @@ function ScheduleRow({ t }: { t: CupTournament }) {
         <small className="cup-note">{formatDateTime(t.startsAt)}</small>
       </div>
       <span className="cup-chips">
-        <Chip value={t.status} text={statusText(t.status)} />
+        <Chip value={statusChip(t.status)} text={statusText(t.status)} />
         <Link className="cup-link" to={`/tournaments/${t.slug || t.id}`}>
           查看
         </Link>

@@ -225,9 +225,9 @@ export const cupCrew = [
 /**
  * 赛事赞助（抖音图 02 / 03）——四家金主，实物奖品共 12 件。
  *
- * 波 P143.10 做减法：原来每家带 models 候选清单 + spec 参数 + perk 长文，
- * 一张卡三段字，四张卡高度还各不一样。产品图后面补，现在只留
- * 图片位 + 品名 + 数量 + 发给谁。明细回宣传册查。
+ * 竖向一排，每行左图右文。photos 是从海报 02/03 页抠出来的实物图，
+ * 背景是海报自己的深蓝水面——跟 .sponsor-shot 的底色对得上，
+ * 不做 alpha，省一遍抠图。
  */
 export const cupSponsors = [
   {
@@ -237,14 +237,25 @@ export const cupSponsors = [
     count: "× 3",
     pick: "三款任选一",
     href: "https://mall.jd.com/index-73571061.html?from=pc",
+    blurb: "全系搭载 XS-2 旗舰传感器，最高 8,000 Hz 回报率、42,000 DPI。右手人体工学大鼠标，宽拇指托，可拆卸磁吸狙击键。",
+    photos: [
+      { src: "x5", name: "X5" },
+      { src: "esx2", name: "eS X2" },
+      { src: "la2", name: "LA-2" },
+    ],
   },
   {
     brand: "WALLHACK",
-    mark: null,
+    mark: "wallhack" as const,
     item: "玻璃鼠标垫",
     count: "× 3",
     pick: "两款任选一",
     href: "https://mall.jd.com/index-13081113.html?from=pc",
+    blurb: "玻璃表面受季节与湿度影响小，滑动手感稳定，有助于保持肌肉记忆。厚 3.3 mm、CNC 倒角、防水防污易擦洗。",
+    photos: [
+      { src: "cr005", name: "CR-005" },
+      { src: "sp005", name: "SP-005" },
+    ],
   },
   {
     brand: "致动 ZD",
@@ -253,6 +264,8 @@ export const cupSponsors = [
     count: "× 3",
     pick: null,
     href: "https://mall.jd.com/index-11421913.html?from=pc",
+    blurb: "12 位 ADC 精调摇杆、4096 级采样。ABXY 胶垫 × 微动 80 克力轻触发，双切扳机在霍尔线性与微动之间自由切。",
+    photos: [{ src: "ultra", name: "Ultra" }],
   },
   {
     brand: "EPZ",
@@ -261,6 +274,8 @@ export const cupSponsors = [
     count: "× 3",
     pick: null,
     href: "https://mall.jd.com/index-10050638.html?from=pc",
+    blurb: "9.2 mm 动圈搭配 29689 动铁的圈铁双单元，模拟 7.1 环绕、8 段 PEQ 调音，可拆卸麦克风支持 AI ENC 降噪。",
+    photos: [{ src: "g30", name: "G30" }],
   },
 ] as const;
 

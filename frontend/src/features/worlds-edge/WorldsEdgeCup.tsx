@@ -49,7 +49,14 @@ import coverMid from "./assets/cover-1100.webp";
 import zdMark from "./assets/zd-mark-blue.webp";
 import sponsorEpz from "./assets/sponsor-epz.webp";
 import sponsorPulsar from "./assets/sponsor-pulsar.webp";
-import sponsorPulsarMark from "./assets/sponsor-pulsar-mark.webp";
+import prizeX5 from "./assets/prizes/pulsar-x5.webp";
+import prizeEsx2 from "./assets/prizes/pulsar-esx2.webp";
+import prizeLa2 from "./assets/prizes/pulsar-la2.webp";
+import prizeCr005 from "./assets/prizes/wallhack-cr005.webp";
+import prizeSp005 from "./assets/prizes/wallhack-sp005.webp";
+import prizeUltra from "./assets/prizes/zd-ultra.webp";
+import prizeG30 from "./assets/prizes/epz-g30.webp";
+import markWallhack from "./assets/prizes/wallhack-mark.webp";
 import supplyMed from "./assets/supply/med.webp";
 import supplyKit from "./assets/supply/kit.webp";
 import supplyCell from "./assets/supply/cell.webp";
@@ -66,6 +73,16 @@ const CUP_DEMO = import.meta.env.DEV || import.meta.env.VITE_CUP_DEMO === "1";
 const CREW_ICON = { flag: Flag, mic: Mic, video: Video } as const;
 
 /** 参赛须知六条的手绘补给图标（SJ Gear 那套透明 PNG 转的 webp）。 */
+const PRIZE_SHOT = {
+  x5: prizeX5,
+  esx2: prizeEsx2,
+  la2: prizeLa2,
+  cr005: prizeCr005,
+  sp005: prizeSp005,
+  ultra: prizeUltra,
+  g30: prizeG30,
+} as const;
+
 const SUPPLY = {
   med: supplyMed,
   kit: supplyKit,
@@ -311,9 +328,9 @@ function Prize() {
         <p className="cup-sub">四家金主，实物奖品共 12 件。</p>
         <div className="sponsors-grid">
           {cupSponsors.map((sp) => (
-            <article className="sponsor-card" key={sp.brand}>
+            <article className="sponsor-row" key={sp.brand}>
               <a
-                className="sponsor-media"
+                className="sponsor-logo"
                 href={sp.href}
                 target="_blank"
                 rel="noreferrer noopener"
@@ -322,21 +339,30 @@ function Prize() {
                 {sp.mark === "pulsar" && (
                   <img className="sponsor-logo--mono" src={sponsorPulsar} alt={sp.brand} width={640} height={220} loading="lazy" />
                 )}
-                {sp.mark === "zd" && <img src={zdMark} alt={sp.brand} width={620} height={191} loading="lazy" />}
+                {sp.mark === "wallhack" && <img src={markWallhack} alt={sp.brand} width={286} height={50} loading="lazy" />}
+                {sp.mark === "zd" && <img src={zdMark} alt={sp.brand} width={620} height={180} loading="lazy" />}
                 {sp.mark === "epz" && <img src={sponsorEpz} alt={sp.brand} width={560} height={175} loading="lazy" />}
-                {sp.mark === null && <b className="sponsor-wordmark">{sp.brand}</b>}
               </a>
-              <div className="sponsor-line">
-                <a className="sponsor-brand" href={sp.href} target="_blank" rel="noreferrer noopener">
-                  {sp.mark === "pulsar" && <img className="sponsor-mark" src={sponsorPulsarMark} alt="" width={300} height={300} loading="lazy" />}
-                  {sp.brand}
-                  <ArrowUpRight aria-hidden />
-                </a>
+              <div className="sponsor-body">
+                <div className="sponsor-line">
+                  <a className="sponsor-brand" href={sp.href} target="_blank" rel="noreferrer noopener">
+                    {sp.brand}
+                    <ArrowUpRight aria-hidden />
+                  </a>
+                  <span className="sponsor-count">{sp.count}</span>
+                  {sp.pick && <em className="sponsor-pick">{sp.pick}</em>}
+                </div>
+                <h4>{sp.item}</h4>
+                <p className="sponsor-blurb">{sp.blurb}</p>
+                <ul className="sponsor-shots">
+                  {sp.photos.map((ph) => (
+                    <li key={ph.name}>
+                      <img src={PRIZE_SHOT[ph.src]} alt={ph.name} loading="lazy" />
+                      <span>{ph.name}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <h4>
-                {sp.item}
-                {sp.pick && <em>{sp.pick}</em>}
-              </h4>
             </article>
           ))}
         </div>

@@ -234,18 +234,47 @@ function deriveFormat(f: CupFormat): Derived {
  *   决赛               = 1 条
  *   合计 26 条子赛事 + 母赛事
  */
-type CupSeriesPlan = { title: string; stage: string; startsAt: string; maxTeams: number; note: string };
+type CupSeriesPlan = {
+  title: string;
+  stage: string;
+  startsAt: string;
+  maxTeams: number;
+  note: string;
+  /**
+   * 赛制与地图（波 P145.8）：以前 POST 时硬写 match_point、地图不给，
+   * 26 条子赛事全成赛点制且没图——手册里只有总决赛是 50 分赛点，
+   * 海选到败者组全是 6 局积分制。跟着计划一起生成，不再事后补。
+   */
+  format: "points" | "match_point";
+  map: string;
+};
 
 const ROOM_LETTERS = "ABCDEFGH";
 
+/**
+ * 地图轮换（手册：第 1–2 局世界尽头、3–4 局风暴点、5–6 局电力区）。
+ * 三条一起给，后端按 totalMatches 的顺序轮。
+ */
+const CUP_MAPS = "worlds-edge,storm-point,edistrict";
+
 function planSeries(f: CupFormat, startsAt: string, parentTitle: string): CupSeriesPlan[] {
   const d = deriveFormat(f);
-  const base = new Date(startsAt).getTime();
-  const at = (offset: number, hour = 19, minute = 30) => {
-    const t = new Date(base + offset * 86400000);
-    t.setHours(hour, minute, 0, 0);
-    return t.toISOString();
-  };
+  /**
+   * 开赛时刻按 **UTC 钉死**（波 P145.8）。
+   *
+   * 旧写法是 `new Date(base).setHours(19, 30)` —— 浏览器本地时间。北京开赛的
+   * 页面在 TZ=UTC 的环境里生成，19:30 本地就变成 19:30Z，也就是北京**次日
+   * 03:30** 开赛；母赛事手填走 toLocalInput + iso() 反而是对的（11:30Z）。
+   * 结果母赛事 11:30Z、26 条子赛事 19:30Z，整条系列差 8 小时。
+   *
+   * 现在只从 base 里取 UTC 日期，钟点用 UTC 拼：11:30Z = 北京 19:30，
+   * 分组及以后 11:00Z = 北京 19:00，跟母赛事同一个口径，换时区生成都一样。
+   */
+  const day0 = String(startsAt).slice(0, 10);
+  const at = (offset: number, hour = 11, minute = 30) =>
+    new Date(
+      Date.parse(`${day0}T00:00:00.000Z`) + offset * 86400000 + (hour * 60 + minute) * 60000,
+    ).toISOString();
   const out: CupSeriesPlan[] = [];
   for (let i = 0; i < f.qualDays * f.qualRooms; i += 1) {
     const dayIdx = Math.floor(i / f.qualRooms);
@@ -255,6 +284,8 @@ function planSeries(f: CupFormat, startsAt: string, parentTitle: string): CupSer
       stage: `海选 · 第${dayIdx + 1}天 · ${room}房`,
       startsAt: at(dayIdx),
       maxTeams: 20,
+      format: "points",
+      map: CUP_MAPS,
       note: `20 队一房，每房前 ${f.qualAdvance} 名直晋`,
     });
   }
@@ -265,6 +296,8 @@ function planSeries(f: CupFormat, startsAt: string, parentTitle: string): CupSer
       stage: `海选复赛 · ${room}房`,
       startsAt: at(f.qualDays),
       maxTeams: 20,
+      format: "points",
+      map: CUP_MAPS,
       note: `${d.field} 队分 ${f.repRooms} 房，每房前 ${f.repAdvance} 名晋级`,
     });
   }
@@ -274,8 +307,10 @@ function planSeries(f: CupFormat, startsAt: string, parentTitle: string): CupSer
     out.push({
       title: `${parentTitle} · 胜败分组 ${name}`,
       stage: `胜败分组 · ${name}`,
-      startsAt: at(f.qualDays + 2, 19, 0),
+      startsAt: at(f.qualDays + 2, 11, 0),
       maxTeams: 20,
+      format: "points",
+      map: CUP_MAPS,
       note: `${d.perGroup} 队，前 ${f.winnersTop} 进胜者组`,
     });
   });
@@ -283,29 +318,38 @@ function planSeries(f: CupFormat, startsAt: string, parentTitle: string): CupSer
     {
       title: `${parentTitle} · 淘汰赛 胜者组`,
       stage: "淘汰赛 · 胜者组",
-      startsAt: at(f.qualDays + 3, 19, 0),
+      startsAt: at(f.qualDays + 3, 11, 0),
       maxTeams: 20,
+      format: "points",
+      map: CUP_MAPS,
       note: `${d.winners} 队一场，前 ${f.winnersTop} 名直进决赛`,
     },
     {
       title: `${parentTitle} · 淘汰赛 败者组首轮`,
       stage: "淘汰赛 · 败者组首轮",
-      startsAt: at(f.qualDays + 3, 19, 0),
+      startsAt: at(f.qualDays + 3, 11, 0),
       maxTeams: 20,
+      format: "points",
+      map: CUP_MAPS,
       note: `${d.losers} 队一场，前 ${Math.floor(d.losers / 2)} 名进次轮`,
     },
     {
       title: `${parentTitle} · 淘汰赛 败者组次轮`,
       stage: "淘汰赛 · 败者组次轮",
-      startsAt: at(f.qualDays + 4, 19, 0),
+      startsAt: at(f.qualDays + 4, 11, 0),
       maxTeams: 20,
+      format: "points",
+      map: CUP_MAPS,
       note: `${d.losers} 队争最后 ${Math.floor(d.losers / 2)} 个决赛席位`,
     },
     {
       title: `${parentTitle} · 总决赛`,
       stage: "总决赛",
-      startsAt: at(f.qualDays + 5, 19, 0),
+      startsAt: at(f.qualDays + 5, 11, 0),
       maxTeams: 20,
+      // 整届只有这一场是赛点制。
+      format: "match_point",
+      map: CUP_MAPS,
       note: `${d.final} 队从零起分，先到 ${f.mpThreshold} 分且赢下该局即夺冠`,
     },
   );
@@ -577,7 +621,8 @@ export default function CupSeasons() {
             startsAt: item.startsAt,
             kind: "official",
             mode: "battle_royale",
-            format: "match_point",
+            format: item.format,
+            map: item.map,
             series: CUP_SERIES,
             stage: item.stage,
             maxTeams: item.maxTeams,
