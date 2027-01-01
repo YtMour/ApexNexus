@@ -1328,3 +1328,100 @@ func randomDigits9() string {
 	}
 	return string(buf)
 }
+
+// CupEnsurePoolEntry 给「报了名但没有名单单」的队补一条 self 单（波 P148）。
+//
+// 病：杯页那个唯一的报名按钮打的是 `POST /tournaments/{池}/register`
+// ——Registration 那条路（进审核流、进抽签队列）。名单单 `cup_entries`
+// 是另一张表，只有走 `/cup/entries/register` 才有。于是队长从杯页直接报名的队
+// **进了抽签池、抽到了房，名单台账与导出分发清单里却没有它**，
+// 运营点「导出账号密码清单发回甲方」会少人。
+//
+// 审计器把它报成 MED（「落房的队比名单单多」）。补法放在报名这一侧而不是
+// 抽签那一侧：谁报的名谁负责留档，抽签只管发房。
+//
+// 只在**报名池**上生效（series 非空且这条赛事是池子：stage 归一成 pool），
+// 子赛事的报名不补——那些是抽签 / 分场塞进去的，不是队自己报的。
+func (s *Service) CupEnsurePoolEntry(user *model.User, tournamentID, teamID string) *model.CupEntry {
+	if strings.TrimSpace(tournamentID) == "" || strings.TrimSpace(teamID) == "" {
+		return nil
+	}
+	var t model.Tournament
+	if err := s.DB.First(&t, "id = ?", tournamentID).Error; err != nil {
+		return nil
+	}
+	var team model.Team
+	if err := s.DB.Preload("Members.User").First(&team, "id = ?", teamID).Error; err != nil {
+		return nil
+	}
+	eventKey := strings.TrimSpace(t.Series)
+	if eventKey == "" || CupStageKey(t.Stage) != CupStagePool {
+		return nil
+	}
+	var existing model.CupEntry
+	err := s.DB.Where("event_key = ? AND built_team_id = ?", eventKey, team.ID).First(&existing).Error
+	if err == nil {
+		return &existing
+	}
+	captainNick, captainUsername := "", ""
+	for _, m := range team.Members {
+		if m.UserID != team.CaptainID {
+			continue
+		}
+		if m.User != nil {
+			captainNick = m.User.Nickname
+			captainUsername = m.User.Username
+		}
+	}
+	if captainNick == "" {
+		captainNick = team.Name
+	}
+	entry := &model.CupEntry{
+		ID:              uuid.NewString(),
+		EventKey:        eventKey,
+		BatchID:         "cup-page",
+		TeamName:        team.Name,
+		TeamTag:         team.Tag,
+		CaptainNick:     captainNick,
+		CaptainUsername: captainUsername,
+		Status:          model.CupEntryProvisioned,
+		Source:          model.CupEntrySourceSelf,
+		BuiltTeamID:     team.ID,
+		Players:         rosterEntryToCupPlayers(&team),
+		AdminNote:       "杯页报名自动补的名单单",
+		ImportedBy:      user.ID,
+		CreatedAt:       time.Now().UTC(),
+		UpdatedAt:       time.Now().UTC(),
+	}
+	if err := s.DB.Create(entry).Error; err != nil {
+		// 补不上不影响报名本身——队已经在池子里、审核照走、抽签照抽。
+		return nil
+	}
+	return entry
+}
+
+// rosterEntryToCupPlayers 把队成员摊成采集单的 players（队长排首位）。
+func rosterEntryToCupPlayers(team *model.Team) []model.CupPlayer {
+	out := make([]model.CupPlayer, 0, len(team.Members))
+	capNick := ""
+	for _, m := range team.Members {
+		nick := ""
+		if m.User != nil {
+			nick = m.User.Nickname
+			if nick == "" {
+				nick = m.User.Username
+			}
+		}
+		if m.UserID == team.CaptainID {
+			capNick = nick
+		}
+		out = append(out, model.CupPlayer{Nick: nick})
+	}
+	for i, p := range out {
+		if p.Nick == capNick && capNick != "" {
+			out[0], out[i] = out[i], out[0]
+			break
+		}
+	}
+	return out
+}

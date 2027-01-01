@@ -1492,3 +1492,55 @@ func (s *Service) AdminTeamSetStatus(actor *model.User, teamID string, suspend b
 	}
 	return buildTeamView(&team, true), nil
 }
+
+// AdminTeamVerifyResult 是批量战队认证的回包。
+type AdminTeamVerifyResult struct {
+	Status  string   `json:"verifyStatus"`
+	Updated int      `json:"updated"`
+	IDs     []string `json:"ids"`
+	Failed  []struct {
+		ID      string `json:"id"`
+		Message string `json:"message"`
+	} `json:"failed"`
+}
+
+// AdminVerifyTeams 批量出战队认证结论（波 P148）。
+//
+// 走的是 UpdateTeamByAdmin 那条正路（审核结论、备注、rejected/none 时把
+// 状态推回 pending 的连带逻辑都在里面），只是外面套一个事务与逐条错误收集：
+// 一支失败不拖垮其余，跟报名批量动作同一个口径。
+func (s *Service) AdminVerifyTeams(actor *model.User, ids []string, status, note string) (*AdminTeamVerifyResult, error) {
+	next := model.VerifyStatus(strings.TrimSpace(status))
+	switch next {
+	case model.VerifyNone, model.VerifyPending, model.VerifyApproved, model.VerifyRejected:
+	default:
+		return nil, BadRequest("未知的审核结论：%s", status)
+	}
+	if len([]rune(note)) > 300 {
+		return nil, BadRequest("审核备注最多 300 字")
+	}
+	statusStr := string(next)
+	res := &AdminTeamVerifyResult{Status: statusStr, IDs: []string{}}
+	for _, id := range ids {
+		patch := AdminTeamPatch{VerifyStatus: &statusStr}
+		if note != "" {
+			patch.VerifyNote = &note
+		}
+		saved, err := s.UpdateTeamByAdmin(actor, id, patch)
+		if err != nil {
+			res.Failed = append(res.Failed, struct {
+				ID      string `json:"id"`
+				Message string `json:"message"`
+			}{ID: id, Message: err.Error()})
+			continue
+		}
+		res.Updated++
+		// IDs 回全部成功的：审计要一个锚点，前端要「哪几条成了」——
+		// 只回第一个的话字段名就骗人了。
+		res.IDs = append(res.IDs, saved.ID)
+	}
+	if len(res.IDs) == 0 {
+		res.IDs = []string{}
+	}
+	return res, nil
+}

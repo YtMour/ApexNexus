@@ -80,7 +80,7 @@ interface BatchActionPayload {
 }
 
 /**
- * 报名动作。波 P147.6 补三个审核口径的动作——后端
+ * 报名动作。波 P148 补三个审核口径的动作——后端
  * `registrationBulkAction` 一直认 review-approve / review-reject /
  * review-request-info，前端只登记了名额口径那五个，于是审核队列的批量条
  * 勾了只能做「取消资格 / 移出 / 恢复 / 入选 / 移回池子」，**审不了**。
@@ -144,7 +144,7 @@ const ACTION_META: Record<
     caution: "全队都会收到站内通知；名单已公布的话，之后要重新公布才会更新。",
     success: "已移回池子",
   },
-  // ↓ 波 P147.6：审核口径的三个。审核通过只改 reviewStatus 与占位，
+  // ↓ 波 P148：审核口径的三个。审核通过只改 reviewStatus 与占位，
   // 正选与否仍由「参赛名单」页签勾——两件事，别在文案里混。
   "review-approve": {
     label: "审核通过",
@@ -558,7 +558,7 @@ function BulkSelectionBar({
   onRestore: () => void;
   onEnterRoster?: () => void;
   onBench?: () => void;
-  /** 波 P147.6：批量审核通过（打开确认框，可带备注）。 */
+  /** 波 P148：批量审核通过（打开确认框，可带备注）。 */
   onReview?: () => void;
   onCancel: () => void;
 }) {

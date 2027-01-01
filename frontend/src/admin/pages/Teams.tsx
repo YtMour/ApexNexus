@@ -674,7 +674,7 @@ function ReviewTeamDialog({
   const action = REVIEW_OPTIONS.find((item) => item.value === decision)?.label;
 
   /**
-   * 波 P147.6：批量认证走**一个端点** `POST /admin/teams/verify`。
+   * 波 P148：批量认证走**一个端点** `POST /admin/teams/verify`。
    *
    * 原来是 for 循环逐条 `PATCH /admin/teams/:id`——一届杯赛 320 支就是 320 个
    * 请求，中间失败只能逐条列，没有事务也没有一条审计。现在后端一个事务落库、

@@ -52,6 +52,11 @@ type cupDrawItem struct {
 	At       time.Time `json:"at"`
 	// Source 记它是从哪来的：entry=甲方名单，reg=母赛事站内报名。
 	Source string `json:"source"`
+	// PoolSeat / PoolReview（波 P148）：这支队在**报名池**里的名额态与审核态。
+	// 抽签队列看审核态决定进不进，名单公布那道闸（参赛名单勾正选）是另一条线——
+	// 两条线在界面上得能同时看见，不然运营会以为「公布名单」是抽签前置。
+	PoolSeat   string `json:"poolSeat"`
+	PoolReview string `json:"poolReview"`
 }
 
 // cupDrawPlace 是一条落位。
@@ -170,6 +175,9 @@ type cupDrawTeam struct {
 	TeamName string `json:"teamName"`
 	Tag      string `json:"tag"`
 	At       string `json:"at"`
+	// PoolSeat / PoolReview（波 P148）：在报名池里的名额态与审核态。
+	PoolSeat   string `json:"poolSeat"`
+	PoolReview string `json:"poolReview"`
 }
 
 // CupDrawResult 是抽签结果。
@@ -302,6 +310,11 @@ func (s *Service) cupDrawQueue(eventKey string) ([]cupDrawItem, []cupDrawSkip, e
 					delete(byTeam, r.TeamID)
 				}
 				continue
+			}
+			// 名额态与审核态一起带上：抽签看审核态，公布名单是另一条线。
+			if it != nil {
+				it.PoolSeat = r.Status
+				it.PoolReview = r.ReviewStatus
 			}
 			if it == nil {
 				// 报名了但没有名单单（理论上 register 会建单，兜一层）——
@@ -597,6 +610,7 @@ func cupDrawResult(
 		result.Rooms[i].Teams = append(result.Rooms[i].Teams, cupDrawTeam{
 			Queue: rank[p.Item.TeamID], EntryID: p.Item.EntryID, TeamID: p.Item.TeamID,
 			TeamName: p.Item.TeamName, Tag: p.Item.Tag, At: p.Item.At.UTC().Format(time.RFC3339),
+			PoolSeat: p.Item.PoolSeat, PoolReview: p.Item.PoolReview,
 		})
 	}
 	for _, it := range overflow {

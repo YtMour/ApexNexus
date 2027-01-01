@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -142,4 +143,53 @@ func (h *adminTeamHandler) resumeTeam(c *gin.Context) {
 	}
 	h.svc.RecordAudit(actor, "team.resume", "team", team.ID, "后台恢复战队："+team.Name)
 	respondOK(c, http.StatusOK, team)
+}
+
+// teamVerifyInput 是 POST /api/admin/teams/verify 的入参（波 P148 批量认证）。
+type teamVerifyInput struct {
+	IDs    []string `json:"ids"`
+	Teams  []string `json:"teams"`
+	Status string   `json:"verifyStatus"`
+	Note   string   `json:"verifyNote"`
+}
+
+// verify 批量出战队认证结论（staff）。
+//
+// 为什么要这个端点：原来战队页的批量认证是**前端 for 循环**逐条 PATCH
+// `/admin/teams/:id`——21 支队 21 个请求，中间失败只能逐条列，没有事务、
+// 没有一条审计。杯赛一届 320 支，运营点一次「全部通过」得看着浏览器发 320 个包。
+// 端点侧一个事务落库、一条审计、回逐条结果（失败的不影响其它条）。
+func (h *adminTeamHandler) verify(c *gin.Context) {
+	var in teamVerifyInput
+	if !bindJSON(c, &in) {
+		return
+	}
+	ids := append(append([]string{}, in.IDs...), in.Teams...)
+	seen := map[string]bool{}
+	uniq := make([]string, 0, len(ids))
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		uniq = append(uniq, id)
+	}
+	if len(uniq) == 0 {
+		respondError(c, service.BadRequest("要审哪些战队？"))
+		return
+	}
+	if len(uniq) > 400 {
+		respondError(c, service.BadRequest("单次最多审 400 支"))
+		return
+	}
+	actor := currentUser(c)
+	res, err := h.svc.AdminVerifyTeams(actor, uniq, in.Status, in.Note)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	h.svc.RecordAudit(actor, "team.verify_bulk", "team", res.IDs[0],
+		fmt.Sprintf("批量战队认证：%s × %d 支（成功 %d）", res.Status, len(uniq), res.Updated))
+	respondOK(c, http.StatusOK, res)
 }

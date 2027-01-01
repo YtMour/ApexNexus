@@ -126,7 +126,7 @@ type CupDrawTeam = {
   teamName: string;
   tag: string;
   at: string;
-  /** 波 P147.6：在报名池里的名额态与审核态——两条线同时看见。 */
+  /** 波 P148：在报名池里的名额态与审核态——两条线同时看见。 */
   poolSeat?: string;
   poolReview?: string;
 };

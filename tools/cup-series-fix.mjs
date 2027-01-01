@@ -97,9 +97,19 @@ function target(t) {
   const isPool = key === "pool" && t.maxTeams > 20;
   const day = String(t.startsAt).slice(0, 10);
   const hhmm = key === "qual" || key === "rep" ? "11:30:00.000Z" : "11:00:00.000Z";
+  // 波 P148：审核闸只开在**池子**上。子赛事的队是抽签 / 分场塞进去的，
+  // 不走公开报名——26 条子赛事各开一道闸没有意义，只会在有人从子赛事页
+  // 手动报名时凭空多一道审。生成器那边早就是 ReviewRequired: false，
+  // 线上那 27 条是波 P145.5 前端生成器建的（那时硬写 true），存量收口在这。
   const patch = isPool
-    ? { format: "points", totalMatches: 6, status: "registering" }
-    : { startsAt: `${day}T${hhmm}`, format: key === "final" ? "match_point" : "points", map: MAPS, status: "draft" };
+    ? { format: "points", totalMatches: 6, status: "registering", reviewRequired: true }
+    : {
+        startsAt: `${day}T${hhmm}`,
+        format: key === "final" ? "match_point" : "points",
+        map: MAPS,
+        status: "draft",
+        reviewRequired: false,
+      };
   return { key, patch };
 }
 

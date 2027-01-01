@@ -92,10 +92,17 @@ func (h *tournamentHandler) register(c *gin.Context) {
 	if !bindJSON(c, &in) {
 		return
 	}
-	reg, err := h.svc.RegisterForTournamentWithDetails(currentUser(c), id, in)
+	user := currentUser(c)
+	reg, err := h.svc.RegisterForTournamentWithDetails(user, id, in)
 	if err != nil {
 		respondError(c, err)
 		return
+	}
+	// 波 P148：杯赛报名池顺手补一条名单单——不补的话队长从杯页报进来的队
+	// 进了抽签池、抽到了房，名单台账与导出清单里却没有它。
+	// 判断在 service 里（series 非空 + 这条是池子），handler 只负责给两个 id。
+	if reg != nil && reg.Team != nil {
+		h.svc.CupEnsurePoolEntry(user, id, reg.Team.ID)
 	}
 	respondOK(c, http.StatusCreated, reg)
 }

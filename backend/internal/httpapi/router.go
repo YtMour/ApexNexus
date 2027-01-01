@@ -411,6 +411,7 @@ func NewRouter(svc *service.Service, cfg config.Config, uploadStore *upload.Stor
 	admin.DELETE("/teams/:id", adminTeam.remove)
 	// 战队停用 / 恢复（修补轮 II）：停用冻结对外动作（邀请、转会、报名等），
 	// 后台管理不受限；服务层 AdminTeamSetStatus 幂等可重入。
+	admin.POST("/teams/verify", adminTeam.verify) // 波 P148：批量战队认证（原来前端 for 循环逐条 PATCH）
 	admin.POST("/teams/:id/suspend", adminTeam.suspendTeam)
 	admin.POST("/teams/:id/resume", adminTeam.resumeTeam)
 	admin.GET("/player-verifications", adminVerify.list)

@@ -117,6 +117,7 @@ function normReg(r) {
 }
 const poolRegs = pool ? (await regsOf(pool.id)).map(normReg) : [];
 
+/** 名单单侧的队集合：F 段（落房对比）与 I 段（孤儿）都要用，提前建好。 */
 /* ------------------------------- 断言 ------------------------------- */
 
 const findings = [];
@@ -264,6 +265,19 @@ if (others.length >= 5) {
   }
 }
 
+/* ---- C3 审核闸只该开在池子上 ---- */
+// 子赛事的队是抽签 / 分场塞进去的，不走公开报名——26 条各开一道闸没意义，
+// 只会在有人从子赛事页手动报名的时候凭空多一道审。波 P148 收口。
+{
+  const openRooms = cup.filter((t) => t !== pool && t.reviewRequired);
+  if (openRooms.length) {
+    add("low", "C 赛制", `${openRooms.length} 条子赛事还开着报名审核闸`, openRooms.slice(0, 4).map((t) => t.title).join("、"), "子赛事的队是抽签塞的，闸只留池子那道——跑 cup-series-fix.mjs 收口");
+  }
+  if (pool && !pool.reviewRequired) {
+    add("med", "C 赛制", "报名池没开审核闸", pool.title, "队报进池子该人核一遍战队与队员资料");
+  }
+}
+
 /* ---- D 名额与报名 ---- */
 for (const t of cup) {
   if (t.publicTeamSlots && t.publicTeamSlots > t.maxTeams) {
@@ -314,6 +328,9 @@ const teamsR = await call("/admin/teams?limit=600", { token });
 const teamRows = teamsR.data?.items ?? [];
 const teamByID = new Map(teamRows.map((t) => [t.id, t]));
 const opened = entries.filter((e) => e.builtTeamId);
+
+const entryByTeamAll = new Map(opened.map((e) => [e.builtTeamId, e]));
+const entryTeams = new Set(opened.map((e) => e.builtTeamId));
 let unverified = 0;
 const unverifiedNames = [];
 for (const e of opened) {
@@ -338,7 +355,7 @@ const poolColumnIDs = new Set((assign?.tournaments ?? []).filter((c) => c.id ===
 for (const col of assign?.tournaments ?? []) {
   roomTeams.set(col.id, new Set((col.teams ?? []).map((x) => x.teamId)));
 }
-const entryByTeam = new Map(opened.map((e) => [e.builtTeamId, e]));
+
 let ghostRoom = 0;
 let orphanRoom = 0;
 for (const e of drawn) {
@@ -358,7 +375,7 @@ void orphanRoom;
 for (const col of assign?.tournaments ?? []) {
   if (poolColumnIDs.has(col.id)) continue;
   for (const team of col.teams ?? []) {
-    const e = entryByTeam.get(team.teamId);
+    const e = entryByTeamAll.get(team.teamId);
     if (e && e.drawRoom && e.drawRoom !== col.stage) {
       add("med", "F 抽签", `${e.teamName} 房号与所在场不一致`, `房号 ${e.drawRoom}，实际在「${col.title}」`, "重抽过但房号没跟着改");
     }
@@ -513,7 +530,6 @@ if (noTeam.length) add("med", "I 孤儿", `${noTeam.length} 条名单单指向�
 const collected = entries.filter((e) => !e.builtTeamId);
 if (collected.length) add("low", "I 孤儿", `${collected.length} 条名单单还没开通`, collected.slice(0, 4).map((e) => e.teamName).join("、"), "没开通就进不了抽签队列");
 const regTeams = new Set(poolRegs.map((r) => r.teamId));
-const entryTeams = new Set(opened.map((e) => e.builtTeamId));
 const regNoEntry = [...regTeams].filter((id) => !entryTeams.has(id));
 if (regNoEntry.length) {
   // 队列那侧其实兜住了（cupDrawQueue 里「报名了但没有名单单」会补进队列，
