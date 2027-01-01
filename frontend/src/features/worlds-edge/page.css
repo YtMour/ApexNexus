@@ -351,7 +351,8 @@ letter-spacing: 0.06em;
     max-inline-size: clamp(440px, 38vw, 880px);
     /* 贴死右边缘时主字标离画面中心太远——往回收一段。
        1600 屏收 7vw 就是 112px，2560 屏封顶 120px 不再跟着长。 */
-    margin-inline-end: clamp(2rem, 14vw, 14rem);
+    /* 14rem 太靠右——主字标离画面中心太远。收到 9rem */
+    margin-inline-end: clamp(1.5rem, 9vw, 9rem);
   }
 }
 .worlds-edge .hero-copy {
@@ -1477,28 +1478,25 @@ letter-spacing: 0.06em;
 /* logo 那一列竖着放，跟海报的头部条一样 */
 .worlds-edge .sponsor-logo {
   display: grid;
-  place-items: center start;
+  /* 居中 + 撑满：原来 center start 把标钉在左边，列宽给多少空多少 */
+  place-items: center;
   align-self: stretch;
   padding-inline-end: 1.4rem;
   border-inline-end: 1px solid #c99a3c4d;
 }
 .worlds-edge .sponsor-logo img {
-  /* 34 → 52。WALLHACK 是 286:50 的横条，52px 高要 297px 宽——
-     列上限 300 刚好容得下。max-inline-size: 100% 保留但 object-fit: contain
-     不会裁，宽出来的部分只是缩小不是切掉。 */
-  inline-size: auto;
-  block-size: 52px;
+  /* 占满格子：宽与高都锁到列宽，object-fit: contain 保比例不裁。
+     原来按高度锁 52/60px，方标在 260px 的列里只占 180 宽，右边空一大块。 */
+  inline-size: 100%;
+  block-size: 84px;
   max-inline-size: 100%;
   object-fit: contain;
+  object-position: center;
 }
-/* 方标（Pulsar 341:112、致动 620:180、EPZ 560:175）在 52px 高下
-   宽度撑不满列，看着偏小。宽一点的给到 60px。 */
-.worlds-edge .sponsor-logo img:not([src*="wallhack"]) {
-  block-size: 60px;
-}
-/* WALLHACK 是 260:73 的横条，44px 高下要 157px 宽，列给到 260 够用 */
-.worlds-edge .sponsor-logo img[src*="wallhack"] {
-  block-size: 44px;
+/* WALLHACK 与致动是横条标，84px 高会把宽度顶出列——单独给一档 */
+.worlds-edge .sponsor-logo img[src*="wallhack"],
+.worlds-edge .sponsor-logo img[alt="致动 ZD"] {
+  block-size: 56px;
 }
 .worlds-edge .sponsor-body {
   display: grid;

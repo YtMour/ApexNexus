@@ -1,5 +1,11 @@
 # ApexNexus 更新记录
 
+## v35.36.8 — 波 P146.8：联名横标白色版 + hero 居中 + logo 占满格（2027-01-02）
+
+- **联名横标换白色版**：`worlds-edge-evo-white-transparent.png` 671×155 RGBA，裁边后 655×139 缩到 640 宽转 webp（27 KB）。上一版是蓝底白字那版，压在 hero 的夜空上太抢。
+- **hero 居中**：`hero-copy` 的 `margin-inline-end` 14rem → 9rem。1600 视口下 titlemark 从 [664, 1272] 收到 [664, 1272] 居中偏左一点 —— 主图冰塔在左半边，内容再往右就压到火山上了。
+- **logo 占满格**：`.sponsor-logo` 的 `place-items` 从 `center start` 改 `center`，img 从按高度锁 52/60px 改成 `inline-size: 100%` + `block-size: 84px` + `object-fit: contain`。原来方标在 260px 的列里只占 180 宽，右边空一大块。横条标（WALLHACK 260:73、致动 620:180）单独给 56px 高，84px 会把宽度顶出列。
+
 ## v35.36.8 — 波 P147.5：全流程文档 + 十屏巡屏 + 房号从报名推（2027-01-02）
 
 > 同版带两波：P147.4（单按钮报名）与 P147.5（本文这一节）都落在 v35.36.7 之后、
