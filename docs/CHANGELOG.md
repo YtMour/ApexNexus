@@ -16,7 +16,7 @@
 - **审计器修一处 TDZ**：`entryTeams` 在 F 段用、I 段才声明，报 `Cannot access before initialization`。
 - **验收**：本地全流程重演 + 十屏巡屏，审计 HIGH 0 · MED 0 · LOW 9（全是「五条轨道还没生成」这类正常项）。补出来的名单单 `Bassline | BL | self | provisioned | cup-page | 杯页报名自动补的名单单`；批量端点回 `updated: 3`，混一条不存在的 id 进去逐条报错、不拖累其它三条。
 
-## v35.37.2 — 波 P147.2：hero 三块落位 + 响应式 + 横条 logo 吃满列宽（2027-01-02）
+## v35.37.5 — 波 P147.2：hero 三块落位 + 响应式 + 横条 logo 吃满列宽（2027-01-02）
 
 联名横标收 16px（360 → 344，clamp 上限跟着收）。
 
