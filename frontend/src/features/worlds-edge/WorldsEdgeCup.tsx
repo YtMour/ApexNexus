@@ -58,8 +58,6 @@ import supplyPhoenix from "./assets/supply/phoenix.webp";
 import supplyGearBlue from "./assets/supply/gear-blue.webp";
 import supplyGearGold from "./assets/supply/gear-gold.webp";
 import supplyTri from "./assets/supply/tri.webp";
-import markOopz from "./assets/supply/oopz.webp";
-import markKook from "./assets/supply/kook.webp";
 import "./page.css";
 
 /** 波 P118.3 起住进 AppShell 站内壳。演示开关：dev server 恒开，
@@ -78,9 +76,6 @@ const SUPPLY = {
   gearGold: supplyGearGold,
   tri: supplyTri,
 } as const;
-
-/** 社群频道 logo（SJ Gear 那套里的 OOPZ 与 KOOK）。 */
-const MARK = { oopz: markOopz, kook: markKook } as const;
 
 /**
  * 纯色背景里飘的补给——方向不固定、大小不一、各自慢速下落。
@@ -258,9 +253,9 @@ function Hero({ onCta, ctaLabel }: { onCta: () => void; ctaLabel: string }) {
           </div>
           <p className="slogan">{cupSlogan}</p>
           <p className="hero-voice">
-            <img src={MARK.oopz} alt="" width={140} height={140} loading="lazy" />
+            <span className="voice-badge" aria-hidden />
             <span>赛事语音</span>
-            <b>{cupVoice.channel}</b>
+            <b>{cupVoice.id}</b>
           </p>
           <div className="hero-actions">
             <button type="button" className="btn gold" id="participate" onClick={onCta}>
@@ -589,13 +584,12 @@ function Crew() {
           {/* 语音频道排在最前——开赛前找人的第一站 */}
           <div>
             <dt>
-              <img className="crew-mark" src={MARK.oopz} alt="" aria-hidden />
+              <span className="voice-badge voice-badge--lg" aria-hidden />
               赛事语音
             </dt>
             <dd className="crew-dd-marks">
               <span className="voice-id">
-                {cupVoice.platform}
-                <b>{cupVoice.channel}</b>
+                <b>{cupVoice.id}</b>
               </span>
               <span className="voice-note">{cupVoice.note}</span>
             </dd>
@@ -608,13 +602,7 @@ function Crew() {
                   {Icon ? <Icon aria-hidden /> : <img className="crew-mark" src={SUPPLY.tri} alt="" aria-hidden />}
                   {c.role}
                 </dt>
-                <dd className={"marks" in c ? "crew-dd-marks" : undefined}>
-                  {"marks" in c &&
-                    c.marks.map((m) => (
-                      <img key={m} className="crew-channel" src={MARK[m]} alt="" width={140} height={140} loading="lazy" />
-                    ))}
-                  <span>{c.name}</span>
-                </dd>
+                <dd>{c.name}</dd>
               </div>
             );
           })}

@@ -1,5 +1,16 @@
 # ApexNexus 更新记录
 
+## v35.34.8 — 波 P145.3：OOPZ 图标重绘、语音连写、参赛须知对齐（2027-01-01）
+
+- **OOPZ 标 SVG 重绘**：素材只有 60×59 的位图，30px 显示在 3x 屏上是放大 1.5 倍，糊得能看见像素。改成 SVG data URI——黑圆角方块 + 白 Z + 右下角那颗蓝点，任意尺寸都锐。crew 那枚 40px、hero 那枚 28px。
+- **一个 CSS 结构坑**：`.hero-voice` 与 `.voice-badge` 三条规则整块落进了 `@media (max-width: 900px)` 里 —— 上一轮加窄屏规则时拿 `.hero-actions {` 当锚点，`replace` 命中的是 media 里那条 `justify-content: center`，不是顶层的。1600 宽下规则全不生效，探针读到 `w: "auto"` / `bgImg: "none"` / `box: [0, 0]`。挪回顶层时又漏了 media 的收尾 `}`，多出来的那个 `}` 让括号 459:460 不平衡，`vite build` 报 `Missing opening {`。
+- **空 span 要 `display: block`**：`.voice-badge` 是没有内容的 span，默认 `display: inline`，`inline-size` 对 inline 无效 → 塌成 0 高。
+- **语音号连写**：`cupVoice` 从 `{ platform, channel }` 改成 `{ id: "OOPZ299359" }`，不再拆成「OOPZ」+「299359」两段。
+- **删赛事社群**：crew 的「赛事社群 KOOK · OOPZ」那行去掉，`marks` 分支与 `MARK` map 一起走。语音那行的图标放大到 40px。
+- **解说原样**：小青年(Apex）与 Apex-卡卡西，两条各占一行。
+- **参赛须知对齐**：`.chapter--split > .chapter-aside` 的 `position: sticky; top: 128px` 去掉 —— 滚动时说明栏粘在导航下面、规则表还在流里，两栏顶部差 135px 看着就是错位。粘住不是目的，齐平才是。实测 aside 与 body 的 top 都是 162。
+- **队伍名额上限 200 → 400**：杯赛 320 队过不了 createSchema 与 editSchema 的 `.max(200)`，前端 zod 四处。后端 `MaxTeams` 本来就没有上限校验，只卡在前端。新建杯赛的表单预填第一届的实况（标题、2027-01-08T19:30 开赛、320 队、赛点制 50、报名截止 01-07 23:59），打开面板直接点创建。
+
 ## v35.34.7 — 波 P145.2：赞助链接、赛事语音、杯赛直接建（2027-01-01）
 
 - **赞助卡可点**：四家的图位与品牌名都包 `<a target="_blank" rel="noreferrer noopener">` 跳京东官方旗舰店（Pulsar 73571061 / WALLHACK 13081113 / EPZ 10050638 / 致动 11421913）。品牌名右边一枚 `ArrowUpRight`，hover 转金。Pulsar 品牌左边加小标 —— `Pulsar.png` 是 300×300 RGB 白底，白转透明后 4 KB webp，深蓝底上 `brightness(0) invert(1)` 反相成白。

@@ -217,11 +217,9 @@ export const cupSignupChecklist = [
 /** 赛事阵容与赞助。 */
 export const cupCrew = [
   { role: "承办方", name: "Evo 玩家社区", icon: "flag" as const },
-  { role: "解说", name: "小青年（Apex）", icon: "mic" as const },
-  { role: "解说", name: "卡卡西", icon: "mic" as const },
+  { role: "解说", name: "小青年(Apex）", icon: "mic" as const },
+  { role: "解说", name: "Apex-卡卡西", icon: "mic" as const },
   { role: "转播平台", name: "抖音「世界尽头电竞俱乐部」", icon: "video" as const },
-  /* 社群两个频道有现成 logo，不用 lucide 凑 */
-  { role: "赛事社群", name: "KOOK · OOPZ", marks: ["kook", "oopz"] as const },
 ] as const;
 
 /**
@@ -402,7 +400,7 @@ export const cupSeasonFormats = [
  * 不进抖音群——语音是实时的，文字群会淹。
  */
 export const cupVoice = {
-  platform: "OOPZ",
-  channel: "299359",
+  /** 频道号连着平台名写，别拆成两段——用户报的就是这一串。 */
+  id: "OOPZ299359",
   note: "开赛前 30 分钟开放，进房报队标",
 } as const;

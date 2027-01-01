@@ -1027,16 +1027,17 @@ function NewCupForm({ onSubmit, pending }: { onSubmit: (payload: NewCupValues) =
   const [form, setForm] = useState(() => {
     const base = buildCreateDefaults();
     return {
-      title: "",
-      description: "",
-      startsAt: base.startsAt,
+      /* 预填第一届的实况——打开面板直接点创建就行 */
+      title: "第一届 · 世界尽头杯",
+      description: "世界尽头电竞俱乐部 × Evo · Apex 社区赛事",
+      startsAt: "2027-01-08T19:30",
       stage: "世界尽头杯",
       maxTeams: 320,
       format: "match_point" as "points" | "match_point",
       matchPointThreshold: 50,
       totalMatches: 25,
       registrationMode: "deadline" as "fill" | "deadline",
-      registrationDeadline: "",
+      registrationDeadline: "2027-01-07T23:59",
     };
   });
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
@@ -1095,7 +1096,7 @@ function NewCupForm({ onSubmit, pending }: { onSubmit: (payload: NewCupValues) =
         </div>
         <div>
           <Label htmlFor="n-cap">队伍名额</Label>
-          <Input id="n-cap" type="number" min={1} max={200} step={1} value={form.maxTeams} onChange={(e) => set("maxTeams", Number(e.target.value))} />
+          <Input id="n-cap" type="number" min={1} max={400} step={1} value={form.maxTeams} onChange={(e) => set("maxTeams", Number(e.target.value))} />
         </div>
         {form.format === "match_point" ? (
           <div>

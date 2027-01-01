@@ -283,31 +283,6 @@
     margin-inline-end: 0;
     text-align: center;
   }
-  .worlds-edge .hero-voice {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0.3rem 0.8rem 0.3rem 0.35rem;
-  border: 1px solid var(--line-soft);
-  background: #061a2cd9;
-  color: var(--muted);
-  font: var(--display);
-  font-size: 0.8rem;
-  letter-spacing: 0.1em;
-}
-.worlds-edge .hero-voice img {
-  inline-size: 22px;
-  block-size: 22px;
-  border-radius: 5px;
-  object-fit: cover;
-}
-.worlds-edge .hero-voice b {
-  color: var(--gold);
-  font: var(--num);
-  font-size: 1rem;
-  letter-spacing: 0.06em;
-}
 .worlds-edge .hero-actions {
     justify-content: center;
   }
@@ -319,6 +294,53 @@
   .worlds-edge .hero-copy {
     padding-block-start: 0.9rem;
   }
+}
+.worlds-edge .hero-voice {
+display: inline-flex;
+align-items: center;
+gap: 0.6rem;
+margin: 0;
+padding: 0.3rem 0.8rem 0.3rem 0.35rem;
+border: 1px solid var(--line-soft);
+background: #061a2cd9;
+color: var(--muted);
+font: var(--display);
+font-size: 0.8rem;
+letter-spacing: 0.1em;
+}
+.worlds-edge .hero-voice .voice-badge {
+width: 28px;
+height: 28px;
+}
+/* OOPZ 标：素材只有 60×59 的位图，30px 显示在 3x 屏上就是放大 1.5 倍，
+ 糊得能看见像素。改成 SVG 重绘——黑圆角方块 + 白 Z + 右下角那颗蓝点，
+ 任意尺寸都是锐的。
+
+ data URI 里所有空格都编码成 %20：CSS 的 url("…") 会原样保留空格，
+ 交给 URI 解析器时未编码的空格是非法字符，SVG 直接不解析，
+ background-image 算 none——探针读到 box [0,0] + bg none 就是这个。 */
+.worlds-edge .voice-badge {
+display: block;
+flex: none;
+width: 34px;
+height: 34px;
+border-radius: 8px;
+background-color: #17181a;
+background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2060%2060'%3E%3Cg%20fill='none'%20stroke='%23ffffff'%20stroke-width='7.5'%20stroke-linecap='round'%20stroke-linejoin='round'%3E%3Cpath%20d='M19%2018h22L25%2042h19'/%3E%3C/g%3E%3Ccircle%20cx='46'%20cy='45'%20r='3.4'%20fill='%238ec9f0'/%3E%3C/svg%3E");
+background-repeat: no-repeat;
+background-size: cover;
+background-position: center;
+}
+.worlds-edge .voice-badge--lg {
+width: 40px;
+height: 40px;
+border-radius: 9px;
+}
+.worlds-edge .hero-voice b {
+color: var(--gold);
+font: var(--num);
+font-size: 1rem;
+letter-spacing: 0.06em;
 }
 /* 文字压右、左半边让给主图的冰塔。hero-copy 是 .hero-in 唯一的子元素，
    两列网格会把它自动放进第一列——第二列 620px 空着，等于没挪。
@@ -733,14 +755,13 @@
     grid-template-columns: minmax(230px, 296px) minmax(0, 1fr);
     align-items: start;
   }
-  .worlds-edge .chapter--split > .chapter-aside {
-    position: sticky;
-    top: 128px;
-  }
 }
 .worlds-edge .chapter-aside {
   /* 说明文字原来吃页面级 --muted #a3c1dc，压在深底上偏暗一档。
-     aside 这一栏整体提亮，.chapter-note 也跟着。 */
+     aside 这一栏整体提亮，.chapter-note 也跟着。
+     原来 ≥1080 还挂着 sticky + top: 128px——滚动时说明栏粘在导航下面，
+     规则表还在流里，两栏顶部差出 135px 看着就是错位。粘住不是目的，
+     齐平才是。 */
   --muted: #c4daf0;
   opacity: 1;
   display: grid;
@@ -1753,14 +1774,13 @@
 .worlds-edge .voice-id {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.45rem;
   color: var(--paper);
 }
 .worlds-edge .voice-id b {
   color: var(--gold);
   font: var(--num);
-  font-size: 1.15rem;
-  letter-spacing: 0.06em;
+  font-size: 1.2rem;
+  letter-spacing: 0.08em;
 }
 .worlds-edge .voice-note {
   color: #7f9dbd;

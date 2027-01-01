@@ -313,13 +313,13 @@ const createSchema = z
       .number({ invalid_type_error: "请填写队伍名额" })
       .int("队伍名额必须是整数")
       .min(1, "至少 1 队")
-      .max(200, "最多 200 队"),
+      .max(400, "最多 400 队"),
     /** 公开报名名额（波 P24）：0 = 不限；例总 20 队公开 15，留 5 格给自己人。 */
     publicTeamSlots: z
       .number({ invalid_type_error: "请填写公开名额" })
       .int("公开名额必须是整数")
       .min(0, "0 表示不限")
-      .max(200, "最多 200 队"),
+      .max(400, "最多 400 队"),
     /** 单人报名（波 P24）：没有队的玩家也能以个人身份报名。 */
     soloEnabled: z.boolean(),
     /** 单人名额（波 P24）：单人正选上限，满了落候补，缺省 60。 */
@@ -405,13 +405,13 @@ const editSchema = z
       .number({ invalid_type_error: "请填写队伍名额" })
       .int("队伍名额必须是整数")
       .min(1, "至少 1 队")
-      .max(200, "最多 200 队"),
+      .max(400, "最多 400 队"),
     /** 公开报名名额（波 P24）：0 = 不限。 */
     publicTeamSlots: z
       .number({ invalid_type_error: "请填写公开名额" })
       .int("公开名额必须是整数")
       .min(0, "0 表示不限")
-      .max(200, "最多 200 队"),
+      .max(400, "最多 400 队"),
     /** 单人报名（波 P24）。 */
     soloEnabled: z.boolean(),
     /** 单人名额（波 P24）：缺省 60。 */
