@@ -12,6 +12,8 @@
   - 赛事阵容补一栏「赛事社群 KOOK · OOPZ」，用 L / M 两个现成频道 logo，不拿 lucide 凑。
   - 章节编号右端一枚 H 金色三角——SJ Gear 里的 Apex 三角标记，不是星星（星星只留主字标自带）。
   - `AMMO` map 与八个 ammo import 删掉，`assets/ammo/` 整个目录退场（85 KB）。
+- **背景飘浮装饰**：纯色背景里飘补给——26 个装饰，方向不固定、大小 24–84px 不一、各自慢速下落。容器 `.cup-drift` 是 `position: fixed; inset: 0; z-index: 0`，压在内容下面；落在纸卡上的被不透明背景盖住，只在 gutter 与章节间隙露出来。x 分三簇：左 gutter 六个（1–8%）、右 gutter 六个（91–98%）、中缝十四个（章节之间与纸卡缝隙里飘过）。透明度 gutter 0.17–0.26、中缝 0.11–0.14。
+- **下落动画**：`@keyframes cup-fall` 从 `translate: 0 -24vh` 到 `124vh`，`rotate` 从 `--r` 转到 `--r + --spin`（正负交替，方向才不固定）。周期 35–56s、延迟给负值，加载时元素就在中途而不是齐刷刷从顶部落。数值手工排布不用 `Math.random`——SSR 与客户端要一致。`prefers-reduced-motion: reduce` 下 `animation: none`，元素靠 `inset-block-start` 静态散布。26 个元素没给 `will-change`，animation 本身会提层。
 - **子集命令留着**：`python -m fontTools.subset SJ-Gear.otf --unicodes=… --flavor=woff2 --layout-features= --no-hinting --desubroutinize`。彩色字体要 subset 得先装 `lxml`——`subset/svg.py` 没它会直接 `ImportError`，OTF 与 TTF 都躲不过。命令与码位表记在 `scripts/cup-hero-layers.py` 尾部，要用重跑一次。
 - SJ 520 那套（520 活动礼物 U+E200–E208）子集出来 685 KB，这一版没用到，没进仓库。
 

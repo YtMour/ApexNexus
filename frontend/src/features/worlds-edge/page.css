@@ -419,6 +419,51 @@
    两侧雪山暗、中间村落亮，铺在页面上就是一条深浅不匀的横带——删。
    主图自己的下压暗层够交代收边。 */
 
+/* ============================== 3.5 背景飘浮装饰 ============================== */
+/* 纯色背景里飘的补给：容器 fixed 铺满视口、压在内容下面，落在纸卡上的被
+   不透明背景盖住，只在 gutter 与章节间隙露出来。只动 translate 与 rotate，
+   合成线程；prefers-reduced-motion 下停掉，元素靠 inset-block-start 静态散布。 */
+.worlds-edge .cup-drift {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: clip;
+}
+.worlds-edge .drift {
+  position: absolute;
+  inset-inline-start: var(--x);
+  inline-size: var(--s);
+  block-size: var(--s);
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  opacity: var(--o);
+  rotate: var(--r);
+  /* 26 个元素各提 will-change 层太费内存——animation 本身就会提层 */
+}
+@media (prefers-reduced-motion: no-preference) {
+  .worlds-edge .drift {
+    animation: cup-fall var(--dur) linear var(--delay) infinite;
+  }
+  @keyframes cup-fall {
+    from {
+      translate: 0 -24vh;
+      rotate: var(--r);
+    }
+    to {
+      translate: 0 124vh;
+      rotate: calc(var(--r) + var(--spin));
+    }
+  }
+}
+/* 强制颜色模式下背景图会按系统色重绘，装饰变成一堆色块——只留透明度当纹理 */
+@media (forced-colors: active) {
+  .worlds-edge .cup-drift {
+    display: none;
+  }
+}
+
 /* ============================== 4. 锚点导航 ============================== */
 /* 波 P143.1 重做：原来是一条 1120 药丸，7 个链接只占左半，右边 400px 空着。
    现在宽度跟内容区对齐（1340），每项 flex:1 均分 + 竖线分隔，右端补一块

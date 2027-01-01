@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { CalendarDays, ChevronsDown, Flag, Mic, Search, Trophy, Users, Video } from "lucide-react";
 
 import { Seo } from "@/components/Seo";
@@ -67,6 +67,80 @@ const SUPPLY = {
 
 /** 社群频道 logo（SJ Gear 那套里的 OOPZ 与 KOOK）。 */
 const MARK = { oopz: markOopz, kook: markKook } as const;
+
+/**
+ * 纯色背景里飘的补给——方向不固定、大小不一、各自慢速下落。
+ *
+ * 容器 fixed 铺满视口、z-index 0 压在内容下面，落在纸卡上的那部分被不透明
+ * 背景盖住，只在 gutter 与章节间隙露出来。x 分三簇：左 gutter、中缝、右 gutter。
+ * 数值手工排布而不是 Math.random——SSR 与客户端要一致，也不能每帧变。
+ */
+/** 一条装饰的位置/大小/角度/周期。icon 必须是 SUPPLY 的真 key。 */
+type DriftItem = {
+  icon: keyof typeof SUPPLY;
+  x: string;
+  y: string;
+  s: number;
+  r: number;
+  dur: number;
+  delay: number;
+  o: number;
+};
+
+const DRIFT: DriftItem[] = [
+  { icon: "med", x: "1%", y: "8vh", s: 58, r: -24, dur: 38, delay: -4, o: 0.24 },
+  { icon: "tri", x: "5%", y: "34vh", s: 28, r: 32, dur: 36, delay: -19, o: 0.26 },
+  { icon: "kit", x: "7%", y: "62vh", s: 44, r: 20, dur: 46, delay: -31, o: 0.2 },
+  { icon: "cell", x: "3%", y: "86vh", s: 50, r: -14, dur: 42, delay: -11, o: 0.22 },
+  { icon: "gearBlue", x: "8%", y: "18vh", s: 82, r: 8, dur: 54, delay: -25, o: 0.17 },
+  { icon: "phoenix", x: "6%", y: "48vh", s: 46, r: -20, dur: 44, delay: -37, o: 0.2 },
+  { icon: "gearGold", x: "93%", y: "12vh", s: 84, r: -10, dur: 52, delay: -6, o: 0.17 },
+  { icon: "med", x: "96%", y: "40vh", s: 52, r: 26, dur: 40, delay: -17, o: 0.23 },
+  { icon: "kit", x: "92%", y: "70vh", s: 42, r: -28, dur: 45, delay: -29, o: 0.2 },
+  { icon: "cell", x: "98%", y: "26vh", s: 48, r: 14, dur: 43, delay: -13, o: 0.22 },
+  { icon: "tri", x: "95%", y: "88vh", s: 26, r: -36, dur: 37, delay: -23, o: 0.26 },
+  { icon: "phoenix", x: "91%", y: "54vh", s: 44, r: 22, dur: 47, delay: -35, o: 0.19 },
+  { icon: "gearBlue", x: "22%", y: "30vh", s: 70, r: 16, dur: 56, delay: -21, o: 0.13 },
+  { icon: "med", x: "34%", y: "76vh", s: 46, r: -22, dur: 41, delay: -15, o: 0.14 },
+  { icon: "gearGold", x: "46%", y: "14vh", s: 74, r: 10, dur: 53, delay: -27, o: 0.12 },
+  { icon: "kit", x: "58%", y: "66vh", s: 42, r: -30, dur: 44, delay: -19, o: 0.14 },
+  { icon: "cell", x: "68%", y: "42vh", s: 44, r: -16, dur: 42, delay: -33, o: 0.13 },
+  { icon: "tri", x: "52%", y: "92vh", s: 24, r: 28, dur: 35, delay: -9, o: 0.2 },
+  { icon: "phoenix", x: "78%", y: "20vh", s: 44, r: 18, dur: 48, delay: -25, o: 0.13 },
+  { icon: "gearBlue", x: "40%", y: "54vh", s: 66, r: -12, dur: 55, delay: -17, o: 0.11 },
+  { icon: "med", x: "62%", y: "84vh", s: 44, r: 24, dur: 39, delay: -29, o: 0.13 },
+  { icon: "kit", x: "28%", y: "96vh", s: 40, r: -18, dur: 45, delay: -13, o: 0.13 },
+  { icon: "cell", x: "72%", y: "8vh", s: 42, r: -14, dur: 41, delay: -23, o: 0.12 },
+  { icon: "tri", x: "18%", y: "58vh", s: 24, r: 36, dur: 36, delay: -31, o: 0.22 },
+  { icon: "phoenix", x: "84%", y: "78vh", s: 42, r: 20, dur: 46, delay: -11, o: 0.13 },
+  { icon: "gearGold", x: "14%", y: "72vh", s: 68, r: -16, dur: 51, delay: -37, o: 0.14 },
+];
+
+function CupDrift() {
+  return (
+    <div className="cup-drift" aria-hidden>
+      {DRIFT.map((d, i) => (
+        <i
+          key={i}
+          className="drift"
+          style={
+            {
+              "--x": d.x,
+              "--s": `${d.s}px`,
+              "--r": `${d.r}deg`,
+              "--spin": `${d.r < 0 ? 44 : -44}deg`,
+              "--dur": `${d.dur}s`,
+              "--delay": `${d.delay}s`,
+              "--o": d.o,
+              insetBlockStart: d.y,
+              backgroundImage: `url(${SUPPLY[d.icon]})`,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
 const SECTION_IDS: string[] = cupSections.map((s) => s.id);
 
 // 示例名单：报名状态只存在当前页面，不写账号也不写赛事接口。
@@ -565,6 +639,7 @@ export default function WorldsEdgeCup() {
 
   return (
     <div className="worlds-edge">
+      <CupDrift />
       <Seo
         title={cupTitle}
         description={`${cupEdition}${cupTitle} · ${teamLimit} 支战队 · 3,150 元现金奖池 · 2027 年 1 月`}
