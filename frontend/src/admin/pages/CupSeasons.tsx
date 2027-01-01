@@ -486,6 +486,20 @@ type CupSeriesItem = {
 
 type CupSeriesList = { items: CupSeriesItem[]; current: string };
 
+/** 抽签响应里用到的两小块。 */
+type CupDrawResult = {
+  eventKey: string;
+  track: string;
+  dryRun: boolean;
+  queued: number;
+  queuedEligible: number;
+  placed: number;
+  removed: number;
+  overflow: { teamName: string }[];
+  queueSkipped: { teamName: string; reason: string }[];
+  rooms: { tournamentId: string; title: string; capacity: number; teams: { teamId: string; teamName: string; queue: number }[] }[];
+};
+
 /** 轨道键 → 生成表单的默认参数。 */
 const TRACK_DEFAULTS: Record<string, { days: number; rooms: number; note: string }> = {
   qual: { days: 4, rooms: 4, note: "海选：几天 × 每天几房" },
@@ -2049,14 +2063,20 @@ function CupTracksPanel({ eventKey, onRefresh }: { eventKey: string; onRefresh: 
 
   const drawMut = useMutation({
     mutationFn: (dryRun: boolean) =>
-      api.post<{ queued: number; placed: number; dryRun: boolean; overflow: { teamName: string }[] }>(
+      api.post<CupDrawResult>(
         `/admin/cup-entries/draw?eventKey=${encodeURIComponent(eventKey)}`,
         { eventKey, track, dryRun },
       ),
     onSuccess: (r) => {
+      // 三个数一起报：落房 / 入队 / 被审核闸挡住的。只报「5/5」运营会以为
+      // 池子里只有 5 支队——被挡的那 16 支得看得见原因。
+      const desc = [
+        r.overflow.length ? `超员 ${r.overflow.length} 队等外卡` : "",
+        (r.queueSkipped ?? []).length ? `${r.queueSkipped.length} 队没进队列：${r.queueSkipped[0].reason}` : "",
+      ].filter(Boolean);
       toast.message(
-        `${r.dryRun ? "预览" : "落库"}：${r.placed}/${r.queued} 队落房`,
-        r.overflow.length ? { description: `超员 ${r.overflow.length} 队等外卡` } : undefined,
+        `${r.dryRun ? "预览" : "落库"}：${r.placed}/${r.queued} 队落房 · 入队 ${r.queuedEligible}`,
+        desc.length ? { description: desc.join(" · ") } : undefined,
       );
       refresh();
     },

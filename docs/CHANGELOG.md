@@ -1,5 +1,16 @@
 # ApexNexus 更新记录
 
+## v35.36.5 — 波 P147.2：表头嵌套 tr + 行内编辑 + 审核闸管到抽签队列（2027-01-02）
+
+本地灌数据走一遍全流程（战队审核 → 报名 → 审核 → 抽签）撞出来的三处，前两处是眼睛看出来的，第三处是数对不上账才发现的。
+
+- **表头嵌套 tr**：`THead` 自己吐一个 `<tr>`，调用方又在里面包一层 `<TR>`。四个文件这么写了 11 处 —— CupSeasons 4 处、CupStandings 2、Settings 1、elo/ReflowPanel 4。浏览器 foster-parent 把内层 tr 拆掉，表头七列被挤成 50px 一排挤在左边，表体照常铺满 1362px —— 杯赛列表因此左边一大片空白、表头与内容完全错位。DOM 探针量出 th 与 td 的 left/width 一列对不上才认出来。
+- **行内编辑**：`EditTournamentDialog` 从 Tournaments.tsx 导出，杯赛行加铅笔按钮直接开那个弹窗。杯赛子赛事就是 tournament，编辑逻辑不该长两份 —— 以前行内只有一个状态 Select，想改开赛时间得先滚到下面的详情面板。
+- **审核闸漏到抽签**：`cupDrawQueue` 的队列主干是名单单，母赛事报名只用来覆盖排序键、**不看状态**。于是队长侧报了名、还在「待审核」的队照样被抽进海选房 —— 21 支名单单里 16 支没审过也照抽。改成按报名状态决定进不进队列：`confirmed` 进（用报名时刻排）、`pending` / `waitlist` 不进并记原因、没有报名的进（甲方名单是赛事组自己审着导进来的）。结果加 `queuedEligible` 与 `queueSkipped`，杯赛管理跟杯赛积分榜两处面板都报「入队 21 · 落房 5 · 16 队被审核闸挡住」并列名单。
+- **全流程种子**：`tools/cup-flow-seed.mjs` —— 战队审核 → 队长侧报名（`POST /tournaments/:id/register`，落 pending）→ 后台直添（`adminRegisterTeam`，运营拍板直接 approved）→ `review-approve` → 抽签落库 → 复核房号回写。种子顺手挖出一条既有规矩：**战队 `verifyStatus` 没过，队长侧 register 直接 409**「战队还没通过赛事组审核，通过后才能报名」—— 战队审核那层复用本来就是现成的，不用另写。
+- **psql 走 stdin**：`execFileSync` 把 SQL 当 argv 传，Windows 上 node 的 argv 转义会吃掉单引号，Postgres 收到 `tournament_id in (1b736c5c-b58d-…)` 报「trailing junk after numeric literal」。改成 `docker exec -i` + stdin。
+- **测试数据**：本地 21 支队 —— 4 支队长侧报名、17 支后台直添、5 支审核通过进队列抽进房（2/1/1/1），16 支还卡在审核。
+
 ## v35.36.4 — 波 P146.4：六件实物换透明底素材 + 删图框（2027-01-02）
 
 - **换素材**：Pulsar 三只鼠标、WALLHACK 两块垫、致动手柄换成透明底的产品图（原来那批是从抖音海报 02/03 页抠的矩形，带水面背景）。六张裁掉透明边、480 宽上限转 webp，共 33 KB。EPZ 那对耳机上一轮已经是品牌原图。

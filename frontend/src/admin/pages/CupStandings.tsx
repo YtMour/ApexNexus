@@ -139,13 +139,19 @@ type CupDrawRoomResult = {
 
 type CupDrawResult = {
   eventKey: string;
+  /** 抽的是哪一轨（波 P146 起可抽复赛以后）。 */
+  track: string;
   dryRun: boolean;
   reset: boolean;
   seed: number;
   queued: number;
+  /** 名单单 ∪ 母赛事报名的总数。 */
+  queuedEligible: number;
   placed: number;
   removed: number;
   overflow: CupDrawTeam[];
+  /** 报名还没 confirmed、这一轮不发房的队（审核闸挡的）。 */
+  queueSkipped: { teamName: string; reason: string }[];
   rooms: CupDrawRoomResult[];
 };
 
@@ -317,8 +323,11 @@ export default function CupStandings() {
       api.post<CupDrawResult>("/admin/cup-entries/draw?eventKey=worlds-edge", body),
     onSuccess: (r) => {
       setDrawResult(r);
-      if (r.dryRun) toast.message(`预览：${r.placed}/${r.queued} 队能进房`);
-      else toast.success(`分房完成：${r.placed} 队落房${r.overflow.length ? ` · 超员 ${r.overflow.length}` : ""}`);
+      const skipped = (r.queueSkipped ?? []).length
+        ? ` · ${r.queueSkipped.length} 队被审核闸挡住`
+        : "";
+      if (r.dryRun) toast.message(`预览：${r.placed}/${r.queued} 队能进房 · 入队 ${r.queuedEligible}${skipped}`);
+      else toast.success(`分房完成：${r.placed} 队落房${r.overflow.length ? ` · 超员 ${r.overflow.length}` : ""}${skipped}`);
       invalidCup();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -649,6 +658,21 @@ export default function CupStandings() {
                 </div>
               </div>
             ))}
+            {(drawResult.queueSkipped ?? []).length > 0 ? (
+              <div className="rounded-lg border border-line bg-panel-2/40 md:col-span-2">
+                <div className="border-b border-line px-3 py-2 text-[12px] font-medium text-muted">
+                  没进队列 {drawResult.queueSkipped.length} 队 · 报名还没审核通过
+                </div>
+                <div className="grid gap-px bg-line/40 sm:grid-cols-2 xl:grid-cols-3">
+                  {drawResult.queueSkipped.map((x) => (
+                    <div key={x.teamName} className="flex items-center gap-2 bg-panel px-3 py-1.5 text-[12px]">
+                      <span className="min-w-0 flex-1 truncate">{x.teamName}</span>
+                      <span className="text-[11px] text-amber-300/80">{x.reason}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             {drawResult.overflow.length > 0 ? (
               <div className="rounded-lg border border-amber-400/40">
                 <div className="border-b border-line px-3 py-2 text-[12px] font-medium text-amber-300">

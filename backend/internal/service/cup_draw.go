@@ -181,24 +181,45 @@ type CupDrawResult struct {
 	Reset  bool   `json:"reset"`
 	Seed   int64  `json:"seed"`
 	// Queued 是入队总数，Placed 是落进房的，Overflow 是超员没位置等的。
-	Queued   int                 `json:"queued"`
-	Placed   int                 `json:"placed"`
-	Overflow []cupDrawTeam       `json:"overflow"`
-	Rooms    []CupDrawRoomResult `json:"rooms"`
+	Queued int `json:"queued"`
+	// QueuedEligible / QueueSkipped（波 P147.2）：名单单 ∪ 母赛事报名的总数，
+	// 以及其中因为「报名还没 confirmed」没进队列的那几支——审核还没过的
+	// 得让运营看见，不然「21 支名单单只抽了 17 支」这个数对不上账。
+	QueuedEligible int                 `json:"queuedEligible"`
+	QueueSkipped   []cupDrawSkip       `json:"queueSkipped"`
+	Placed         int                 `json:"placed"`
+	Overflow       []cupDrawTeam       `json:"overflow"`
+	Rooms          []CupDrawRoomResult `json:"rooms"`
 	// Removed 是 Reset 撤掉的旧报名条数。
 	Removed int64 `json:"removed"`
 }
 
+// cupDrawSkip 是一支没进队列的队与原因。
+type cupDrawSkip struct {
+	TeamName string `json:"teamName"`
+	Reason   string `json:"reason"`
+}
+
 // cupDrawQueue 组队列：名单单为主干，母赛事报名时刻并进来取更早的那个。
+//
+// 波 P147.2 补的闸：**在母赛事有报名的队，按报名状态决定进不进队列**。
+// 原来只拿报名时刻覆盖排序键、不看状态（只查了 confirmed 的报名行）——
+// 于是队长侧报了名、还在「待审核」的队照样被抽进海选房：队列主干是名单单，
+// 名单单不看报名状态，审核闸形同虚设。甲方名单那侧本来就绕过去（赛事组
+// 自己审着导进来的），规则因此是：
+//
+//	有报名且 confirmed → 进（用报名时刻排）
+//	有报名但 pending / waitlist → 不进，记原因给运营看
+//	没有报名 → 进（名单单）
 //
 // 「报名顺序」到底以什么时刻算——两条来源不同：甲方名单是导入时刻，
 // 站内报名是队长点下去那一刻。取**更早**的：甲方名单里已经自己报过名的队，
 // 按它站内报名的时刻排，不然导入批次会把顺序整段抹平。
-func (s *Service) cupDrawQueue(eventKey string) ([]cupDrawItem, error) {
+func (s *Service) cupDrawQueue(eventKey string) ([]cupDrawItem, []cupDrawSkip, error) {
 	var entries []model.CupEntry
 	if err := s.DB.Where("event_key = ? AND built_team_id <> ''", eventKey).
 		Order("created_at ASC").Find(&entries).Error; err != nil {
-		return nil, ErrFromDB(err, "读取名单单失败")
+		return nil, nil, ErrFromDB(err, "读取名单单失败")
 	}
 	byTeam := map[string]*cupDrawItem{}
 	order := make([]string, 0, len(entries))
@@ -215,35 +236,45 @@ func (s *Service) cupDrawQueue(eventKey string) ([]cupDrawItem, error) {
 	var poolIDs []string
 	var ts []model.Tournament
 	if err := s.DB.Where("series = ?", eventKey).Order("starts_at ASC").Find(&ts).Error; err != nil {
-		return nil, ErrFromDB(err, "读取系列赛事失败")
+		return nil, nil, ErrFromDB(err, "读取系列赛事失败")
 	}
 	for i := range ts {
 		if CupStageKey(ts[i].Stage) == CupStagePool {
 			poolIDs = append(poolIDs, ts[i].ID)
 		}
 	}
+	skipped := []cupDrawSkip{}
 	if len(poolIDs) > 0 {
 		type row struct {
 			TeamID    string
 			CreatedAt time.Time
+			Status    string
 		}
 		var rows []row
 		if err := s.DB.Model(&model.Registration{}).
-			Select("team_id, min(created_at) as created_at").
-			// 只算 confirmed：母赛事开了审核闸之后 pending 是「待审」，
-			// 审过才占位、才该进抽签队列（波 P146 复用赛事战队管理的审核）。
-			Where("tournament_id IN ? AND status = ?", poolIDs, model.RegConfirmed).
+			Select("team_id, min(created_at) as created_at, min(status::text) as status").
+			Where("tournament_id IN ?", poolIDs).
 			Group("team_id").Scan(&rows).Error; err != nil {
-			return nil, ErrFromDB(err, "读取报名时间失败")
+			return nil, nil, ErrFromDB(err, "读取报名时间失败")
 		}
 		for _, r := range rows {
 			it, ok := byTeam[r.TeamID]
 			if !ok {
 				// 报名了但没有名单单（理论上 register 会建单，兜一层）——
 				// 也进队列，EntryID 空着，后台看得见队伍就行。
+				if r.Status != string(model.RegConfirmed) {
+					skipped = append(skipped, cupDrawSkip{TeamName: r.TeamID, Reason: "报名还在" + regStatusText(r.Status)})
+					continue
+				}
 				it = &cupDrawItem{TeamID: r.TeamID, At: r.CreatedAt, Source: "reg"}
 				byTeam[r.TeamID] = it
 				order = append(order, r.TeamID)
+				continue
+			}
+			if r.Status != string(model.RegConfirmed) {
+				// 报了名但没占位——审核没过 / 还在候补，先不发房。
+				skipped = append(skipped, cupDrawSkip{TeamName: it.TeamName, Reason: "报名还在" + regStatusText(r.Status)})
+				delete(byTeam, r.TeamID)
 				continue
 			}
 			if r.CreatedAt.Before(it.At) {
@@ -255,7 +286,9 @@ func (s *Service) cupDrawQueue(eventKey string) ([]cupDrawItem, error) {
 
 	out := make([]cupDrawItem, 0, len(order))
 	for _, id := range order {
-		out = append(out, *byTeam[id])
+		if it, ok := byTeam[id]; ok {
+			out = append(out, *it)
+		}
 	}
 	// 报名时刻相同的（同一次导入 / 同一秒）按队名兜一道序——
 	// 不然每次抽签的边界都不一样，运营对不上账。
@@ -265,7 +298,27 @@ func (s *Service) cupDrawQueue(eventKey string) ([]cupDrawItem, error) {
 		}
 		return out[i].At.Before(out[j].At)
 	})
-	return out, nil
+	return out, skipped, nil
+}
+
+// regStatusText 把报名状态翻成给运营看的一句话。
+func regStatusText(status string) string {
+	switch status {
+	case string(model.RegPending):
+		return "待审核"
+	case string(model.RegWaitlist):
+		return "候补"
+	case string(model.RegConfirmed):
+		return "已确认"
+	case "withdrawn":
+		return "已退出"
+	case "disqualified":
+		return "已取消资格"
+	case "":
+		return "空状态"
+	default:
+		return status
+	}
 }
 
 // DrawCupQualifiers 按报名顺序把池子随机分进海选房。
@@ -279,7 +332,7 @@ func (s *Service) DrawCupQualifiers(in CupDrawInput) (*CupDrawResult, error) {
 		seed = time.Now().UnixNano()
 	}
 
-	queue, err := s.cupDrawQueue(eventKey)
+	queue, queueSkipped, err := s.cupDrawQueue(eventKey)
 	if err != nil {
 		return nil, err
 	}
@@ -392,6 +445,10 @@ func (s *Service) DrawCupQualifiers(in CupDrawInput) (*CupDrawResult, error) {
 	}
 
 	result := cupDrawResult(eventKey, track, rooms, places, overflow, rank, in, seed, len(queue), removed)
+	// 没进队列的队也报给运营：审核还没过的那几支得看得见，
+	// 不然「21 支名单单只抽了 17 支」这个数对不上账。
+	result.QueueSkipped = queueSkipped
+	result.QueuedEligible = len(queue) + len(queueSkipped)
 	if in.DryRun {
 		return result, nil
 	}

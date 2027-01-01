@@ -63,6 +63,25 @@ const shots = [
   ["cup-entries", "/admin/cup-entries"],
 ];
 
+// 杯赛积分榜：点「预览」出抽签结果，拍分房面板。
+async function shotDraw() {
+  await page.goto(BASE + "/admin/cup-standings", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.waitForTimeout(5000);
+  const btn = await page.$('button:has-text("预览")');
+  if (!btn) {
+    console.log("cup-draw        没找到预览按钮");
+    return;
+  }
+  await btn.click();
+  await page.waitForTimeout(3500);
+  const panel = await page.$('text=海选分房抽签');
+  if (panel) await panel.scrollIntoViewIfNeeded().catch(() => {});
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${OUT}/cup-draw.png` });
+  const text = (await page.textContent("body")) ?? "";
+  console.log("cup-draw        ", /没进队列/.test(text) ? "有「没进队列」卡" : "无", /预览：/.test(text) ? "有 toast" : "");
+}
+
 for (const [name, path] of shots) {
   try {
     await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 45000 });
@@ -109,6 +128,7 @@ async function shotDetail(name, tabText) {
 try {
   await shotDetail("cup-detail", null);
   await shotDetail("cup-tracks", "阶段轨道");
+  await shotDraw();
 } catch (e) {
   console.log("详情失败：", String(e).slice(0, 160));
 }
