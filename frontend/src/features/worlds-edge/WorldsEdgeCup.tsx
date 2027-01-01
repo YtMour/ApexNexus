@@ -44,6 +44,7 @@ import { Chapter } from "./Chapter";
 import { CupPlayerPanels, CupScheduleCard } from "./CupPanels";
 
 import brandCup from "./assets/brand-cup.webp";
+import coBrand from "./assets/co-brand.webp";
 import coverWide from "./assets/cover-1600.webp";
 import coverMid from "./assets/cover-1100.webp";
 import zdMark from "./assets/zd-mark-blue.webp";
@@ -260,8 +261,8 @@ function Hero({ onCta, ctaLabel }: { onCta: () => void; ctaLabel: string }) {
             挂在 hero 下会被数据条与底部留白拉偏 150px */}
         <div className="hero-in">
         <div className="hero-copy">
-          <p className="eyebrow">
-            世界尽头电竞俱乐部 <b>×</b> Evo 玩家社区
+          <p className="eyebrow eyebrow--mark">
+            <img src={coBrand} alt="世界尽头电竞俱乐部 × Evo 玩家社区" width={640} height={136} />
           </p>
           <div className="titlemark">
             <span className="edition">{cupEdition}</span>
