@@ -1,5 +1,20 @@
 # ApexNexus 更新记录
 
+## v35.35.6 — 波 P145.8：生成器的四个坑 + 抽签两处真 bug（2027-01-01）
+
+线上把第一届整条系列建出来之后逐条对账，26 条子赛事全中带坑；再把抽签在本地栈跑一遍端到端，又抓出两处只有真库才现形的 bug。
+
+- **时区差 8 小时**：`planSeries()` 的 `at()` 是 `new Date(base).setHours(19, 30)` —— 浏览器本地时间。北京开赛的页面在 TZ=UTC 的环境里生成，19:30 本地就成了 19:30Z，也就是**北京次日 03:30** 开赛。母赛事手填走 `toLocalInput()` + `iso()` 反而是对的（11:30Z）。于是母赛事 11:30Z、26 条子赛事 19:30Z，整条系列跟母赛事差 8 小时。改成只从 base 取 UTC 日期、钟点用 UTC 拼：海选复赛 11:30Z（北京 19:30）、分组及以后 11:00Z（北京 19:00）。
+- **26 条全是赛点制**：POST payload 里 `format` 硬写 `match_point`。手册里只有总决赛是 50 分赛点，海选到败者组全是 6 局积分制。`CupSeriesPlan` 加 `format` 与 `map` 两个字段，跟着计划一起生成。
+- **地图一个都没给**：手册的轮换是第 1–2 局世界尽头、3–4 局风暴点、5–6 局电力区。`CUP_MAPS = "worlds-edge,storm-point,edistrict"` 三张一起给，后端按 totalMatches 顺序轮。
+- **母赛事 20 局**：`totalMatches` 被建赛上限连带打回来（池子不录分）。改 6。
+- **归一多认一个词**：波 P119 那批老数据 stage 写「海选轮2」，不含「复赛」——`CupStageKey` 会把整轨吸进海选。加 `轮2` / `轮 2` 两个同义词。
+- **抽签的 slice 指针别名**（本地冒烟抓的）：响应组装里先 `append` 进 `result.Rooms`、再取 `&result.Rooms[len-1]` 存进 `roomIdx` 当指针。Go 的 slice append 会扩容换底层数组，第 5 个房一进去前 4 个指针就指进被丢弃的旧数组——落位写进孤儿内存。表现是 `placed` 报 12、每房 `teams` 全 0，接口 200、日志没声。拆成纯函数 `cupDrawResult()` 存**下标**不存指针，配一例 12 房的回归（反向实证：换回指针版本立刻红「各房 teams 合计 0，落位 120」）。
+- **补抽塞超房**：房里已经 15 支 confirmed，再按容量 20 发 6 支就是 21/20 超卖。`cupDealRooms` 只看房容量、不知道房里已经有谁 —— 喂它之前按已占名额缩容量，缩到 0 的这轮发不进人。
+- **状态章印英文**：杯页三处判的是 `registration_open`，后端从来不返回这个值（真实取值 draft / registering / checkin / ongoing / finished / cancelled）。`statusText` 改成 switch 全枚举 + `statusChip` 统一配色，`checkin` 这个签到时代的旧名译成「等开赛」。
+- **两个工具**：`tools/cup-series-fix.mjs` 把线上 27 条整理到手册口径（幂等，`--only` 单轨、`--dry` 预览；地图只能从详情读——后台列表视图的 `map` 恒为空串，拿列表复核会永远报待改）；`tools/cup-draw-smoke.mjs` 打真 API 的抽签冒烟（建系列 → 预览 → 落库 → 复核 → 轨道状态 → 幂等）。
+- **线上已落**：27 条整理完（startsAt / format / map / status / totalMatches），`registrationClosesAt` 跟着 startsAt 自动走成开赛前 3 小时。
+
 ## v35.35.5 — 波 P146：逐日金翼手动颁发入口（2027-01-01）
 
 PATCH：勋章管理目录只有桂冠/铸星/绿玩/曜金四枚——逐日金翼（赛点制冠军勋章）并行会话那波只做了自动授予，管理面板没有入口；且 laurelResults 在 userID 空时 OR 挂不上赛点制、laurelOverrides 读侧跳过 matchPoint——补录写进库也读不回来。三处一起修。
@@ -8,6 +23,7 @@ PATCH：勋章管理目录只有桂冠/铸星/绿玩/曜金四枚——逐日金
 - **laurel_results.go**：赛点制无条件进 formats OR——AdminLaurels 传 userID 空串时旧写法把赛点制场全漏掉。
 - **前端**：MedalManager 目录加逐日金翼项（sunbird.webp + 规则文案）；LaurelPanel 加 filter/nouns props，桂冠吃积分赛、逐日金翼吃赛点制，同一份 /admin/laurels 分栏。
 - **测试**：集成测试尾补 AdminLaurels matchPoint 断言；⑦/④ 既有零报名断言不碰。
+
 ## v35.35.4 — 波 P145.7：赞助卡改竖向一排 + 实物图（2027-01-01）
 
 - **竖向一排**：四张卡横着摆，1600 屏上每张 330px 宽，品名与徽章挤成两行。改成 `.sponsor-row` —— 左列 168px 放品牌 logo（带一条竖向金线分隔），右列品牌名 + 数量 + 任选一徽章 + 品名 + 一句描述 + 实物图。窄屏 logo 那列转成上下排。
@@ -16,8 +32,6 @@ PATCH：勋章管理目录只有桂冠/铸星/绿玩/曜金四枚——逐日金
 - **描述文案**：每家一句，从海报的规格行抄 —— XS-2 传感器 / 8,000 Hz / 42,000 DPI、玻璃表面 3.3 mm CNC 倒角、12 位 ADC 精调摇杆、9.2 mm 动圈 + 29689 动铁。
 - `cupSponsors` 加 `blurb` 与 `photos[]`，`mark` 多一个 `wallhack`。
 
-
-## v35.35.2
 ## v35.35.4 — 波 P145.7：赛程逐轨解锁 + 海选按报名顺序抽签分房（2027-01-01）
 
 两件事，都是「一届杯赛 27 条 tournament 一股脑摊在队长面前」这一个病：
