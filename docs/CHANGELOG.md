@@ -1,5 +1,17 @@
 # ApexNexus 更新记录
 
+## v35.37.1 — 波 P147.1：hero 撤回单列 + 三块内部斜对称（2027-01-02）
+
+波 P147 那套 12 列网格拆得太碎 —— 横标钉在 hero-in 左上角 [130, 134]，主字标 `grid-column: 3 / span 10` 压到 [502, 116]，报名区掉到 [1137, 900]，三块各跑各的，中间空一大片。
+
+撤回单列。`hero-copy` 撑满 `hero-in`（`.hero-in > .hero-copy` 双类压住后面那条 `@media (min-width: 900px)` 的 `max-inline-size` + `justify-self: end` + `margin-inline-end`），三块在内部斜对称：
+
+- `.hero-brand` `justify-self: start` —— 横标左上 [130, 139]
+- `.titlemark` `justify-self: center` + 820 → 940 —— 主字标居中 [330, 241]
+- `.hero-tail` `justify-self: end` + `margin-inline-start: auto` —— slogan 与两个按钮一起往右 [850, 559]
+
+`hero-tail` 是新包的一层，把 slogan 与 hero-actions 拢在一起整体靠右。
+
 ## v35.37.0 — 波 P147：hero 斜对称布局（2027-01-02）
 
 `hero-copy` 那个单列网格拆成三块各归各格：

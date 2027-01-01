@@ -242,45 +242,40 @@
   position: absolute;
   inset: 0;
   z-index: 7;
-  /* 斜对称三段：品牌横标钉左上、主字标居中、报名区钉右下。
-     12 列网格，两行——上排品牌 + 标题，下排空 + 报名。 */
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-template-rows: auto 1fr;
   align-content: start;
-  justify-items: start;
-  padding-block: clamp(2.2rem, 6vh, 4.4rem) clamp(1.6rem, 5vh, 3.4rem);
+  padding-block-start: clamp(2.4rem, 6.5vh, 4.8rem);
   inline-size: var(--gutter-w);
   margin-inline: auto;
 }
-/* 三块各归各格 */
+/* hero-copy 撑满 hero-in，三块在内部斜对称：
+   横标左上、主字标居中、slogan + 按钮往右挪一点。
+
+   后面那条 @media (min-width: 900px) 的 hero-copy 会塞回
+   max-inline-size + justify-self: end + margin-inline-end —— 同特异性靠源序，
+   所以这里用双类选择器压住它。 */
+.worlds-edge .hero-in > .hero-copy {
+  inline-size: 100%;
+  max-inline-size: none;
+  justify-self: stretch;
+  margin-inline-end: 0;
+  justify-items: stretch;
+  text-align: start;
+}
 .worlds-edge .hero-brand {
-  /* 左上：横标宽 360，压在主字标左边缘的上方 */
-  grid-column: 1 / span 5;
-  grid-row: 1;
   justify-self: start;
-  align-self: start;
 }
-.worlds-edge .hero-title {
-  /* 居中偏右一点——主图冰塔占左半边，字标压在中线偏右才不挤冰塔 */
-  grid-column: 3 / span 10;
-  grid-row: 1;
+.worlds-edge .titlemark {
   justify-self: center;
-  align-self: start;
-  margin-block-start: clamp(3rem, 9vh, 6.6rem);
 }
-.worlds-edge .hero-cta {
-  /* 右下：跟左上的横标对角 */
-  grid-column: 7 / span 6;
-  grid-row: 2;
+.worlds-edge .hero-tail {
+  display: grid;
+  gap: clamp(0.7rem, 1.6vw, 1.2rem);
   justify-self: end;
-  align-self: end;
-  padding-block-end: 0.4rem;
-}
-/* 斜对称之后 slogan 跟着主字标走，居中 */
-.worlds-edge .hero-title .slogan {
-  margin-inline: auto;
-  text-align: center;
+  justify-items: end;
+  inline-size: min(100%, 620px);
+  margin-inline-start: auto;
+  text-align: end;
 }
 /* 窄屏图高不够撑内容，hero-in 回到正常流 */
 @media (max-width: 900px) {
@@ -438,7 +433,8 @@ letter-spacing: 0.06em;
   position: relative;
   /* 580 在 1600 屏上偏小，放到 700；再往上提一点 */
   /* 580 → 700 → 820：1600 屏上一档一档放大 */
-  inline-size: min(100%, 820px);
+  /* 820 → 940：斜对称之后横标让出左上角，字标可以吃满中段 */
+  inline-size: min(100%, 940px);
   margin-block-start: -0.6rem;
   /* 高度兜住源图的 1600:495。img 的 block-size: auto 要等图片解码，
      窄屏 hero-copy 那几行被压到 35px 时 img 照样溢出 67px，
