@@ -246,7 +246,7 @@
   /* 内容压到天空那一段——垂直居中时标题落在画面中段，
      把冰塔与村落都压住了 */
   align-content: start;
-  padding-block-start: clamp(3rem, 9vh, 6.4rem);
+  padding-block-start: clamp(2.6rem, 7vh, 5.2rem);
   inline-size: var(--gutter-w);
   margin-inline: auto;
   padding-inline: clamp(1.1rem, 4vw, 3.4rem);
@@ -348,10 +348,10 @@ letter-spacing: 0.06em;
 @media (min-width: 900px) {
   .worlds-edge .hero-copy {
     justify-self: end;
-    max-inline-size: clamp(420px, 32vw, 700px);
+    max-inline-size: clamp(420px, 34vw, 760px);
     /* 贴死右边缘时主字标离画面中心太远——往回收一段。
        1600 屏收 7vw 就是 112px，2560 屏封顶 120px 不再跟着长。 */
-    margin-inline-end: clamp(2rem, 13vw, 13rem);
+    margin-inline-end: clamp(2rem, 14vw, 14rem);
   }
 }
 .worlds-edge .hero-copy {
@@ -383,7 +383,9 @@ letter-spacing: 0.06em;
 }
 .worlds-edge .titlemark {
   position: relative;
-  inline-size: min(100%, 580px);
+  /* 580 在 1600 屏上偏小，放到 700；再往上提一点 */
+  inline-size: min(100%, 700px);
+  margin-block-start: -0.6rem;
   /* 高度兜住源图的 1600:495。img 的 block-size: auto 要等图片解码，
      窄屏 hero-copy 那几行被压到 35px 时 img 照样溢出 67px，
      正好压住下面那行 slogan。 */
@@ -399,19 +401,21 @@ letter-spacing: 0.06em;
 }
 .worlds-edge .edition {
   position: absolute;
-  inset: -0.55em auto auto -0.5em;
+  /* 原来斜压在字标左上角，跟蓝色描边糊在一起。缩一档挪到右下角，
+     字标那几颗星反而空出来了 */
+  inset: auto -0.3em -1.5em auto;
   display: grid;
   place-items: center;
-  padding: 0.28em 0.72em;
-  rotate: -8deg;
+  padding: 0.22em 0.6em;
+  rotate: -6deg;
   border: 1px solid var(--gold-hi);
   border-radius: 6px;
   background: linear-gradient(160deg, var(--flame), #e0621a);
   box-shadow: 0 6px 18px -6px #ff8f3a99;
   color: #fff6e8;
   font: var(--display);
-  font-size: clamp(0.8rem, 0.7rem + 0.5vw, 1.35rem);
-  letter-spacing: 0.1em;
+  font-size: clamp(0.62rem, 0.5rem + 0.34vw, 0.92rem);
+  letter-spacing: 0.08em;
   white-space: nowrap;
 }
 .worlds-edge .slogan {
@@ -1531,9 +1535,15 @@ letter-spacing: 0.06em;
   max-block-size: 46%;
   object-fit: contain;
 }
-/* Pulsar 官方标是黑字，深蓝底上反相成白；致动本身是白标、EPZ 是绿字，不动 */
+/* Pulsar 官方标是黑字，深蓝底上反相成白；致动换成蓝色版本原图、EPZ 绿字 */
 .worlds-edge .sponsor-media .sponsor-logo--mono {
   filter: brightness(0) invert(1);
+}
+/* 致动 ZD 换成蓝标原图（ZDlogo/致动logo.png 裁掉透明边转 webp）。
+   蓝在深蓝底上偏沉，加一道亮蓝 drop-shadow 托一下，别用 filter 提亮——
+   那会把整个图连透明边一起提。 */
+.worlds-edge .sponsor-media img[alt="致动 ZD"] {
+  filter: drop-shadow(0 0 14px #2f6fe0a8);
 }
 .worlds-edge .sponsor-wordmark {
   color: var(--paper);

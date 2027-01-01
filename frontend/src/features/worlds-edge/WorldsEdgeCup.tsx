@@ -46,8 +46,7 @@ import { CupPlayerPanels, CupScheduleCard } from "./CupPanels";
 import brandCup from "./assets/brand-cup.webp";
 import coverWide from "./assets/cover-1600.webp";
 import coverMid from "./assets/cover-1100.webp";
-import cupImg from "./assets/cup.webp";
-import zdMark from "./assets/zd-mark.webp";
+import zdMark from "./assets/zd-mark-blue.webp";
 import sponsorEpz from "./assets/sponsor-epz.webp";
 import sponsorPulsar from "./assets/sponsor-pulsar.webp";
 import sponsorPulsarMark from "./assets/sponsor-pulsar-mark.webp";
@@ -252,11 +251,6 @@ function Hero({ onCta, ctaLabel }: { onCta: () => void; ctaLabel: string }) {
             <img src={brandCup} alt={`${cupEdition}${cupTitle}`} width={1600} height={495} />
           </div>
           <p className="slogan">{cupSlogan}</p>
-          <p className="hero-voice">
-            <span className="voice-badge" aria-hidden />
-            <span>赛事语音</span>
-            <b>{cupVoice.id}</b>
-          </p>
           <div className="hero-actions">
             <button type="button" className="btn gold" id="participate" onClick={onCta}>
               <Flag aria-hidden />
@@ -312,37 +306,6 @@ function Prize() {
   return (
     <Chapter id="prize" no="01" title="奖金与奖品" sub="现金奖池 3,150 元 · 前十均有奖金">
       {/* 金杯在左，奖台板在右——奖台跟标题分开摆会跟「前十均有奖金」讲重复的话 */}
-      <div className="paper paper--gold prize-head">
-        <img src={cupImg} alt="" width={1280} height={640} loading="lazy" />
-        <div className="prize-board">
-          <p className="prize-headline">
-            现金奖池 <strong>3,150 元</strong>
-            <span>前十名均有奖金</span>
-          </p>
-          <div className="podium">
-            {cupPrizes.map((p) => (
-              <article className={`tier tier--${p.tier}`} key={p.place}>
-                <span className="tier-place">{p.place}</span>
-                <strong>
-                  {p.amount}
-                  <i>{p.unit}</i>
-                </strong>
-                <span className="tier-note">{p.note}</span>
-                <span className="tier-step" aria-hidden />
-              </article>
-            ))}
-          </div>
-          <ul className="prize-tail">
-            {cupPrizeTail.map((p) => (
-              <li key={p.place}>
-                <b>{p.place}</b>
-                <strong>{p.amount}</strong>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
       <div className="paper">
         <h3>实物奖品</h3>
         <p className="cup-sub">四家金主，实物奖品共 12 件。</p>
@@ -376,6 +339,36 @@ function Prize() {
               </h4>
             </article>
           ))}
+        </div>
+      </div>
+
+      <div className="paper paper--gold prize-head">
+        <div className="prize-board">
+          <p className="prize-headline">
+            现金奖池 <strong>3,150 元</strong>
+            <span>前十名均有奖金</span>
+          </p>
+          <div className="podium">
+            {cupPrizes.map((p) => (
+              <article className={`tier tier--${p.tier}`} key={p.place}>
+                <span className="tier-place">{p.place}</span>
+                <strong>
+                  {p.amount}
+                  <i>{p.unit}</i>
+                </strong>
+                <span className="tier-note">{p.note}</span>
+                <span className="tier-step" aria-hidden />
+              </article>
+            ))}
+          </div>
+          <ul className="prize-tail">
+            {cupPrizeTail.map((p) => (
+              <li key={p.place}>
+                <b>{p.place}</b>
+                <strong>{p.amount}</strong>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
 

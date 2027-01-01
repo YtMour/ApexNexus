@@ -423,11 +423,19 @@ type CupPatch = Partial<
   >
 >;
 
-/** mock 与旧数据可能没有 startsAt，直接 toLocaleDateString 会印 Invalid Date。 */
+/**
+ * 赛事日期按 **UTC 的日历日**显示。
+ *
+ * startsAt 存的是 UTC 19:00（北京次日 03:00），用 toLocaleDateString 会跟着
+ * 浏览器时区跑到第二天 —— 1 月 17 日的总决赛在 1600 屏上印成 1/18。
+ * 运营看的是排期表，排期表按 UTC 记。
+ */
 function day(value: string | null | undefined) {
   if (!value) return "—";
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString("zh-CN");
+  if (Number.isNaN(d.getTime())) return "—";
+  const [, month, date] = d.toISOString().split("T");
+  return `${Number(month)}/${Number(date)}`;
 }
 
 function yuan(n: number) {
@@ -496,6 +504,10 @@ export default function CupSeasons() {
         (prev ?? []).map((t) => (t.id === row.id ? { ...t, ...row } : t)),
       );
       void queryClient.invalidateQueries({ queryKey: qk.tournament(row.id) });
+    },
+    /* 行内 Select 与详情面板的保存共用这条，没 toast 就等于点了没反应 */
+    onError: (error) => {
+      toast.error("保存失败：" + ((error as Error).message || String(error)));
     },
   });
 

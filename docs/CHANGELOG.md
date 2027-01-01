@@ -1,5 +1,18 @@
 # ApexNexus 更新记录
 
+## v35.35.3 — 波 P145.6：赞助商置顶、导航蓝标、后台日期与时区（2027-01-01）
+
+- **赞助商挪到奖金上面**：`Prize` 里「实物奖品」那块整块搬到 `prize-head` 之前。奖台跟标题分开摆会跟「前十均有奖金」讲重复的话，赞助商在前更顺。
+- **导航栏字标换蓝标**：`AppShell` 的 `CupLink` 从 `logo-cup.webp`（黄「杯」）换回 `brand-cup.webp`（全蓝白 SJ Cup）。
+- **「第一届」缩一档挪右下角**：原来斜压在字标左上角，跟蓝色描边糊在一起。`inset` 改成 `auto -0.3em -1.5em auto`、字号 `clamp(0.62rem, …, 0.92rem)`、旋转 -6°。
+- **主字标放大**：`titlemark` 580 → 700，`hero-copy` 上限 700 → 760；内容再往左往上一点（`margin-inline-end` 11rem → 14rem、`padding-block-start` 9vh → 7vh）。
+- **删 hero 的赛事语音徽章**：crew 那行的语音保留。
+- **删金杯图**：`prize-head` 只剩 `prize-board`，`cup.webp` 与 import 一起走。
+- **致动换蓝标**：`ZDlogo/致动logo.png` 894×612 RGBA，裁掉透明边转 620 宽 webp（17 KB）。蓝在深蓝底上偏沉，加一道 `drop-shadow(0 0 14px #2f6fe0a8)` 托一下 —— 不用 `filter: brightness()`，那会把整个图连透明边一起提。
+- **后台日期按 UTC 日历日**：`startsAt` 存的是 UTC 19:00（北京次日 03:00），`toLocaleDateString` 跟着浏览器时区跑到第二天 —— 1 月 17 日的总决赛印成 1/18。运营看的是排期表，排期表按 UTC 记。改成 `toISOString().split("T")` 取月日。
+- **保存没有反馈**：行内状态 Select 与详情面板的保存共用 `patch` mutation，没 `onError` 也没 toast，点了等于没反应。补上。
+- **五个 400 的 payload 坑**（上一版已经修，这里记全）：`startsAt` 不带时区 / `teamSize: 4` / `maxTeams: 320` / `totalMatches: 25` / `landingMode` 与 `landingOrder` 是枚举且 `DEFAULT_LANDING` 是嵌套对象。
+
 ## v35.35.2 — 波 P145.5.2：系列赛事的五个枚举坑（2027-01-01）
 
 用测试账号在线上把第一届整条系列建出来，一路撞过去五个 400，全是 payload 的形状问题：

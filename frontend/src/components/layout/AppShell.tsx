@@ -27,7 +27,7 @@ import { toast } from "sonner";
 
 import { LiveDot } from "@/components/hud";
 import { cupPath, cupTitle } from "@/features/worlds-edge/event";
-import cupLogo from "@/features/worlds-edge/assets/logo-cup.webp";
+import cupLogo from "@/features/worlds-edge/assets/brand-cup.webp";
 import { AnnouncementPopup } from "@/components/layout/AnnouncementPopup";
 import { InvitePopup } from "@/components/layout/InvitePopup";
 import { Button } from "@/components/ui/button";
