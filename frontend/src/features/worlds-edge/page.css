@@ -263,10 +263,11 @@
   text-align: start;
 }
 .worlds-edge .hero-brand {
-  /* 红框位置再往左一档：29% → 26%，中心 519 → 478 */
+  /* 26% 那档在 1600 屏上只挪了 41px，看着像没动。
+     20% + translate -70px，中心 478 → 328，一次挪够 150。 */
   justify-self: start;
-  margin-inline-start: 26%;
-  translate: -50% 0;
+  margin-inline-start: 20%;
+  translate: calc(-50% - 70px) 0;
 }
 .worlds-edge .titlemark {
   /* e-hero 那版的位置：hero-copy 撑满 1340，居中落在中心 800 */
@@ -275,12 +276,12 @@
 .worlds-edge .hero-tail {
   display: grid;
   gap: clamp(0.7rem, 1.6vw, 1.2rem);
-  /* 红框位置再往左一档：72% → 69%，中心 1095 → 1054 */
+  /* 同上，63% + translate -70px，中心 1055 → 905 */
   justify-self: start;
   justify-items: end;
   inline-size: min(100%, 460px);
-  margin-inline-start: 69%;
-  translate: -50% 0;
+  margin-inline-start: 63%;
+  translate: calc(-50% - 70px) 0;
   text-align: end;
 }
 /* 窄屏图高不够撑内容，hero-in 回到正常流 */

@@ -2,10 +2,10 @@
 
 ## v35.37.2 — 波 P147.2：hero 三块落位 + 横条 logo 吃满列宽（2027-01-02）
 
-hero 三块：
+hero 三块（26% 那档在 1600 屏上只挪了 41px，看着像没动）：
 
-- **组合 logo** —— `margin-inline-start: 26%` + `translate: -50% 0`，中心 x≈478。29% 那版再往左一档。
-- **slogan + 按钮** —— `margin-inline-start: 69%` + `translate: -50% 0` + 块宽 460，中心 x≈1055。
+- **组合 logo** —— `margin-inline-start: 20%` + `translate: calc(-50% - 70px) 0`，中心 478 → **328**，一次挪够 150。
+- **slogan + 按钮** —— `63%` + 同一条 translate，中心 1055 → **904**。
 - **主字标** `justify-self: center` 中心 800 不动。
 
 赞助行横条 logo：
