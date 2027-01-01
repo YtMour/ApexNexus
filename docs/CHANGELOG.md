@@ -1,10 +1,12 @@
 # ApexNexus 更新记录
 
-## v35.37.2 — 波 P147.2：hero 主字标回到 65% 线（2027-01-02）
+## v35.37.2 — 波 P147.2：e-hero 那版 + 组合 logo 收到 65% 线（2027-01-02）
 
-波 P147.1 撤回单列之后 `titlemark` 走 `justify-self: center` 落在 hero-copy 的 50%（中心 800），但 hero-copy 是撑满 1340 的，50% 在画面上偏左压到冰塔。
+回到 e-hero 那版的三块位置，只动左上那枚组合 logo：
 
-`justify-self: start` + `margin-inline-start: 65%` + `translate: -50% 0` —— 中心落在 **1001**，画面中线偏右 201。`hero-tail` 同一条 65% 线，slogan 与按钮对齐字标中心不贴死右边缘（中心也是 1001）。
+- `.titlemark` 回 `justify-self: center` —— 中心 800，e-hero 的原位
+- `.hero-tail` 回 `justify-self: end` —— slogan 与按钮整体靠右，中心 1160
+- `.hero-brand` 从贴左边缘（中心 310）收到 65% 线 —— `margin-inline-start: 65%` + `translate: -50% 0`，中心 1001，跟主字标错开不压冰塔顶
 
 ## v35.37.1 — 波 P147.1：hero 撤回单列 + 三块内部斜对称（2027-01-02）
 

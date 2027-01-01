@@ -263,26 +263,24 @@
   text-align: start;
 }
 .worlds-edge .hero-brand {
-  justify-self: start;
-}
-.worlds-edge .titlemark {
-  /* 65% 不是居中——hero-copy 撑满 1340，justify-self: center 落在 50%，
-     主字标偏左压到冰塔上。65% 让它落在画面中线偏右一点，
-     左边留出冰塔、右边留出火山。 */
+  /* 从贴左边缘收到 65% 线：跟主字标错开，不压在冰塔顶上 */
   justify-self: start;
   margin-inline-start: 65%;
   translate: -50% 0;
+}
+.worlds-edge .titlemark {
+  /* e-hero 那版的位置：hero-copy 撑满 1340，居中落在中心 800 */
+  justify-self: center;
 }
 .worlds-edge .hero-tail {
   display: grid;
   gap: clamp(0.7rem, 1.6vw, 1.2rem);
-  /* 跟主字标同一条 65% 线——slogan 与按钮对齐字标中心，不贴死右边缘 */
-  justify-self: start;
-  justify-items: center;
+  /* e-hero 那版：slogan 与按钮整体靠右 */
+  justify-self: end;
+  justify-items: end;
   inline-size: min(100%, 620px);
-  margin-inline-start: 65%;
-  translate: -50% 0;
-  text-align: center;
+  margin-inline-start: auto;
+  text-align: end;
 }
 /* 窄屏图高不够撑内容，hero-in 回到正常流 */
 @media (max-width: 900px) {
