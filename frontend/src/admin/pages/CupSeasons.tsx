@@ -497,6 +497,21 @@ const TRACK_DEFAULTS: Record<string, { days: number; rooms: number; note: string
 
 const TRACK_STATE_LABEL: Record<string, string> = { open: "已开放", locked: "未开放", done: "已结束" };
 
+/**
+ * 六条可生成的轨道的元信息——后端只回**有场次**的轨道，没生成过的轨不出现。
+ * 运营面板要能看见全部七轨（空的也画出来，点一下就能生成），
+ * 所以拿这张表把缺的补上。order 跟后端 cupStageOrder 对齐。
+ */
+const TRACK_META: Record<string, { label: string; note: string; order: number }> = {
+  pool: { label: "海选报名", note: "报名池（母赛事）——队报进来，按报名顺序抽签分房", order: 0 },
+  qual: { label: "海选初赛", note: "分几天 × 每天几房，每房前几名直晋", order: 1 },
+  rep: { label: "海选复赛", note: "保送 + 总榜外卡合成名单分房，每房取前 10", order: 2 },
+  group: { label: "胜败分组", note: "A / B 两组，前 10 名进胜者组", order: 3 },
+  winners: { label: "胜者组", note: "组内前 10 名汇一场，直进总决赛", order: 4 },
+  losers: { label: "败者组", note: "两轮双败，逐轮捞回决赛席位", order: 5 },
+  final: { label: "总决赛", note: "20 队从零起分，先到赛点即夺冠", order: 6 },
+};
+
 const UNLOCK_OPTIONS = [
   { value: "auto", label: "自动（开赛前 72 小时）" },
   { value: "pool", label: "放到 海选报名" },
@@ -2027,7 +2042,17 @@ function CupTracksPanel({ eventKey, onRefresh }: { eventKey: string; onRefresh: 
     onError: (e) => toast.error("抽签失败：" + ((e as Error).message || String(e))),
   });
 
-  const stages = stagesQ.data?.stages ?? [];
+  /** 七轨补齐：后端只回有场次的轨，空的补上让运营点得到。 */
+  const stages = useMemo(() => {
+    const rows = stagesQ.data?.stages ?? [];
+    const have = new Set(rows.map((s) => s.key));
+    const filled: CupTrack[] = [...rows];
+    for (const [key, meta] of Object.entries(TRACK_META)) {
+      if (have.has(key)) continue;
+      filled.push({ key, label: meta.label, note: meta.note, order: meta.order, state: "locked", teams: 0, firstAt: "", lastAt: "", rows: [] });
+    }
+    return filled.sort((a, b) => a.order - b.order);
+  }, [stagesQ.data]);
 
   return (
     <div className="space-y-4 px-4 py-4">
@@ -2078,7 +2103,7 @@ function CupTracksPanel({ eventKey, onRefresh }: { eventKey: string; onRefresh: 
               </span>
             </span>
             <span className="mt-0.5 block font-mono text-[11px] tabular-nums text-muted">
-              {s.rows.length} 场 · {day(s.firstAt)} → {day(s.lastAt)} · 名额合计 {s.teams}
+              {s.rows.length} 场{s.rows.length ? ` · ${day(s.firstAt)} → ${day(s.lastAt)} · 名额合计 ${s.teams}` : " · 还没生成"}
             </span>
             <span className="mt-1 block text-[11px] leading-relaxed text-muted">{s.note}</span>
           </button>

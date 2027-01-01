@@ -371,9 +371,7 @@ function Prize() {
             ))}
           </ul>
         </div>
-      </div>
-
-      <div className="paper">
+        {/* 奖品领取与赛事 MVP 原来单独占一张纸卡，横过来放到现金奖池右边 */}
         <dl className="prize-notes">
           {cupPrizeNotes.map((n) => (
             <div key={n.label}>
@@ -383,6 +381,7 @@ function Prize() {
           ))}
         </dl>
       </div>
+
     </Chapter>
   );
 }

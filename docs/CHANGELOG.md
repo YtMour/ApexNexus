@@ -1,5 +1,11 @@
 # ApexNexus 更新记录
 
+## v35.36.2 — 波 P146.2：奖品领取与赛事 MVP 挪到现金奖池右边（2027-01-01）
+
+原来那两条各占一张纸卡、压在赞助商下面整宽一行。现在 `.prize-head` 改两列 `minmax(0, 1fr) minmax(240px, 340px)`，奖台在左、说明在右，同一张纸卡。窄屏回单列。
+
+`.prize-notes` 的两格加 `align-self: start` —— 两列等高时第二格被 stretch 拉满，`background: var(--line-soft)` 的底色从缝里露出来，看着像多了一条空行。
+
 ## v35.36.0 — 波 P146.1：参赛须知右卡填满 + hero 字标加大（2027-01-01）
 
 - **右卡底部一大片留白**：`.chapter--split > .chapter-body > .paper` 只有 `flex: 1`，纸卡本身撑满了 630，但里面的 `rulebook` 是普通流、`cup-note` 靠 `margin-block-start: auto` 钉底 —— 中间 135px 空着。纸卡改 flex 列，`rulebook` 加 `margin-block-start: auto` + `grid-auto-rows: 1fr` + `align-content: stretch`，六条行均分吃掉剩余高度，`li` 内容垂直居中。ul 从 431 涨到 524。
