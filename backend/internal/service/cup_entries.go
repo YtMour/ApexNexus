@@ -724,6 +724,9 @@ type CupMeView struct {
 	EntryTournament *model.Tournament `json:"entryTournament"`
 	// PoolRegistered 是我这支队已经报进池子了（母赛事有报名）。
 	PoolRegistered bool `json:"poolRegistered"`
+	// PoolRegistration 是我这支队在母赛事（报名池）的报名行：
+	// status 是名额口径、reviewStatus 是审核口径（波 P146）。
+	PoolRegistration *model.Registration `json:"poolRegistration"`
 	// MyDrawRoom 是我这支队的海选房（stage 文案），空 = 还没抽。
 	MyDrawRoom string `json:"myDrawRoom"`
 	// MyDrawnAt 是分房时刻。
@@ -745,8 +748,10 @@ type CupMemberView struct {
 func (s *Service) CupMe(user *model.User) (*CupMeView, error) {
 	// 两个 slice 在这里就落成空值：早退路径（没队）也保证序列化成 [] 不是 null——
 	// 前端 CupPanels 直接 .length，null 就是 RENDER/ERROR 那一屏。
+	// 波 P146：当前届从设置读，不再钉死 CupEventKey 常量——第二届时改设置就行。
+	eventKey := s.CupActiveEventKey()
 	view := &CupMeView{
-		EventKey:          CupEventKey,
+		EventKey:          eventKey,
 		Registrations:     []model.Registration{},
 		SeriesTournaments: []model.Tournament{},
 		SeriesStages:      []CupSeriesStage{},
@@ -777,7 +782,7 @@ func (s *Service) CupMe(user *model.User) (*CupMeView, error) {
 		// Order("name") 是字母序，杯赛队中文名排在后面就选错了。
 		pick := myTeams[0]
 		var entryTeams []string
-		s.DB.Model(&model.CupEntry{}).Where("event_key = ? AND built_team_id IN ?", CupEventKey, teamIDs).
+		s.DB.Model(&model.CupEntry{}).Where("event_key = ? AND built_team_id IN ?", eventKey, teamIDs).
 			Distinct().Pluck("built_team_id", &entryTeams)
 		entrySet := map[string]bool{}
 		for _, id := range entryTeams {
@@ -865,7 +870,7 @@ func (s *Service) CupMe(user *model.User) (*CupMeView, error) {
 	view.Registrations = regs
 
 	var ts []model.Tournament
-	if err := s.DB.Where("series = ?", CupEventKey).
+	if err := s.DB.Where("series = ?", eventKey).
 		Order("starts_at ASC").Limit(80).Find(&ts).Error; err != nil {
 		return nil, err
 	}
@@ -873,7 +878,7 @@ func (s *Service) CupMe(user *model.User) (*CupMeView, error) {
 
 	// 波 P145.7：归轨 + 算解锁态。杯页赛程安排吃 seriesStages，
 	// seriesTournaments 留着给老前端与后台。
-	stagesView, err := s.CupSeriesStageView(CupEventKey)
+	stagesView, err := s.CupSeriesStageView(eventKey)
 	if err != nil {
 		return nil, err
 	}
@@ -884,19 +889,22 @@ func (s *Service) CupMe(user *model.User) (*CupMeView, error) {
 	}
 
 	// 波 P145.7：我这支队报没报进池子、抽到哪个房。
+	// 波 P146：顺带把**报名行**本身带出去——杯页那个唯一的报名按钮要按
+	// reviewStatus 决定显示「报名 / 审核中 / 已入池」，前端不必再去
+	// registrations 里翻（那份只有 30 条上限）。
 	if len(teamIDs) > 0 {
 		if view.EntryTournament != nil {
-			var n int64
-			if err := s.DB.Model(&model.Registration{}).
-				Where("tournament_id = ? AND team_id IN ?", view.EntryTournament.ID, teamIDs).
-				Count(&n).Error; err != nil {
-				return nil, err
+			var reg model.Registration
+			err := s.DB.Where("tournament_id = ? AND team_id IN ?", view.EntryTournament.ID, teamIDs).
+				Order("created_at ASC").First(&reg).Error
+			if err == nil {
+				view.PoolRegistered = true
+				view.PoolRegistration = &reg
 			}
-			view.PoolRegistered = n > 0
 		}
 		var e model.CupEntry
 		if err := s.DB.Where("event_key = ? AND built_team_id IN ? AND draw_room <> ''",
-			CupEventKey, teamIDs).Order("drawn_at DESC").First(&e).Error; err == nil {
+			eventKey, teamIDs).Order("drawn_at DESC").First(&e).Error; err == nil {
 			view.MyDrawRoom = e.DrawRoom
 			view.MyDrawnAt = e.DrawnAt
 		}

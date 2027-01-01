@@ -109,7 +109,7 @@ type cupAgg struct {
 func (s *Service) CupSeriesStandings(eventKey string) (*CupSeriesStandingsView, error) {
 	eventKey = strings.TrimSpace(eventKey)
 	if eventKey == "" {
-		eventKey = CupEventKey
+		eventKey = s.CupActiveEventKey()
 	}
 
 	var ts []model.Tournament

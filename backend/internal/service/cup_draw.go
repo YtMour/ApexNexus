@@ -107,14 +107,28 @@ func cupDealRooms(items []cupDrawItem, rooms []cupDrawRoom, rnd *rand.Rand) ([]c
 		if rnd != nil {
 			rnd.Shuffle(len(block), func(i, j int) { block[i], block[j] = block[j], block[i] })
 		}
-		k := 0
+		// 天内发牌：**剩容量最多的房优先**，不是顺着房挨个填满。
+		// 顺着填的后果是 21 队进来变成 20 / 1 / 0 / 0——A 房塞满、后面全空；
+		// 抢最多的那间就是 6 / 5 / 5 / 5。哪支队落哪间仍然由上面的洗牌决定。
+		remaining := make(map[int]int, len(idxs))
 		for _, i := range idxs {
-			room := rooms[i]
-			for j := 0; j < room.Capacity && k < len(block); j++ {
-				it := block[k]
-				k++
-				places = append(places, cupDrawPlace{Room: room, Item: it, Queue: 0})
+			remaining[i] = rooms[i].Capacity
+		}
+		for _, it := range block {
+			best := -1
+			for _, i := range idxs {
+				if remaining[i] <= 0 {
+					continue
+				}
+				if best < 0 || remaining[i] > remaining[best] {
+					best = i
+				}
 			}
+			if best < 0 {
+				break
+			}
+			remaining[best]--
+			places = append(places, cupDrawPlace{Room: rooms[best], Item: it, Queue: 0})
 		}
 	}
 	// 队列尾巴没发完的就是超员——报得比池子多，落 overflow 等外卡。
@@ -133,6 +147,10 @@ type CupDrawInput struct {
 	Reset bool `json:"reset"`
 	// Seed 固定随机源，复现同一份分房结果用（运营对账）。
 	Seed int64 `json:"seed"`
+	// Track 是抽哪一轨的房（波 P146）：缺省 qual（海选）。复赛以后同样按
+	// 报名顺序 + 随机分房，只是队列换成晋级名单——cupDealRooms 只认
+	// 「一批可填的场次」，不关心那些场叫什么。
+	Track string `json:"track"`
 }
 
 // CupDrawRoomResult 是一个房抽完的样子。
@@ -157,9 +175,11 @@ type cupDrawTeam struct {
 // CupDrawResult 是抽签结果。
 type CupDrawResult struct {
 	EventKey string `json:"eventKey"`
-	DryRun   bool   `json:"dryRun"`
-	Reset    bool   `json:"reset"`
-	Seed     int64  `json:"seed"`
+	// Track 是抽的那一轨（波 P146）。
+	Track  string `json:"track"`
+	DryRun bool   `json:"dryRun"`
+	Reset  bool   `json:"reset"`
+	Seed   int64  `json:"seed"`
 	// Queued 是入队总数，Placed 是落进房的，Overflow 是超员没位置等的。
 	Queued   int                 `json:"queued"`
 	Placed   int                 `json:"placed"`
@@ -210,8 +230,9 @@ func (s *Service) cupDrawQueue(eventKey string) ([]cupDrawItem, error) {
 		var rows []row
 		if err := s.DB.Model(&model.Registration{}).
 			Select("team_id, min(created_at) as created_at").
-			Where("tournament_id IN ? AND status IN ?", poolIDs,
-				[]model.RegistrationStatus{model.RegConfirmed, model.RegPending}).
+			// 只算 confirmed：母赛事开了审核闸之后 pending 是「待审」，
+			// 审过才占位、才该进抽签队列（波 P146 复用赛事战队管理的审核）。
+			Where("tournament_id IN ? AND status = ?", poolIDs, model.RegConfirmed).
 			Group("team_id").Scan(&rows).Error; err != nil {
 			return nil, ErrFromDB(err, "读取报名时间失败")
 		}
@@ -251,7 +272,7 @@ func (s *Service) cupDrawQueue(eventKey string) ([]cupDrawItem, error) {
 func (s *Service) DrawCupQualifiers(in CupDrawInput) (*CupDrawResult, error) {
 	eventKey := strings.TrimSpace(in.EventKey)
 	if eventKey == "" {
-		eventKey = CupEventKey
+		eventKey = s.CupActiveEventKey()
 	}
 	seed := in.Seed
 	if seed == 0 {
@@ -262,19 +283,26 @@ func (s *Service) DrawCupQualifiers(in CupDrawInput) (*CupDrawResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	track := strings.TrimSpace(in.Track)
+	if track == "" {
+		track = CupStageQual
+	}
+	if cupStageIndexOf(track) < 0 || track == CupStagePool {
+		return nil, BadRequest("抽哪一轨的房？取值 qual / rep / group / winners / losers / final")
+	}
 	stages, err := s.CupSeriesStageView(eventKey)
 	if err != nil {
 		return nil, err
 	}
 	var qual *CupSeriesStage
 	for i := range stages.Stages {
-		if stages.Stages[i].Key == CupStageQual {
+		if stages.Stages[i].Key == track {
 			qual = &stages.Stages[i]
 			break
 		}
 	}
 	if qual == nil || len(qual.Rows) == 0 {
-		return nil, BadRequest("这条系列还没有海选赛——先在杯赛管理里生成系列赛事")
+		return nil, BadRequest("这一轨还没有场次——先在杯赛管理的阶段轨道面板里生成")
 	}
 	rooms := make([]cupDrawRoom, 0, len(qual.Rows))
 	for _, t := range qual.Rows {
@@ -363,7 +391,7 @@ func (s *Service) DrawCupQualifiers(in CupDrawInput) (*CupDrawResult, error) {
 		rank[it.TeamID] = i + 1
 	}
 
-	result := cupDrawResult(eventKey, rooms, places, overflow, rank, in, seed, len(queue), removed)
+	result := cupDrawResult(eventKey, track, rooms, places, overflow, rank, in, seed, len(queue), removed)
 	if in.DryRun {
 		return result, nil
 	}
@@ -413,6 +441,7 @@ func (s *Service) DrawCupQualifiers(in CupDrawInput) (*CupDrawResult, error) {
 // 现在存**下标**不存指针：append 换数组也不影响。
 func cupDrawResult(
 	eventKey string,
+	track string,
 	rooms []cupDrawRoom,
 	places []cupDrawPlace,
 	overflow []cupDrawItem,
@@ -423,7 +452,7 @@ func cupDrawResult(
 	removed int64,
 ) *CupDrawResult {
 	result := &CupDrawResult{
-		EventKey: eventKey, DryRun: in.DryRun, Reset: in.Reset, Seed: seed,
+		EventKey: eventKey, Track: track, DryRun: in.DryRun, Reset: in.Reset, Seed: seed,
 		Queued: queued, Placed: len(places), Overflow: []cupDrawTeam{},
 		Rooms: []CupDrawRoomResult{}, Removed: removed,
 	}

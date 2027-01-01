@@ -299,7 +299,7 @@ func (s *Service) SetCupStageUnlock(unlock string) (string, error) {
 func (s *Service) CupSeriesStageView(eventKey string) (*CupStagesView, error) {
 	eventKey = strings.TrimSpace(eventKey)
 	if eventKey == "" {
-		eventKey = CupEventKey
+		eventKey = s.CupActiveEventKey()
 	}
 	var ts []model.Tournament
 	if err := s.DB.Where("series = ?", eventKey).Order("starts_at ASC").Find(&ts).Error; err != nil {

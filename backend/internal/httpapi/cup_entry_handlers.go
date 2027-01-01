@@ -217,6 +217,62 @@ func (h *cupEntryHandler) draw(c *gin.Context) {
 	respondOK(c, http.StatusOK, res)
 }
 
+// cupStageGenerate 是「生成一轨」（波 P146）：报名池先建，海选几房几房点出来，
+// 打完再点复赛——一轨一轨长，不再一次铺 27 条。
+func (h *cupEntryHandler) cupStageGenerate(c *gin.Context) {
+	var in service.CupStageGenerateInput
+	if c.Request.ContentLength > 0 {
+		if err := c.ShouldBindJSON(&in); err != nil {
+			respondError(c, service.BadRequest("参数格式不对"))
+			return
+		}
+	}
+	if in.EventKey == "" {
+		in.EventKey = c.Query("eventKey")
+	}
+	if in.Track == "" {
+		in.Track = c.Query("track")
+	}
+	user := currentUser(c)
+	adminID := ""
+	if user != nil {
+		adminID = user.ID
+	}
+	res, err := h.svc.CupStageGenerate(adminID, in)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, res)
+}
+
+// cupSeries 是「有哪几届」（波 P146）：tournaments.series 去重 + 各轨场次数。
+func (h *cupEntryHandler) cupSeries(c *gin.Context) {
+	items, err := h.svc.CupSeriesList()
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, gin.H{"items": items, "current": h.svc.CupActiveEventKey()})
+}
+
+// cupEvent 是切当前届：{eventKey}。
+func (h *cupEntryHandler) cupEvent(c *gin.Context) {
+	var in struct {
+		EventKey string `json:"eventKey"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		respondError(c, service.BadRequest("参数格式不对"))
+		return
+	}
+	key, err := h.svc.SetCupActiveEventKey(in.EventKey)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, gin.H{"eventKey": key})
+}
+
 // cupStages 是阶段轨道视图（波 P145.7）：后台预览杯页会展开到哪一轨。
 func (h *cupEntryHandler) cupStages(c *gin.Context) {
 	view, err := h.svc.CupSeriesStageView(c.Query("eventKey"))

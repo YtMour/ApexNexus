@@ -340,6 +340,10 @@ func NewRouter(svc *service.Service, cfg config.Config, uploadStore *upload.Stor
 	admin.POST("/cup-entries/draw", cupEntries.draw)
 	admin.GET("/cup-stages", cupEntries.cupStages)
 	admin.POST("/cup-stages/unlock", cupEntries.cupStageUnlock)
+	// 波 P146：按轨生成阶段赛事 + 多届通用（有哪几届 / 切当前届）。
+	admin.POST("/cup-stages/generate", cupEntries.cupStageGenerate)
+	admin.GET("/cup-series", cupEntries.cupSeries)
+	admin.POST("/cup-event", cupEntries.cupEvent)
 	admin.GET("/cup-entries/export.csv", cupEntries.exportCSV)
 	admin.PATCH("/cup-entries/:id", cupEntries.update)
 	admin.DELETE("/cup-entries/:id", cupEntries.remove)

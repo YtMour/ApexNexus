@@ -70,7 +70,7 @@ type CupAssignView struct {
 func (s *Service) CupAssignments(eventKey string) (*CupAssignView, error) {
 	eventKey = strings.TrimSpace(eventKey)
 	if eventKey == "" {
-		eventKey = CupEventKey
+		eventKey = s.CupActiveEventKey()
 	}
 
 	var ts []model.Tournament

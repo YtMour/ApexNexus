@@ -199,7 +199,7 @@ func TestCupDrawResult落位摊进对应房(t *testing.T) {
 	for i, it := range items {
 		rank[it.TeamID] = i + 1
 	}
-	res := cupDrawResult("worlds-edge", rooms, places, overflow, rank,
+	res := cupDrawResult("worlds-edge", CupStageQual, rooms, places, overflow, rank,
 		CupDrawInput{DryRun: true}, 21, len(items), 0)
 
 	if res.Placed != len(places) {
@@ -237,5 +237,37 @@ func TestCupDrawResult落位摊进对应房(t *testing.T) {
 	}
 	if sum+len(overflow) != len(items) {
 		t.Errorf("落位 %d + 超员 %d ≠ 队列 %d", sum, len(overflow), len(items))
+	}
+}
+
+// 波 P146：队少于一天容量时要摊开，不是顺着房挨个塞满。
+//
+// 21 队进 4 房 × 20：顺着填是 20 / 1 / 0 / 0，抢最多容量的是 6 / 5 / 5 / 5。
+func TestCupDealRooms队少也摊得开(t *testing.T) {
+	items := cupDrawFixture(21)
+	rooms := cupDrawRooms(1, 4, 20)
+	places, overflow := cupDealRooms(items, rooms, rand.New(rand.NewSource(31)))
+	if len(places) != 21 || len(overflow) != 0 {
+		t.Fatalf("落位 %d 超员 %d，要 21 / 0", len(places), len(overflow))
+	}
+	perRoom := map[string]int{}
+	for _, p := range places {
+		perRoom[p.Room.TournamentID]++
+	}
+	max, min := 0, 999
+	for _, r := range rooms {
+		n := perRoom[r.TournamentID]
+		if n > max {
+			max = n
+		}
+		if n < min {
+			min = n
+		}
+	}
+	if max-min > 1 {
+		t.Errorf("房数分布最大 %d 最小 %d，差超过 1——没摊开", max, min)
+	}
+	if max > 6 {
+		t.Errorf("最满的房 %d 队，21 队摊 4 房不该超过 6", max)
 	}
 }

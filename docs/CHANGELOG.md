@@ -1,6 +1,21 @@
 # ApexNexus 更新记录
 
-## v35.36.3 — 波 P146.3：赞助 logo 放大 + 删三条福利（2027-01-01）
+## v35.36.4 — 波 P147：按轨生成赛事 + 单按钮报名 + 多届通用（2027-01-01）
+
+杯赛管理那一屏的五个病：列表整屏 NaN、子赛事改不了、旧数据删不干净、报名说法有三个、第二届时整屏还是上一届。
+
+- **NaN/NaN**：`day()` 对 `toISOString().split("T")` 的结果直接解构 `[, month, date]` —— 那个数组只有两段（日期与时间），month 拿到时间串、date 是 undefined，两个 `Number()` 都是 NaN。列表「窗口」列因此整屏印 `NaN/NaN 截止 NaN/NaN`，P145.6 那次改出来的。改成先切日期段再切月日。
+- **详情面板补四个字段**：`CupDetail` 的 draft 少了开赛时间、状态、系列标识与阶段，`save()` 也不送 —— 那句「开赛时间、报名截止在赛事管理那一屏」等于把一场赛事的编辑拆到两页，子赛事一多就没人找得着。补齐，顺手删掉那句注释。`registrationDeadline` 清空要送 `null` 不是 `""`（后端那列是 `*time.Time`）。
+- **按轨生成**：新 `service/cup_stage_gen.go` 的 `CupStageGenerate(actor, in)` —— 报名池先建，海选几房几房点出来，海选打完抽完签再点复赛，一轨一轨长出来。生成器从前端搬到后端：前端 `planSeries()` 的 `setHours()` 走浏览器本地时间，P145.8 那个 8 小时时区坑就是这么来的。落库走 `CreateTournament` 正路（slug 生成、模式白名单、maxTeams 分档、缓存失效都在里面），不自己插行。幂等靠 `series + stage`；`force` 是**就地 PATCH 不重建** —— 重建会连 slug 与报名一起换掉，而抽签结果挂在 `tournament_id` 上。
+- **单按钮报名**：杯页一路上长出三个说法（「参赛报名」挑队、「报进世界尽头杯」、「报进海选池」），收成一个「报名」打母赛事的 register。于是它走 `Registration` 那套 —— 母赛事开了审核闸就自动进审核流，**复用赛事战队管理那一套战队与队员审核**。抽签队列只取 confirmed（审过才占位）。`CupMe` 加 `poolRegistration`，按钮按 `reviewStatus` 显示「报名 / 审核中 / 已入池 / 房号」。
+- **多届通用**：`cup.eventKey` 设置指出当前届，`CupActiveEventKey()` 替掉写死的 `CupEventKey` 常量；`CupSeriesList()` 列届（含各轨场次数、报名池、首末时间），后台顶部加本届下拉。第二届时建一条 series 填新 key 的母赛事就行。
+- **抽签摊开**：天内发牌从「顺着房挨个填满」改成「剩容量最多的房优先」。21 队进 4 房 × 20 从 `20/1/0/0` 变成 `6/5/5/5`。哪支队落哪间仍由洗牌决定。
+- **后台列表少一个 Map**：`buildAdminTournamentViews` 有落点图（landingMaps）没本场地图（map）。两处后果：杯赛详情面板拿列表行当草稿、首图恒空，点保存就把库里的地图覆盖成空串；`tools/cup-series-fix.mjs` 拿列表复核地图，永远报「26 条待改」。
+- **路由三条**：`POST /admin/cup-stages/generate` · `GET /admin/cup-series` · `POST /admin/cup-event`。抽签加 `track` 参数（缺省 qual，复赛以后同样能抽）。
+- **工具**：`tools/cup-series-rebuild.mjs`（清旧 → 建报名池 → 按轨生成海选 → 开报名闸，幂等可重跑）、`frontend/shoot-cup-admin.mjs`（playwright-core + 本地 Chrome，注 token 进 admin 路由逐屏拍 + 扫 NaN）。
+- **测试**：`TestCupDealRooms队少也摊得开`（21 队 4 房，最大最小差 ≤ 1 且 ≤ 6）。
+
+## v35.35.9 — 波 P146：## v35.36.3 — 波 P146.3：赞助 logo 放大 + 删三条福利（2027-01-01）
 
 - **logo 放大**：`block-size` 34 → 52，方标（Pulsar / 致动 / EPZ）给到 60。列上限 196 → 300。
 - **WALLHACK 显示不全**：那条 286:50 的横条在 34px 高下只要 194px 宽，可列上限 196 减掉 padding 剩 120 —— `max-inline-size: 100%` 把它压到 120 宽、右边那截 S 形标直接被切。探针读出来 `box [194, 34]` 而列只有 120。列放到 300 之后 52px 高要 297px 宽，刚好容得下（实测 `box [277, 52]`、`overflow -23`）。
