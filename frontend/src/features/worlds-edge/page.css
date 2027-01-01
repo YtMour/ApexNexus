@@ -358,7 +358,8 @@ letter-spacing: 0.06em;
   display: grid;
   align-content: center;
   justify-items: end;
-  gap: clamp(0.6rem, 1.3vw, 1.1rem);
+  /* slogan 跟字标之间多留一档——「APEX 就是最好玩的游戏啦」往下压 */
+  gap: clamp(0.9rem, 2vw, 1.7rem);
   text-align: end;
 }
 .worlds-edge .hero-actions {
@@ -1701,7 +1702,19 @@ letter-spacing: 0.06em;
   flex-direction: column;
 }
 .worlds-edge .chapter--split > .chapter-body > .paper {
+  /* 纸卡变 flex 列：rulebook 吃掉多出来的高度，六条行均分，
+     杯注被 margin-block-start: auto 推到纸卡底部——底下不再空一大片 */
   flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.worlds-edge .chapter--split > .chapter-body .rulebook {
+  margin-block-start: auto;
+  grid-auto-rows: 1fr;
+  align-content: stretch;
+}
+.worlds-edge .chapter--split > .chapter-body .rulebook li {
+  align-content: center;
 }
 .worlds-edge .rulebook {
   display: grid;

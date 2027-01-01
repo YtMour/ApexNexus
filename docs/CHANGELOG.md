@@ -1,5 +1,11 @@
 # ApexNexus 更新记录
 
+## v35.35.10 — 波 P146.1：参赛须知右卡填满 + hero 字标加大（2027-01-01）
+
+- **右卡底部一大片留白**：`.chapter--split > .chapter-body > .paper` 只有 `flex: 1`，纸卡本身撑满了 630，但里面的 `rulebook` 是普通流、`cup-note` 靠 `margin-block-start: auto` 钉底 —— 中间 135px 空着。纸卡改 flex 列，`rulebook` 加 `margin-block-start: auto` + `grid-auto-rows: 1fr` + `align-content: stretch`，六条行均分吃掉剩余高度，`li` 内容垂直居中。ul 从 431 涨到 524。
+- **hero 字标再加大**：`.titlemark` 700 → 820，`hero-copy` 上限 760 → 880。
+- **slogan 往下**：`.hero-copy` 的 gap `clamp(0.6rem, 1.3vw, 1.1rem)` → `clamp(0.9rem, 2vw, 1.7rem)`，「APEX 就是最好玩的游戏啦」跟字标之间多留一档。
+
 ## v35.35.9 — 波 P146：赞助行补描述与福利 + 两个 logo 换图（2027-01-01）
 
 - **logo 显示不全**：`.sponsor-logo img` 写的是 `block-size: 30px` + `max-inline-size: 100%`。左列 168px 减掉 padding 只剩 120px，宽一点的标被压到 120 宽、高度跟着缩到 21px，WALLHACK 那条 286:50 的横条右边那截 S 形标直接被切掉。`max-inline-size` 归零、高度锁 34px、列改 `minmax(148px, 196px)`。
