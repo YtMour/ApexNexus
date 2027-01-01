@@ -17,6 +17,7 @@
 - **看得清**：透明度从 0.11–0.26 提到 gutter 0.46–0.68、中缝 0.34–0.48，再压一道 `drop-shadow(0 3px 14px #010a14cc) saturate(1.12)`——深蓝底上图才浮得起来而不是糊在底色里。大小 22–96px 十一档。
 - **数值生成**：`random.seed(143113)` 一次性生成后写死进 TSX，不在运行时 `Math.random`——SSR 与客户端要一致，也不能每帧变。`prefers-reduced-motion: reduce` 下 `animation: none`，元素靠 `inset-block-start` 静态散布。32 个没给 `will-change`，animation 本身会提层。
 - **框体颜色照宣传册重认**：之前整圈都是金边（`#e6bb62c4`）。像素采样海报 01 那张的奖池框——四边是钢蓝 `#477db3`（x=44 与 x=1035 两条竖线都是它），**金色只出现在两个斜切角**：左上 (43,870)–(85,912) 与右下 (980,1194)–(1036,1246) 各压一枚 43–57px 的金色小三角，约占框宽 4.3%。改成 `::before` 钢蓝描边 + clip-path 斜切，`::after` 两条斜边金丝 + 两枚 `--tri-up` / `--tri-down` 三角 SVG。`.paper--gold` 那档不再换金边，改成整块 `brightness(1.14)`。
+- **折角平滑 + 金线延伸**：P143.11.5 那两枚角三角又凸出来了（宣传册上是压在斜切上的装饰，放到网页尺度就成一个突起的实心角）。删掉 `--tri-up` / `--tri-down` 与 `--tri` 令牌，只留平滑的线。金线也要在折点处延伸——**不能靠加大斜块**：过 (0, bevel) 与 (bevel-x, 0) 的直线是唯一的，块加大只是把线画到卡外再被 clip 裁掉，试过一次 1.62 倍块配负偏移，斜线跑到卡内部去了。改成四个折点各起一层 `--gold-run: 13px` 的金色短线压在钢蓝线头上：左上两层走上/左，右下两层走下/右，位置 `var(--bevel-x) 0` / `0 var(--bevel)` / `calc(100% - var(--bevel-x) - var(--gold-run)) 100%` / `100% calc(100% - var(--bevel) - var(--gold-run))`。
 - **实物奖品卡减法**：数量徽章（× 3）删掉；`.sponsor-card` 从折角框宿主列表里退出——内容本身有图片位边框，外面再套一层折角是第二套框。`.sponsor-count` 的 CSS 与 hover 一起走。
 - **子集命令留着**：`python -m fontTools.subset SJ-Gear.otf --unicodes=… --flavor=woff2 --layout-features= --no-hinting --desubroutinize`。彩色字体要 subset 得先装 `lxml`——`subset/svg.py` 没它会直接 `ImportError`，OTF 与 TTF 都躲不过。命令与码位表记在 `scripts/cup-hero-layers.py` 尾部，要用重跑一次。
 - SJ 520 那套（520 活动礼物 U+E200–E208）子集出来 685 KB，这一版没用到，没进仓库。

@@ -53,10 +53,8 @@
   --bevel: 40px;
   --bevel-x: calc(var(--bevel) * 0.571);
   --slant: 119.75deg;
-  /* 斜切角的金色小三角。宣传册上约框宽 4.3%，跟着 --bevel 走 */
-  --tri: 30px;
-  --tri-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6 21.4 21H2.6z' fill='%23f0c469'/%3E%3C/svg%3E");
-  --tri-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.4 2.6 3h18.8z' fill='%23f0c469'/%3E%3C/svg%3E");
+  /* 折点处金色沿边框延伸的长度 */
+  --gold-run: 13px;
   /* 左上 + 右下两处斜切的折角框：EVO 皮 0 圆角，形状全靠斜边 */
   --corner-frame: polygon(
     var(--bevel-x) 0,
@@ -779,23 +777,31 @@
   /* 斜边金丝：块 = 斜边的包围盒（横向 bevel-x、纵向 bevel）。
      linear-gradient 的轴长跟块尺寸与角度都有关，色带按轴长百分比定位——
      停点写 calc(50% ± 1px) 绝对值，线宽才不随块尺寸漂。 */
+  /* 斜边金丝 + 四个折点各沿边框延伸一段金色。
+     延伸不能靠加大斜块——过 (0,bevel) 与 (bevel-x,0) 的直线是唯一的，
+     块加大只是把线画到卡外再被 clip 裁掉。所以折点处另起四层：
+     上/左/下/右各一条 --gold-run 长的金色短线，压在钢蓝线头上。 */
   background-image:
-    /* 斜边金丝 */
     linear-gradient(var(--slant), transparent calc(50% - 1px), #f0c469 calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
     linear-gradient(var(--slant), transparent calc(50% - 1px), #f0c469 calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
-    /* 两个斜切角上的金色小三角：左上朝上、右下朝下 */
-    var(--tri-up),
-    var(--tri-down);
+    linear-gradient(#f0c469, #f0c469),
+    linear-gradient(#f0c469, #f0c469),
+    linear-gradient(#f0c469, #f0c469),
+    linear-gradient(#f0c469, #f0c469);
   background-size:
     var(--bevel-x) var(--bevel),
     var(--bevel-x) var(--bevel),
-    var(--tri) var(--tri),
-    var(--tri) var(--tri);
+    var(--gold-run) 1px,
+    1px var(--gold-run),
+    var(--gold-run) 1px,
+    1px var(--gold-run);
   background-position:
     left top,
     right bottom,
-    left top,
-    right bottom;
+    var(--bevel-x) 0,
+    0 var(--bevel),
+    calc(100% - var(--bevel-x) - var(--gold-run)) 100%,
+    100% calc(100% - var(--bevel) - var(--gold-run));
   background-repeat: no-repeat;
 }
 .worlds-edge .paper > * {
