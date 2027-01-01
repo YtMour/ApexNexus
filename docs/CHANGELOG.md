@@ -1,6 +1,6 @@
 # ApexNexus 更新记录
 
-## v35.35.7 — 波 P145.9：删 hero 数据条 + 鼠标垫改名（2027-01-01）
+## v35.35.8 — 波 P145.9：删 hero 数据条 + 鼠标垫改名（2027-01-01）
 
 - **删 hero-strip**：hero 下沿那条四格数据条（比赛日程 / 参赛规模 / 现金奖池 / 报名截止）。四个数在赛事速览的 cupFacts 里各讲一遍、日程在赛制章节的表里、报名截止在参赛须知的 sub 上——它是同一句话的第四次重复。TSX 的 `<dl>` 整块删掉，CSS 的 12 处 `.hero-strip` 规则一起走。
 - **删的过程中把 page.css 挖坏了两处**：正则按 `.worlds-edge .hero-strip` 匹配整块，`(?:.*?\n)*?\}` 的非贪婪在嵌套块上提前收尾，把 `.cup-drift` 的声明撕成 `position: fition: absolute`、15 节的 `@media (prefers-reduced-motion: no-preference)` 头变成 `@mediation:`、650px 那档留下一行 `.wor00%;`、文件尾截在 `transiti`。`vite build` 报 `Invalid declaration` 与 `Missing opening {`。逐处补回。教训是删 CSS 块别用正则跨嵌套匹配——按行号找选择器再数括号。
