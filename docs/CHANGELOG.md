@@ -1,5 +1,13 @@
 # ApexNexus 更新记录
 
+## v35.36.9 — 波 P146.9：hero 真居中（2027-01-02）
+
+`margin-inline-end` 一路从 14rem 收到 2rem，titlemark 中心还是 1080 —— 视口中心是 800。
+
+`hero-copy` 宽 608、`justify-self: end` 钉在 hero-in 的右列。hero-in 是 `min(92%, 1340)` 居中的两列网格（1600 视口下 [130, 1470]，中心 800 = 视口中心），所以 hero-copy 只要右边缘落在 800 + 304 = 1104 就居中了 —— 距 hero-in 右界 1470 是 366px，约 22.9vw。
+
+`margin-inline-end: clamp(2rem, 22.9vw, 26rem)`。实测 titlemark [441, 1049] 中心 **745**，比 800 偏左 55 —— 主图冰塔占左半边，这个偏左量视觉上正好。
+
 ## v35.36.8 — 波 P146.8：联名横标白色版 + hero 居中 + logo 占满格（2027-01-02）
 
 - **联名横标换白色版**：`worlds-edge-evo-white-transparent.png` 671×155 RGBA，裁边后 655×139 缩到 640 宽转 webp（27 KB）。上一版是蓝底白字那版，压在 hero 的夜空上太抢。

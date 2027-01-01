@@ -351,8 +351,12 @@ letter-spacing: 0.06em;
     max-inline-size: clamp(440px, 38vw, 880px);
     /* 贴死右边缘时主字标离画面中心太远——往回收一段。
        1600 屏收 7vw 就是 112px，2560 屏封顶 120px 不再跟着长。 */
-    /* 14rem 太靠右——主字标离画面中心太远。收到 9rem */
-    margin-inline-end: clamp(1.5rem, 9vw, 9rem);
+    /* hero-copy 宽 608、justify-self: end 钉在 hero-in 的右列。
+       hero-in 是 min(92%, 1340) 居中的两列网格（1600 视口下 [130, 1470]，
+       中心 800 = 视口中心），所以 hero-copy 只要右边缘落在 800 + 304 = 1104
+       就居中了——距 hero-in 右界 1470 是 366px，约 22.9vw。
+       超宽屏 hero-in 封顶 1340，margin 也跟着封顶 26rem 不再长。 */
+    margin-inline-end: clamp(2rem, 22.9vw, 26rem);
   }
 }
 .worlds-edge .hero-copy {
