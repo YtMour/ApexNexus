@@ -1,5 +1,15 @@
 # ApexNexus 更新记录
 
+## v35.35.3 — 波 P146：逐日金翼手动颁发入口（2027-01-01）
+
+PATCH：勋章管理目录只有桂冠/铸星/绿玩/曜金四枚——逐日金翼（赛点制冠军勋章）并行会话那波只做了自动授予，管理面板没有入口；且 laurelResults 在 userID 空时 OR 挂不上赛点制、laurelOverrides 读侧跳过 matchPoint——补录写进库也读不回来。三处一起修。
+
+- **laurels.go**：laurelOverrides 读侧不再跳过赛点制（补录/撤销对逐日金翼生效）；LaurelReview 加 matchPoint 标志；PlayerLaurels 密码赛 locked 分支尊重 override（人工调整过才露脸，否则只计次数）。
+- **laurel_results.go**：赛点制无条件进 formats OR——AdminLaurels 传 userID 空串时旧写法把赛点制场全漏掉。
+- **前端**：MedalManager 目录加逐日金翼项（sunbird.webp + 规则文案）；LaurelPanel 加 filter/nouns props，桂冠吃积分赛、逐日金翼吃赛点制，同一份 /admin/laurels 分栏。
+- **测试**：集成测试尾补 AdminLaurels matchPoint 断言；⑦/④ 既有零报名断言不碰。
+
+## v35.35.2
 ## v35.35.4 — 波 P145.7：赛程逐轨解锁 + 海选按报名顺序抽签分房（2027-01-01）
 
 两件事，都是「一届杯赛 27 条 tournament 一股脑摊在队长面前」这一个病：

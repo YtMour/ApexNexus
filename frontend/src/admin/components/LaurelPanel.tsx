@@ -18,13 +18,18 @@ type Participant = {
   matchNumber?: number;
   note?: string;
 };
-type EventReview = Laurel & { teamId: string; players: Participant[] };
+type EventReview = Laurel & { teamId: string; matchPoint?: boolean; players: Participant[] };
 type Player = Pick<AdminUserRow, "id" | "username" | "eaId">;
-const actions = { grant: "补录出场", revoke: "撤销桂冠", reset: "恢复自动判定" };
-type Adjustment = { event: EventReview; action: keyof typeof actions; player?: Participant };
+const defaultNouns = { grant: "补录出场", revoke: "撤销桂冠", reset: "恢复自动判定", toast: "桂冠记录已更新" };
+type PanelNouns = typeof defaultNouns;
+type Adjustment = { event: EventReview; action: keyof typeof defaultNouns; player?: Participant };
 const reviewKey = qk.admin("laurels");
 
-export function LaurelPanel() {
+export function LaurelPanel({ filter, nouns }: {
+  filter?: (event: EventReview) => boolean;
+  nouns?: Partial<PanelNouns>;
+} = {}) {
+  const word = { ...defaultNouns, ...nouns };
   const [eventId, setEventId] = useState("");
   const [selection, setSelection] = useState<Adjustment | null>(null);
   const query = useQuery({
@@ -33,7 +38,8 @@ export function LaurelPanel() {
   });
   if (query.isPending) return <SkeletonRows />;
   if (query.isError) return <ErrorBlock title="桂冠记录加载失败" message={query.error.message} onRetry={() => void query.refetch()} />;
-  const events = query.data.items;
+  // 波 P146：勋章管理分栏——桂冠吃积分赛、逐日金翼吃赛点制，同一份 /admin/laurels 按 matchPoint 切。
+  const events = (query.data.items ?? []).filter((item) => (filter ? filter(item) : true));
   const event = events.find((item) => item.tournamentId === eventId) ?? events[0];
 
   return (
@@ -49,7 +55,7 @@ export function LaurelPanel() {
               </Select>
             </div>
             <p className="flex-1 break-words text-sm text-muted">冠军队　<strong className="text-ink">{event.teamName}</strong></p>
-            <Button size="sm" onClick={() => setSelection({ event, action: "grant" })}>补录出场</Button>
+            <Button size="sm" onClick={() => setSelection({ event, action: "grant" })}>{word.grant}</Button>
           </div>
           {!event.players.length && <EmptyBlock title="尚未匹配到出场选手，请核实出场记录后补录" />}
           <ul className="divide-y divide-line">
@@ -63,22 +69,22 @@ export function LaurelPanel() {
                   {player.note && <p className="mt-1 break-words text-xs text-muted">{player.note}</p>}
                 </div>
                 {player.decision !== "auto" && (
-                  <Button size="sm" variant="ghost" onClick={() => setSelection({ event, player, action: "reset" })}>恢复自动判定</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setSelection({ event, player, action: "reset" })}>{word.reset}</Button>
                 )}
                 {player.decision !== "revoke" && (
-                  <Button size="sm" variant="ghost" onClick={() => setSelection({ event, player, action: "revoke" })}>撤销桂冠</Button>
+                  <Button size="sm" variant="ghost" onClick={() => setSelection({ event, player, action: "revoke" })}>{word.revoke}</Button>
                 )}
               </li>
             ))}
           </ul>
         </>
       )}
-      {selection && <AdjustmentDialog {...selection} close={() => setSelection(null)} />}
+      {selection && <AdjustmentDialog {...selection} nouns={word} close={() => setSelection(null)} />}
     </>
   );
 }
 
-function AdjustmentDialog({ event, player, action, close }: Adjustment & { close: () => void }) {
+function AdjustmentDialog({ event, player, action, close, nouns }: Adjustment & { close: () => void; nouns: PanelNouns }) {
   const cache = useQueryClient();
   const [keyword, setKeyword] = useState("");
   const [chosen, setChosen] = useState<Player>();
@@ -100,18 +106,18 @@ function AdjustmentDialog({ event, player, action, close }: Adjustment & { close
         cache.invalidateQueries({ queryKey: reviewKey }),
         cache.invalidateQueries({ queryKey: laurelKey(userId!) }),
       ]);
-      toast.success("桂冠记录已更新");
+      toast.success(nouns.toast);
       close();
     },
     onError: (error) => toast.error(error.message),
   });
   const canSave = userId && note.trim() && (action !== "grant" || round > 0);
   return (
-    <Dialog open onOpenChange={() => { if (!change.isPending) close(); }} title={actions[action]}
+    <Dialog open onOpenChange={() => { if (!change.isPending) close(); }} title={nouns[action]}
       description={`${event.tournamentTitle} · ${event.teamName}`}
       footer={<>
         <Button variant="ghost" disabled={change.isPending} onClick={close}>返回</Button>
-        <Button disabled={!canSave || change.isPending} onClick={() => change.mutate()}>确认{actions[action]}</Button>
+        <Button disabled={!canSave || change.isPending} onClick={() => change.mutate()}>确认{nouns[action]}</Button>
       </>}>
       <div className="space-y-4 text-sm">
         {player ? (

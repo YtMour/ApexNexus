@@ -7,6 +7,7 @@ import laurel from "@/features/medals/laurel.webp";
 import astra from "@/features/medals/astra.webp";
 import green from "@/features/medals/A3.webp";
 import mvp from "@/features/medals/B1.webp";
+import sunbird from "@/features/medals/sunbird.webp";
 import { Panel } from "./AdminKit";
 import { CommunityMedalPanel, ReviewRule } from "./CommunityMedalPanel";
 import { LaurelPanel } from "./LaurelPanel";
@@ -16,7 +17,12 @@ const medals = [
   {
     id: "laurel", name: "桂冠", category: "常规赛冠军", image: laurel,
     rule: "EVO CUP 六局积分赛完赛后，自动授予总分第一战队的出场选手。调整仅对所选赛事生效。",
-    component: LaurelPanel,
+    component: () => <LaurelPanel filter={(e) => !e.matchPoint} />,
+  },
+  {
+    id: "sunbird", name: "逐日金翼", category: "赛点制冠军", image: sunbird,
+    rule: "赛点制完赛后自动授予定冠局冠军队出场选手；下方按赛事补录出场或撤销，调整仅对所选赛事生效。密码赛只计夺冠次数。",
+    component: () => <LaurelPanel filter={(e) => !!e.matchPoint} nouns={{ revoke: "撤销金翼", toast: "逐日金翼记录已更新" }} />,
   },
   {
     id: "astra", name: "铸星 · 碎晶", category: "金属杯", image: astra,

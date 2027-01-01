@@ -38,11 +38,11 @@ func (s *Service) laurelResults(tournamentID, userID string) ([]laurelResult, er
 		model.Tournament
 		Locked bool
 	}
+	// 波 P146：赛点制无条件进 OR——AdminLaurels 传 userID="" 时旧写法把逐日金翼
+	// 的场全漏掉，勋章管理的面板里永远找不到手动颁发的入口。
 	formats := s.DB.Where("kind = ? AND mode = ? AND format = ? AND total_matches = ?",
-		model.KindOfficial, model.ModeBattleRoyale, model.FormatPoints, laurelRounds)
-	if userID != "" {
-		formats = formats.Or("format = ?", model.FormatMatchPoint)
-	}
+		model.KindOfficial, model.ModeBattleRoyale, model.FormatPoints, laurelRounds).
+		Or("format = ?", model.FormatMatchPoint)
 	q := s.DB.Model(&model.Tournament{}).
 		Select("id, title, starts_at, format, match_point_threshold, champion_team_id, kills_cap_per_match, custom_points, access_password <> '' AS locked").
 		Where("status = ?", model.TStatusFinished).Where(formats)

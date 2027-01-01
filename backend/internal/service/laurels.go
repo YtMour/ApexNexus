@@ -34,8 +34,9 @@ type LaurelPlayer struct {
 
 type LaurelReview struct {
 	Laurel
-	TeamID  string         `json:"teamId"`
-	Players []LaurelPlayer `json:"players"`
+	TeamID     string         `json:"teamId"`
+	MatchPoint bool           `json:"matchPoint"` // 赛点制（逐日金翼）场，勋章管理分栏用
+	Players    []LaurelPlayer `json:"players"`
 }
 
 func (s *Service) laurelOverrides(results []laurelResult, userID string) (map[string]map[string]model.LaurelOverride, error) {
@@ -43,9 +44,8 @@ func (s *Service) laurelOverrides(results []laurelResult, userID string) (map[st
 	ids := make([]string, 0, len(results))
 	winners := map[string]string{}
 	for _, r := range results {
-		if r.Format == model.FormatMatchPoint {
-			continue // 桂冠的人工调整不适用于逐日金翼。
-		}
+		// 波 P146：逐日金翼也吃人工调整——读侧不再跳过赛点制结果，
+		// 否则 LaurelPanel 的补录写进库却在 PlayerLaurels 读不回来。
 		ids = append(ids, r.TournamentID)
 		winners[r.TournamentID] = r.TeamID
 		byEvent[r.TournamentID] = map[string]model.LaurelOverride{}
@@ -98,11 +98,12 @@ func (s *Service) PlayerLaurels(userID string) (*PlayerLaurelAwards, error) {
 		if !earned {
 			continue
 		}
+		_, hasOverride := overrides[r.TournamentID][userID]
 		switch {
 		case r.Format != model.FormatMatchPoint:
 			awards.Items = append(awards.Items, r.publicAward())
-		case r.Locked:
-			awards.MatchPointHidden++
+		case r.Locked && !hasOverride:
+			awards.MatchPointHidden++ // 密码赛只计次数；人工调整过才露脸
 		default:
 			awards.MatchPoint = append(awards.MatchPoint, r.publicAward())
 		}
@@ -156,7 +157,7 @@ func (s *Service) AdminLaurels(actor *model.User) ([]LaurelReview, error) {
 			}
 			players[id] = LaurelPlayer{UserID: id, Username: names[id], Automatic: r.Participants[id], Decision: decision, Note: c.Note, MatchNumber: c.MatchNumber}
 		}
-		event := LaurelReview{Laurel: r.publicAward(), TeamID: r.TeamID, Players: make([]LaurelPlayer, 0, len(players))}
+		event := LaurelReview{Laurel: r.publicAward(), TeamID: r.TeamID, MatchPoint: r.Format == model.FormatMatchPoint, Players: make([]LaurelPlayer, 0, len(players))}
 		for _, p := range players {
 			if p.Username != "" {
 				event.Players = append(event.Players, p)

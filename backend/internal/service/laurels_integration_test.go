@@ -222,4 +222,23 @@ func TestLaurelsPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertMatchPoint(star, event.ID)
+
+	// 波 P146：AdminLaurels 的列表必须含赛点制场——勋章管理面板按 matchPoint 分栏，
+	// 旧写法 userID="" 时 OR 挂不上，逐日金翼在管理面板里永远没有手动颁发入口。
+	reviews, err := svc.AdminLaurels(admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mpRow *LaurelReview
+	for i := range reviews {
+		if reviews[i].TournamentID == event.ID {
+			mpRow = &reviews[i]
+		}
+	}
+	if mpRow == nil {
+		t.Fatal("后台桂冠列表漏了赛点制场")
+	}
+	if !mpRow.MatchPoint {
+		t.Fatal("赛点制场应带 matchPoint 标志")
+	}
 }
