@@ -1446,9 +1446,10 @@ letter-spacing: 0.06em;
 }
 .worlds-edge .sponsor-row {
   display: grid;
-  /* logo 列放宽：WALLHACK 是 286:50 的横条，196px 上限只能给到 34px 高，
-     右边那截 S 形标正好被列边缘切掉 */
-  grid-template-columns: minmax(180px, 300px) minmax(0, 1fr);
+  /* 三列：logo / 实物图 / 文字。原来 logo + 文字两列，实物图挤在文字下面
+     一行，132px 的小图配 1200px 宽的正文，右边全是留白。 */
+  grid-template-columns: minmax(160px, 260px) auto minmax(0, 1fr);
+  align-items: start;
   gap: 1.4rem;
   align-items: start;
   padding: 1.2rem 1.3rem;
@@ -1478,6 +1479,10 @@ letter-spacing: 0.06em;
    宽度撑不满列，看着偏小。宽一点的给到 60px。 */
 .worlds-edge .sponsor-logo img:not([src*="wallhack"]) {
   block-size: 60px;
+}
+/* WALLHACK 是 260:73 的横条，44px 高下要 157px 宽，列给到 260 够用 */
+.worlds-edge .sponsor-logo img[src*="wallhack"] {
+  block-size: 44px;
 }
 .worlds-edge .sponsor-body {
   display: grid;
@@ -1520,8 +1525,9 @@ letter-spacing: 0.06em;
 .worlds-edge .sponsor-shots {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.7rem;
-  margin: 0.3rem 0 0;
+  gap: 0.8rem;
+  align-self: start;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -1531,11 +1537,10 @@ letter-spacing: 0.06em;
   justify-items: center;
 }
 .worlds-edge .sponsor-shots img {
-  /* 边框与圆角去掉——素材现在是透明底的产品图，框会把轮廓切出直角。
-     object-fit 从 cover 改 contain：cover 按 132×96 裁掉上下，
-     竖长的鼠标只露中间一段。 */
-  inline-size: 128px;
-  block-size: 132px;
+  /* 边框与圆角去掉——素材现在是透明底的产品图。
+     object-fit: contain 保比例不裁。 */
+  inline-size: 148px;
+  block-size: 148px;
   object-fit: contain;
   object-position: center;
 }

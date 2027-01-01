@@ -309,10 +309,18 @@ function Prize() {
                 {sp.mark === "pulsar" && (
                   <img className="sponsor-logo--mono" src={sponsorPulsar} alt={sp.brand} width={640} height={220} loading="lazy" />
                 )}
-                {sp.mark === "wallhack" && <img src={markWallhack} alt={sp.brand} width={286} height={50} loading="lazy" />}
+                {sp.mark === "wallhack" && <img src={markWallhack} alt={sp.brand} width={260} height={73} loading="lazy" />}
                 {sp.mark === "zd" && <img src={zdMark} alt={sp.brand} width={620} height={180} loading="lazy" />}
                 {sp.mark === "epz" && <img src={sponsorEpz} alt={sp.brand} width={560} height={175} loading="lazy" />}
               </a>
+              <ul className="sponsor-shots">
+                {sp.photos.map((ph) => (
+                  <li key={ph.name}>
+                    <img src={PRIZE_SHOT[ph.src]} alt={ph.name} loading="lazy" />
+                    <span>{ph.name}</span>
+                  </li>
+                ))}
+              </ul>
               <div className="sponsor-body">
                 <div className="sponsor-line">
                   <a className="sponsor-brand" href={sp.href} target="_blank" rel="noreferrer noopener">
@@ -331,14 +339,6 @@ function Prize() {
                     ))}
                   </ul>
                 )}
-                <ul className="sponsor-shots">
-                  {sp.photos.map((ph) => (
-                    <li key={ph.name}>
-                      <img src={PRIZE_SHOT[ph.src]} alt={ph.name} loading="lazy" />
-                      <span>{ph.name}</span>
-                    </li>
-                  ))}
-                </ul>
               </div>
             </article>
           ))}
