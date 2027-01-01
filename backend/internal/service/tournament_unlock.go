@@ -109,7 +109,17 @@ func (s *Service) TournamentDetailFor(tournamentID, viewerID, unlockToken string
 	if !s.tournamentGateOpen(t, viewerID, unlockToken) {
 		return s.lockedDetail(t)
 	}
-	return s.TournamentDetail(t.ID, viewerID)
+	view, regs, err := s.TournamentDetail(t.ID, viewerID)
+	if err != nil {
+		return nil, nil, err
+	}
+	// 波 P145：开闸路径显式抹锁标——view.Locked 在 tournamentDetail 里是
+	// 「设了密码」的镜像，而响应顶层的 locked 标志前端门禁吃的是
+	// 「锁桩 ⇔ regs nil」：零报名的专属赛开闸后 regs 是 nil，全视图照样
+	// 戴着锁桩的伪装，前端门不撤。列表卡片的锁徽标读列表自己的 Locked，
+	// 不受这里影响。
+	view.Locked = false
+	return view, regs, nil
 }
 
 // PublicRegistrationsFor 带闸的公开报名名单。

@@ -1,5 +1,13 @@
 # ApexNexus 更新记录
 
+## v35.33.6 — 波 P145：零报名专属赛开闸后门禁不撤（2027-01-01）
+
+PATCH：生产猎杀培训杯输密码后 toast「已进入专属赛场」但界面还是门。闸没关——standings 带 token 200、detail 带同 token 锁桩形：开闸走全视图，零报名时 regs 是 nil，响应顶层 locked 标志「Locked && regs==nil」把全视图也判成锁桩，前端门禁吃这个标志不撤。dev 复现：零报名锁赛 detail locked=true regs=null / standings 200。
+
+- **service**：TournamentDetailFor 开闸路径显式 view.Locked=false——锁标是门禁标志不是密码镜像；列表卡片锁徽标读列表自己的 Locked 不受影响。
+- **测试**：⑦ 零报名 + token 开闸抹标；④′ 开闸视图 Locked 恒 false。
+
+## v35.33.5
 ## v35.34.4 — 波 P144.4：手机 hero 内容压回图里（2027-01-01）
 
 窄屏也把内容叠在背景图上。桌面那套 `justify-self: end` + 13vw 右边距是为了给冰塔让位，手机没这个余地 —— 直接居中，图退回 `cover` 从 40% 处取，上下裁掉一点换内容叠上去。三个坑：

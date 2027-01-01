@@ -71,8 +71,9 @@ func TestTournamentAccessPassword(t *testing.T) {
 	// ④ 对密码：token + 完整详情（regs 带着那支已确认的队）。
 token, unlocked, unregs, err := f.UnlockTournament(id, " apex2026 ")
 	f.must(err)
-	if token == "" || unlocked.Locked != true || len(unregs) != 1 {
-		t.Fatalf("解锁应回 token + 完整详情：token=%q regs=%v", token, unregs)
+	// ④′ 波 P145：开闸视图的 Locked 是门禁标志——开闸后恒 false。
+	if token == "" || unlocked.Locked || len(unregs) != 1 {
+		t.Fatalf("解锁应回 token + 开闸视图：token=%q locked=%v regs=%v", token, unlocked.Locked, unregs)
 	}
 
 	// ⑤ token 读详情 / 读端点放行。
@@ -110,6 +111,23 @@ token, unlocked, unregs, err := f.UnlockTournament(id, " apex2026 ")
 		t.Fatalf("列表应含一场锁定赛，got %d", locked)
 	}
 
+	// ⑦ 零报名 + token（波 P145）：开闸路径显式抹锁标——零报名时全视图
+	// regs 是 nil，不抹标就和锁桩同形，前端门禁不撤（生产猎杀培训杯）。
+	gate7 := uuid.NewString()
+	f.must(f.DB.Create(&model.Tournament{ID: gate7, Slug: "empty-gate", Title: "零报名专属杯", CreatedBy: f.admin.ID,
+		Format: model.FormatPoints, Mode: model.ModeBattleRoyale, Status: model.TStatusRegistering,
+		StartsAt: time.Now().Add(72 * time.Hour), MaxTeams: 20, RosterPublishedAt: &published}).Error)
+	f.must(f.DB.Model(&model.Tournament{}).Where("id = ?", gate7).Update("access_password", "apex2026").Error)
+	tok7, _, _, err7 := f.UnlockTournament(gate7, "apex2026")
+	f.must(err7)
+	v7, r7, e7 := f.TournamentDetailFor(gate7, "", tok7)
+	f.must(e7)
+	if len(r7) != 0 {
+		t.Fatalf("零报名 regs 应空，got %v", r7)
+	}
+	if v7.Locked {
+		t.Fatal("开闸 + 零报名应抹锁标：前端门禁吃 locked 标志")
+	}
 	// ⑧ 清密码恢复公开。
 	empty := ""
 	if _, err := f.UpdateTournament(f.admin.ID, id, TournamentPatch{AccessPassword: &empty}); err != nil {
@@ -121,3 +139,4 @@ token, unlocked, unregs, err := f.UnlockTournament(id, " apex2026 ")
 		t.Fatal("清密码后应回完整详情且无锁标")
 	}
 }
+
