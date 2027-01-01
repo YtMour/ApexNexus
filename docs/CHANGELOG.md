@@ -1,6 +1,6 @@
 # ApexNexus 更新记录
 
-## v35.34.10 — 波 P145.5：创建杯赛的两个 400 + 系列赛事生成（2027-01-01）
+## v35.35.0 — 波 P145.5：创建杯赛的三个 400 + 系列赛事生成（2027-01-01）
 
 - **「请求格式不正确」**：`buildCreateDefaults()` 的 `startsAt` 是 `toLocalInput()` 出来的 `"2027-01-08T19:30"`，datetime-local 格式**不带时区**。Go 那边 `StartsAt time.Time` 走 RFC3339，`bindJSON` 直接失败 —— 还没进到业务校验就 400 了。`create` mutation 里补 `iso()` 转换，`registrationDeadline` 同样。
 - **「队伍上限需在 2-20 之间」**：`normalizeTournamentMaxTeams` 卡 2-20。那个 20 是**单房**容量 —— 大逃杀一张图 20 队。按模式分档：大逃杀放到 400（母赛事要挂整届报名池），娱乐 4、竞技场 2 不变。前端 zod 上一轮已经放到 400。
