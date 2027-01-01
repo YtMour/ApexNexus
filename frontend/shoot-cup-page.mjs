@@ -1,6 +1,6 @@
 import { chromium } from "playwright-core";
 const BASE = "http://127.0.0.1:48773";
-const token = (await import("node:fs")).readFileSync("D:/ApexNexus/.tmp/admintok.txt", "utf8").trim();
+const token = (await import("node:fs")).readFileSync(process.env.TOKFILE ?? "D:/ApexNexus/.tmp/admintok.txt", "utf8").trim();
 const browser = await chromium.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe" });
 const ctx = await browser.newContext({ viewport: { width: 1680, height: 1050 }, deviceScaleFactor: 1.5 });
 const me = await (await fetch(BASE + "/api/auth/me", { headers: { Authorization: "Bearer " + token } })).json();
