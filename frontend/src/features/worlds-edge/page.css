@@ -474,7 +474,8 @@ letter-spacing: 0.06em;
 }
 .worlds-edge .eyebrow--mark img {
   display: block;
-  inline-size: clamp(220px, 26vw, 360px);
+  /* 360 → 344：收 16px，跟主字标的行宽再错开一点 */
+  inline-size: clamp(204px, 24.8vw, 344px);
   block-size: auto;
 }
 .worlds-edge .eyebrow b {
