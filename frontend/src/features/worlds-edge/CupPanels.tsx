@@ -26,7 +26,7 @@ import { ImageUpload } from "@/components/ui/image-upload";
 import { formatDateTime } from "@/lib/format";
 import { Chapter } from "./Chapter";
 
-import ammoBadge from "./assets/ammo/badge.webp";
+import supplyPhoenix from "./assets/supply/phoenix.webp";
 
 type CupPlayer = { nick: string; contact?: string };
 
@@ -491,7 +491,7 @@ export function CupScheduleCard() {
     <Chapter id="schedule" no="08" title="赛程安排" sub="系列赛按阶段分组">
       {groups.length === 0 ? (
         <div className="paper note">
-          <img className="mine-mark" src={ammoBadge} alt="" width={320} height={320} loading="lazy" />
+          <img className="mine-mark" src={supplyPhoenix} alt="" width={167} height={210} loading="lazy" />
           <div>
             <h3>比赛时间待公布</h3>
             <p>

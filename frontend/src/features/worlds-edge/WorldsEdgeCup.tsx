@@ -37,36 +37,21 @@ import cupImg from "./assets/cup.webp";
 import zdMark from "./assets/zd-mark.webp";
 import sponsorEpz from "./assets/sponsor-epz.webp";
 import sponsorPulsar from "./assets/sponsor-pulsar.webp";
-import ammoLight from "./assets/ammo/light.webp";
-import ammoHeavy from "./assets/ammo/heavy.webp";
-import ammoEnergy from "./assets/ammo/energy.webp";
-import ammoShotgun from "./assets/ammo/shotgun.webp";
-import ammoSniper from "./assets/ammo/sniper.webp";
-import ammoRounds from "./assets/ammo/rounds.webp";
-import ammoInfinity from "./assets/ammo/infinity.webp";
-import ammoBadge from "./assets/ammo/badge.webp";
 import supplyMed from "./assets/supply/med.webp";
 import supplyKit from "./assets/supply/kit.webp";
 import supplyCell from "./assets/supply/cell.webp";
 import supplyPhoenix from "./assets/supply/phoenix.webp";
 import supplyGearBlue from "./assets/supply/gear-blue.webp";
 import supplyGearGold from "./assets/supply/gear-gold.webp";
+import supplyTri from "./assets/supply/tri.webp";
+import markOopz from "./assets/supply/oopz.webp";
+import markKook from "./assets/supply/kook.webp";
 import "./page.css";
 
 /** 波 P118.3 起住进 AppShell 站内壳。演示开关：dev server 恒开，
  *  本机构建走 compose dev overlay 传 VITE_CUP_DEMO=1。 */
 const CUP_DEMO = import.meta.env.DEV || import.meta.env.VITE_CUP_DEMO === "1";
 
-const AMMO = {
-  light: ammoLight,
-  heavy: ammoHeavy,
-  energy: ammoEnergy,
-  shotgun: ammoShotgun,
-  sniper: ammoSniper,
-  rounds: ammoRounds,
-  infinity: ammoInfinity,
-  badge: ammoBadge,
-} as const;
 const CREW_ICON = { flag: Flag, mic: Mic, video: Video } as const;
 
 /** 参赛须知六条的手绘补给图标（SJ Gear 那套透明 PNG 转的 webp）。 */
@@ -77,7 +62,11 @@ const SUPPLY = {
   phoenix: supplyPhoenix,
   gearBlue: supplyGearBlue,
   gearGold: supplyGearGold,
+  tri: supplyTri,
 } as const;
+
+/** 社群频道 logo（SJ Gear 那套里的 OOPZ 与 KOOK）。 */
+const MARK = { oopz: markOopz, kook: markKook } as const;
 const SECTION_IDS: string[] = cupSections.map((s) => s.id);
 
 // 示例名单：报名状态只存在当前页面，不写账号也不写赛事接口。
@@ -252,7 +241,7 @@ function Stages() {
           <ul className="maproll">
             {cupMaps.map((m) => (
               <li key={m.map}>
-                <img src={AMMO[m.ammo]} alt="" width={320} height={310} loading="lazy" />
+                <img src={SUPPLY[m.mark]} alt="" loading="lazy" />
                 <b>{m.map}</b>
                 <span>{m.rounds}</span>
               </li>
@@ -476,14 +465,20 @@ function Crew() {
       <div className="paper">
         <dl className="crew">
           {cupCrew.map((c) => {
-            const Icon = CREW_ICON[c.icon];
+            const Icon = "icon" in c ? CREW_ICON[c.icon] : null;
             return (
               <div key={c.role}>
                 <dt>
-                  <Icon aria-hidden />
+                  {Icon ? <Icon aria-hidden /> : <img className="crew-mark" src={SUPPLY.tri} alt="" aria-hidden />}
                   {c.role}
                 </dt>
-                <dd>{c.name}</dd>
+                <dd className={"marks" in c ? "crew-dd-marks" : undefined}>
+                  {"marks" in c &&
+                    c.marks.map((m) => (
+                      <img key={m} className="crew-channel" src={MARK[m]} alt="" width={140} height={140} loading="lazy" />
+                    ))}
+                  <span>{c.name}</span>
+                </dd>
               </div>
             );
           })}
@@ -632,7 +627,7 @@ export default function WorldsEdgeCup() {
                 </form>
               )}
               <div id="mine" tabIndex={-1} ref={mine}>
-                <img src={ammoBadge} alt="" width={320} height={320} loading="lazy" />
+                <img src={supplyPhoenix} alt="" width={167} height={210} loading="lazy" />
                 <div>
                   <h3>我的比赛</h3>
                   {/* 演示态的进度文案必须走 CUP_DEMO 三元：applied 是运行时 state，

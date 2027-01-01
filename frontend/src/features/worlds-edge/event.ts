@@ -160,10 +160,11 @@ export const cupPrizeTail = [
 ];
 
 /** 地图轮换（第 1–2 局电力区，3–4 世界尽头，5–6 风暴点）。 */
+/** 地图轮换。标记用 SJ Gear 那套手绘装备——局内抢的就是这些物资。 */
 export const cupMaps = [
-  { ammo: "light", rounds: "第 1–2 局", map: "电力区" },
-  { ammo: "heavy", rounds: "第 3–4 局", map: "世界尽头" },
-  { ammo: "sniper", rounds: "第 5–6 局", map: "风暴点" },
+  { mark: "cell", rounds: "第 1–2 局", map: "电力区" },
+  { mark: "gearBlue", rounds: "第 3–4 局", map: "世界尽头" },
+  { mark: "gearGold", rounds: "第 5–6 局", map: "风暴点" },
 ] as const;
 
 /** 参赛须知六条（抖音图 05）。图标换 SJ Gear 那套手绘补给与装备——
@@ -218,6 +219,8 @@ export const cupCrew = [
   { role: "承办方", name: "Evo 玩家社区", icon: "flag" as const },
   { role: "赛事解说", name: "小青年 · 卡卡西", icon: "mic" as const },
   { role: "转播平台", name: "抖音「世界尽头电竞俱乐部」", icon: "video" as const },
+  /* 社群两个频道有现成 logo，不用 lucide 凑 */
+  { role: "赛事社群", name: "KOOK · OOPZ", marks: ["kook", "oopz"] as const },
 ] as const;
 
 /**

@@ -1,11 +1,17 @@
 # ApexNexus 更新记录
 
-## v35.33.7 — 波 P143.11：SJ Cup 手绘补给图标（2027-01-01）
+## v35.33.7 — 波 P143.11：这套素材优先，ammo 全套退场（2027-01-01）
 
 「世界尽头杯_图标字体」两套：SJ Gear（手绘补给与装备 U+E100–E10C）与 SJ 520（520 活动礼物 U+E200–E208），COLR/CPAL 彩色矢量 + SVG 回退。
 
 - **子集化对比**：全 13 个码位 843 KB，补给六件单独子集 701 KB——彩色图标的位图/COLR 数据本身就重。但三枚装饰 glyph（金三角 E107 / 金星光 E109 / 米白星光 E10A）只有 **13 KB**，那些是简单矢量。所以分两条路走。
 - **星星只留在主字标上**：P143.11 先把装饰 glyph 挂了两处——章节标题右端一枚金星光、页脚手册那行两侧各一枚米白星光。用户否掉：「除了世界尽头杯这个主图标使用星星，其他地方不要使用」。两处伪元素删掉，`public/fonts/cup-icons/sj-gear.woff2` 与 `@font-face` 一起走——星星是 SJ Cup 字标（`brand-cup.webp`）自带的，图片里就有，不需要字体再画一遍。
+- **优先用这套，ammo 退场**：用户点名「优先使用这里面的素材」。盘一遍页面上还剩谁在撑图标——地图轮换三行是 ammo 的子弹盾、我的比赛是紫色无限弹徽章、赛事阵容缺社群一栏。全部换掉：
+  - 地图轮换 → D 大电 / F 冰蓝装备组合 / G 暗金装备组合。局内抢的就是这些物资，比弹药盾贴。
+  - 我的比赛 + 赛程安排空态 → E 凤凰治疗包。
+  - 赛事阵容补一栏「赛事社群 KOOK · OOPZ」，用 L / M 两个现成频道 logo，不拿 lucide 凑。
+  - 章节编号右端一枚 H 金色三角——SJ Gear 里的 Apex 三角标记，不是星星（星星只留主字标自带）。
+  - `AMMO` map 与八个 ammo import 删掉，`assets/ammo/` 整个目录退场（85 KB）。
 - **子集命令留着**：`python -m fontTools.subset SJ-Gear.otf --unicodes=… --flavor=woff2 --layout-features= --no-hinting --desubroutinize`。彩色字体要 subset 得先装 `lxml`——`subset/svg.py` 没它会直接 `ImportError`，OTF 与 TTF 都躲不过。命令与码位表记在 `scripts/cup-hero-layers.py` 尾部，要用重跑一次。
 - SJ 520 那套（520 活动礼物 U+E200–E208）子集出来 685 KB，这一版没用到，没进仓库。
 

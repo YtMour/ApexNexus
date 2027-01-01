@@ -614,6 +614,9 @@
   background: linear-gradient(90deg, var(--gold), #c99a3c55 34%, transparent);
 }
 .worlds-edge .chapter-no {
+  display: flex;
+  align-items: center;
+  gap: 0.22em;
   font:
     900 clamp(2.4rem, 4.4vw, 3.6rem)/0.86 Impact,
     "Alibaba PuHuiTi", sans-serif;
@@ -621,6 +624,16 @@
   color: transparent;
   -webkit-text-stroke: 1px #f6bd4a73;
   text-stroke: 1px #f6bd4a73;
+}
+/* 编号右端一枚金色三角——SJ Gear 那套里的 Apex 三角标记。
+   星星只留给主字标，这里不是星星。 */
+.worlds-edge .chapter-no::after {
+  content: "";
+  flex: none;
+  inline-size: 0.28em;
+  block-size: 0.28em;
+  background: url(./assets/supply/tri.webp) center/contain no-repeat;
+  filter: drop-shadow(0 0 8px #f6bd4a59);
 }
 @supports not (-webkit-text-stroke: 1px red) {
   .worlds-edge .chapter-no {
@@ -1033,9 +1046,12 @@
   background: #0b2b4a80;
 }
 .worlds-edge .maproll img {
-  inline-size: 34px;
-  block-size: 34px;
+  /* 装备组合是 340×151 的宽图，锁高度不锁宽 */
+  block-size: 30px;
+  inline-size: auto;
+  max-inline-size: 60px;
   object-fit: contain;
+  filter: drop-shadow(0 2px 6px #02101ecc);
 }
 .worlds-edge .maproll b {
   font: var(--display);
@@ -1518,6 +1534,24 @@
   font-size: 1.05rem;
   color: var(--paper);
 }
+/* 有频道 logo 的那一格：logo 排左边，名字跟着 */
+.worlds-edge .crew-dd-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.worlds-edge .crew-channel {
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+.worlds-edge .crew-mark {
+  inline-size: 0.9em;
+  block-size: 0.9em;
+  object-fit: contain;
+}
 
 /* 奖池头卡：左金杯、右奖台板 */
 .worlds-edge .prize-head {
@@ -1767,12 +1801,12 @@
   outline: none;
 }
 .worlds-edge #mine img {
-  inline-size: 58px;
-  block-size: 58px;
+  inline-size: auto;
+  block-size: 54px;
+  max-inline-size: 62px;
   object-fit: contain;
   flex: none;
-  /* badge 是紫色无限弹，深蓝底上太跳，压一档饱和 */
-  filter: saturate(0.68) drop-shadow(0 4px 10px #02101ecc);
+  filter: drop-shadow(0 4px 10px #02101ecc);
 }
 .worlds-edge #mine h3 {
   font-size: 1.05rem;
