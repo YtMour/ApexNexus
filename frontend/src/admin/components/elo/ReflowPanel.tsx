@@ -257,7 +257,7 @@ export function ReflowPanel({ target }: { target: string }) {
             </p>
             <TableWrap>
               <THead>
-                <TR><TH>队伍</TH><TH>旧分</TH><TH>新分</TH><TH>总击杀</TH><TH>逐局名次</TH></TR>
+                <TH>队伍</TH><TH>旧分</TH><TH>新分</TH><TH>总击杀</TH><TH>逐局名次</TH>
               </THead>
               <tbody>
                 {preview.result.summary.map((row) => (
@@ -280,7 +280,7 @@ export function ReflowPanel({ target }: { target: string }) {
                 <div className="mt-3 max-h-96 overflow-auto">
                   <TableWrap>
                     <THead>
-                      <TR><TH>局</TH><TH>队伍</TH><TH>原名次</TH><TH>新名次</TH><TH>击杀</TH><TH>原分</TH><TH>新分</TH><TH>分差</TH></TR>
+                      <TH>局</TH><TH>队伍</TH><TH>原名次</TH><TH>新名次</TH><TH>击杀</TH><TH>原分</TH><TH>新分</TH><TH>分差</TH>
                     </THead>
                     <tbody>
                       {preview.result.audit.map((row, index) => (
@@ -302,7 +302,7 @@ export function ReflowPanel({ target }: { target: string }) {
                 <div className="mt-2 max-h-80 overflow-auto">
                   <TableWrap>
                     <THead>
-                      <TR><TH>选手</TH><TH>队</TH><TH>赛前</TH><TH>变动</TH><TH>赛后</TH></TR>
+                      <TH>选手</TH><TH>队</TH><TH>赛前</TH><TH>变动</TH><TH>赛后</TH>
                     </THead>
                     <tbody>
                       {preview.elo.map((row) => (
@@ -339,7 +339,7 @@ export function ReflowPanel({ target }: { target: string }) {
           <PanelHead title="版本" icon={Upload} />
           <TableWrap>
             <THead>
-              <TR><TH>版本</TH><TH>赛制</TH><TH>删队</TH><TH>状态</TH><TH>时间</TH><TH /></TR>
+              <TH>版本</TH><TH>赛制</TH><TH>删队</TH><TH>状态</TH><TH>时间</TH><TH />
             </THead>
             <tbody>
               {versionsQuery.data.items.map((row) => (

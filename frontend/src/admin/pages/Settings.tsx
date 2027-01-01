@@ -828,14 +828,13 @@ function DeployTokensPanel() {
           <TableWrap>
             <table className="w-full text-[12px]">
               <THead>
-                <TR>
+                
                   <TH>名称</TH>
                   <TH>令牌</TH>
                   <TH>scope</TH>
                   <TH>最近使用</TH>
                   <TH>状态</TH>
                   <TH className="text-right">操作</TH>
-                </TR>
               </THead>
               <tbody>
                 {tokens.map((t) => (

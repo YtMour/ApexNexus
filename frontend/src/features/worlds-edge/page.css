@@ -1531,16 +1531,13 @@ letter-spacing: 0.06em;
   justify-items: center;
 }
 .worlds-edge .sponsor-shots img {
-  /* 海报抠出来的图底色是那一版的水面蓝，跟卡片底对得上，不做 alpha */
-  inline-size: 132px;
-  block-size: 96px;
-  border: 1px solid var(--line-soft);
-  border-radius: 8px;
-  object-fit: cover;
-  transition: border-color 0.22s;
-}
-.worlds-edge .sponsor-shots li:hover img {
-  border-color: #c99a3c8c;
+  /* 边框与圆角去掉——素材现在是透明底的产品图，框会把轮廓切出直角。
+     object-fit 从 cover 改 contain：cover 按 132×96 裁掉上下，
+     竖长的鼠标只露中间一段。 */
+  inline-size: 128px;
+  block-size: 132px;
+  object-fit: contain;
+  object-position: center;
 }
 .worlds-edge .sponsor-shots span {
   color: var(--muted);

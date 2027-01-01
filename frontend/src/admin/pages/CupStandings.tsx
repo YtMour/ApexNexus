@@ -388,7 +388,7 @@ export default function CupStandings() {
         ) : (
           <TableWrap>
             <THead>
-              <TR>
+              
                 <TH className="w-12">#</TH>
                 <TH>战队</TH>
                 <TH className="w-16 text-right">积分</TH>
@@ -397,7 +397,6 @@ export default function CupStandings() {
                 <TH className="w-20 text-right">最佳</TH>
                 <TH>逐场</TH>
                 <TH className="w-44">晋级阶段</TH>
-              </TR>
             </THead>
             <tbody>
               {rows.map((r) => (
@@ -490,14 +489,13 @@ export default function CupStandings() {
         ) : (
           <TableWrap>
             <THead>
-              <TR>
+              
                 <TH className="w-12">#</TH>
                 <TH>战队</TH>
                 <TH className="w-20 text-right">积分</TH>
                 <TH className="w-20 text-right">击杀</TH>
                 <TH className="w-20 text-right">局数</TH>
                 <TH className="w-40">晋级</TH>
-              </TR>
             </THead>
             <tbody>
               {selected.rows.map((r) => {

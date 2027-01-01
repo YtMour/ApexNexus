@@ -23,6 +23,7 @@ import {
   Layers,
   ListOrdered,
   Map as MapIcon,
+  PencilLine,
   Save,
   Trophy,
   UserPlus,
@@ -59,7 +60,7 @@ import {
   ToolbarField,
 } from "../components/AdminKit";
 import { fetchAdminRegistrations, type AdminRegistrationRow } from "./Registrations";
-import { buildCreateDefaults } from "./Tournaments";
+import { EditTournamentDialog, buildCreateDefaults } from "./Tournaments";
 
 /** 杯赛系列标识。赛事管理里建赛事时填这个才会出现在这一屏。 */
 const CUP_SERIES = "worlds-edge";
@@ -601,6 +602,8 @@ export default function CupSeasons() {
   const [status, setStatus] = useState<string>("all");
   const [confirmDelete, setConfirmDelete] = useState<string[] | null>(null);
   const [creating, setCreating] = useState(false);
+  /** 波 P147.2：行内「编辑」——复用赛事管理那个弹窗，不再长两份编辑逻辑。 */
+  const [editRow, setEditRow] = useState<TournamentView | null>(null);
   /**
    * 波 P146：当前届。以前 series 写死 CUP_SERIES 常量——第二届时整屏看不见。
    * 现在从 /admin/cup-series 列届，下拉切，切完存 cup.eventKey 设置。
@@ -929,7 +932,7 @@ export default function CupSeasons() {
         </Toolbar>
         <TableWrap minWidth="min-w-[1040px]">
           <THead>
-            <TR>
+            
               <TH className="w-9">
                 <input
                   type="checkbox"
@@ -944,7 +947,6 @@ export default function CupSeasons() {
               <TH>窗口</TH>
               <TH className="text-right">奖池</TH>
               <TH className="text-right">操作</TH>
-            </TR>
           </THead>
           <tbody>
             {list.isPending ? (
@@ -1026,6 +1028,18 @@ export default function CupSeasons() {
                             </option>
                           ))}
                         </Select>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          title="编辑赛事"
+                          aria-label="编辑"
+                          onClick={() => {
+                            setSelected(t.id);
+                            setEditRow(t);
+                          }}
+                        >
+                          <PencilLine className="h-3.5 w-3.5" />
+                        </Button>
                         <Button variant="ghost" size="sm" title="复制赛事" aria-label="复制" onClick={() => clone.mutate(t.id)} disabled={clone.isPending}>
                           <Copy className="h-3.5 w-3.5" />
                         </Button>
@@ -1098,6 +1112,16 @@ export default function CupSeasons() {
           </div>
         </Panel>
       )}
+
+      {/* 波 P147.2：赛事管理那个编辑弹窗直接拿来用——杯赛子赛事就是 tournament。 */}
+      <EditTournamentDialog
+        open={editRow !== null}
+        tournament={editRow}
+        onOpenChange={(open) => {
+          if (!open) setEditRow(null);
+          void queryClient.invalidateQueries({ queryKey: qk.admin("tournaments") });
+        }}
+      />
     </div>
   );
 }
@@ -1440,14 +1464,13 @@ function RewardEditor({ rows, onChange, total }: { rows: RewardItem[]; onChange:
       </Toolbar>
       <TableWrap>
         <THead>
-          <TR>
+          
             <TH>目标</TH>
             <TH>名次范围</TH>
             <TH>类型</TH>
             <TH>名称 / 数量</TH>
             <TH>金额</TH>
             <TH className="text-right">操作</TH>
-          </TR>
         </THead>
         <tbody>
           {rows.map((r, i) => (
@@ -1517,13 +1540,12 @@ function TabStages({ stages, onChange }: { stages: StageRow[]; onChange: (next: 
       </Toolbar>
       <TableWrap>
         <THead>
-          <TR>
+          
             <TH>日期</TH>
             <TH>开赛</TH>
             <TH>阶段</TH>
             <TH>每房赛制</TH>
             <TH>分组与晋级</TH>
-          </TR>
         </THead>
         <tbody>
           {stages.map((st, i) => (
@@ -1757,14 +1779,13 @@ function RosterPanel({ tournamentId }: { tournamentId: string }) {
       ) : (
         <TableWrap>
           <THead>
-            <TR>
+            
               <TH>队伍</TH>
               <TH>状态</TH>
               <TH>候补位</TH>
               <TH>队均 ELO</TH>
               <TH>阵容</TH>
               <TH className="text-right">报名于</TH>
-            </TR>
           </THead>
           <tbody>
             {filtered.map((r) => (

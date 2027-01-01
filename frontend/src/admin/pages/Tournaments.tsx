@@ -1405,7 +1405,12 @@ function NewTournamentDialog({
   );
 }
 
-function EditTournamentDialog({
+/**
+ * 编辑赛事弹窗。波 P147.2 起导出给杯赛管理复用——杯赛子赛事就是 tournament，
+ * 编辑逻辑没道理长两份。杯赛管理那一屏原来只有行内的状态 Select，
+ * 想改开赛时间得先滚到下面的详情面板，或者回赛事管理找同一条。
+ */
+export function EditTournamentDialog({
   open,
   tournament,
   onOpenChange,

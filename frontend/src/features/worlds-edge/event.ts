@@ -282,7 +282,7 @@ export const cupSponsors = [
     href: "https://mall.jd.com/index-10050638.html?from=pc",
     blurb:
       "全球少数能独立完成 3D 打印树脂耳机 ID 设计与生产的品牌。圈铁双单元：9.2 mm 动圈搭配 29689 动铁。模拟 7.1 环绕音效，靠脚步声与枪声判断对手方位。8 段 PEQ 调音，手机 App 与电脑网页都能调。可拆卸麦克风支持 AI ENC 环境降噪。面板图案与腔体颜色可定制。",
-    photos: [{ src: "g30", name: "G30" }],
+    photos: [{ src: "epz", name: "G30" }],
   },
 ] as const;
 

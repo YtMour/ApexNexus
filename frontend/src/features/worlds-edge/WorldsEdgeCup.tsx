@@ -80,7 +80,7 @@ const PRIZE_SHOT = {
   cr005: prizeCr005,
   sp005: prizeSp005,
   ultra: prizeUltra,
-  g30: prizeG30,
+  epz: prizeG30,
 } as const;
 
 const SUPPLY = {
