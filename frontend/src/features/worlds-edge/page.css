@@ -1532,10 +1532,17 @@ letter-spacing: 0.06em;
   object-fit: contain;
   object-position: center;
 }
-/* WALLHACK 与致动是横条标，84px 高会把宽度顶出列——单独给一档 */
-.worlds-edge .sponsor-logo img[src*="wallhack"],
+/* WALLHACK 与致动是横条标，84px 高会把宽度顶出列。
+   56px 那档在 260px 的列里只占 157 宽，右边空一大块——
+   WALLHACK 260:73、致动 620:180，按列宽反算：260 宽对应
+   WALLHACK 73px 高、致动 75px 高。给到吃满列宽。 */
+.worlds-edge .sponsor-logo img[src*="wallhack"] {
+  inline-size: 100%;
+  block-size: 73px;
+}
 .worlds-edge .sponsor-logo img[alt="致动 ZD"] {
-  block-size: 56px;
+  inline-size: 100%;
+  block-size: 75px;
 }
 .worlds-edge .sponsor-body {
   display: grid;
