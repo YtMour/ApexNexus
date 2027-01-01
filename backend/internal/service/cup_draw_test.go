@@ -1,0 +1,186 @@
+package service
+
+// 波 P145.7：海选分房抽签。发牌逻辑是纯函数，随机源注入。
+
+import (
+	"fmt"
+	"math/rand"
+	"testing"
+	"time"
+)
+
+func cupDrawFixture(n int) []cupDrawItem {
+	base := time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)
+	out := make([]cupDrawItem, 0, n)
+	for i := 0; i < n; i++ {
+		out = append(out, cupDrawItem{
+			EntryID:  fmt.Sprintf("e%03d", i),
+			TeamID:   fmt.Sprintf("t%03d", i),
+			TeamName: fmt.Sprintf("队%03d", i),
+			At:       base.Add(time.Duration(i) * time.Minute), // 报名顺序 = i
+		})
+	}
+	return out
+}
+
+// cupDrawRooms 造一天 4 房 / 两天 8 房，每房 20 队。
+func cupDrawRooms(days, perDay, cap int) []cupDrawRoom {
+	out := []cupDrawRoom{}
+	for d := 0; d < days; d++ {
+		for r := 0; r < perDay; r++ {
+			out = append(out, cupDrawRoom{
+				TournamentID: fmt.Sprintf("day%d-room%d", d, r),
+				Title:        fmt.Sprintf("海选 第%d天 %c房", d+1, 'A'+r),
+				Stage:        fmt.Sprintf("海选 · 第%d天 · %c房", d+1, 'A'+r),
+				Day:          fmt.Sprintf("2027-01-%02d", 8+d),
+				Capacity:     cap,
+			})
+		}
+	}
+	return out
+}
+
+func TestCupDealRooms按天切块均衡落房(t *testing.T) {
+	items := cupDrawFixture(160)
+	rooms := cupDrawRooms(2, 4, 20) // 8 房 × 20 = 160
+	places, overflow := cupDealRooms(items, rooms, rand.New(rand.NewSource(7)))
+	if len(overflow) != 0 {
+		t.Errorf("超员 %d 支，160 队正好填满 8 房", len(overflow))
+	}
+	if len(places) != 160 {
+		t.Fatalf("落位 %d，要 160", len(places))
+	}
+	perRoom := map[string]int{}
+	for _, p := range places {
+		perRoom[p.Room.TournamentID]++
+	}
+	for id, n := range perRoom {
+		if n != 20 {
+			t.Errorf("房 %s 落了 %d 队，要 20", id, n)
+		}
+	}
+}
+
+func TestCupDealRooms报名顺序决定进哪天(t *testing.T) {
+	items := cupDrawFixture(160)
+	rooms := cupDrawRooms(2, 4, 20)
+	places, _ := cupDealRooms(items, rooms, rand.New(rand.NewSource(7)))
+	day1 := map[string]bool{}
+	for _, p := range places {
+		if p.Room.Day == "2027-01-08" {
+			day1[p.Item.TeamID] = true
+		}
+	}
+	if len(day1) != 80 {
+		t.Fatalf("第 1 天 %d 支，要 80", len(day1))
+	}
+	// 前 80 报名的必须全在第 1 天——洗牌只在块内发生，跨天不串。
+	for i := 0; i < 80; i++ {
+		id := fmt.Sprintf("t%03d", i)
+		if !day1[id] {
+			t.Errorf("%s 报名第 %d 位，却不在第 1 天", id, i+1)
+		}
+	}
+}
+
+func TestCupDealRooms块内确实洗了牌(t *testing.T) {
+	items := cupDrawFixture(80)
+	rooms := cupDrawRooms(1, 4, 20)
+	places, _ := cupDealRooms(items, rooms, rand.New(rand.NewSource(42)))
+	// 不洗牌的话 A 房就是报名前 20 名；洗了就该有前 20 之外的队进来。
+	aRoom := map[string]bool{}
+	for _, p := range places {
+		if p.Room.TournamentID == "day0-room0" { // 第 1 天 A 房
+			aRoom[p.Item.TeamID] = true
+		}
+	}
+	if len(aRoom) != 20 {
+		t.Fatalf("A 房 %d 支，要 20", len(aRoom))
+	}
+	inFirst20 := 0
+	for i := 0; i < 20; i++ {
+		if aRoom[fmt.Sprintf("t%03d", i)] {
+			inFirst20++
+		}
+	}
+	if inFirst20 == 20 {
+		t.Error("A 房正好是报名前 20——牌没洗，还是按报名顺序硬排")
+	}
+}
+
+func TestCupDealRooms同种子可复现(t *testing.T) {
+	items := cupDrawFixture(160)
+	rooms := cupDrawRooms(2, 4, 20)
+	a, _ := cupDealRooms(items, rooms, rand.New(rand.NewSource(11)))
+	b, _ := cupDealRooms(items, rooms, rand.New(rand.NewSource(11)))
+	if len(a) != len(b) {
+		t.Fatalf("两次落位数不同：%d vs %d", len(a), len(b))
+	}
+	for i := range a {
+		if a[i].Room.TournamentID != b[i].Room.TournamentID || a[i].Item.TeamID != b[i].Item.TeamID {
+			t.Fatalf("第 %d 位分房不同——同种子没复现", i)
+		}
+	}
+	c, _ := cupDealRooms(items, rooms, rand.New(rand.NewSource(12)))
+	same := 0
+	for i := range a {
+		if a[i].Item.TeamID == c[i].Item.TeamID && a[i].Room.TournamentID == c[i].Room.TournamentID {
+			same++
+		}
+	}
+	if same > len(a)/2 {
+		t.Errorf("换种子后还有 %d 位没变——随机源没生效", same)
+	}
+}
+
+func TestCupDealRooms超员落overflow(t *testing.T) {
+	items := cupDrawFixture(90)
+	rooms := cupDrawRooms(1, 4, 20) // 80 个位置
+	places, overflow := cupDealRooms(items, rooms, rand.New(rand.NewSource(3)))
+	if len(places) != 80 {
+		t.Errorf("落位 %d，要 80", len(places))
+	}
+	if len(overflow) != 10 {
+		t.Fatalf("超员 %d 支，要 10", len(overflow))
+	}
+	// 超员必须是报名最晚的那 10 支（t080–t089）。
+	seen := map[string]bool{}
+	for _, it := range overflow {
+		seen[it.TeamID] = true
+		if it.TeamID < "t080" {
+			t.Errorf("超员里混进 %s——该是报名最晚的 10 支", it.TeamID)
+		}
+	}
+	if len(seen) != 10 {
+		t.Errorf("超员去重后 %d 支，要 10", len(seen))
+	}
+}
+
+func TestCupDealRooms空房空队列不炸(t *testing.T) {
+	if p, o := cupDealRooms(nil, nil, nil); len(p) != 0 || len(o) != 0 {
+		t.Error("全空该回空")
+	}
+	rooms := cupDrawRooms(1, 4, 20)
+	p, o := cupDealRooms(cupDrawFixture(5), rooms, nil)
+	if len(p) != 5 || len(o) != 0 {
+		t.Errorf("5 队进 4 房：落位 %d 超员 %d，要 5 / 0", len(p), len(o))
+	}
+	p2, o2 := cupDealRooms(cupDrawFixture(5), nil, nil)
+	if len(p2) != 0 || len(o2) != 5 {
+		t.Errorf("没房可发：落位 %d 超员 %d，要 0 / 5", len(p2), len(o2))
+	}
+}
+
+func TestCupDealRooms房容量不齐也填得满(t *testing.T) {
+	rooms := []cupDrawRoom{
+		{TournamentID: "r1", Day: "2027-01-08", Capacity: 20},
+		{TournamentID: "r2", Day: "2027-01-08", Capacity: 15}, // 有一房没满编
+	}
+	places, overflow := cupDealRooms(cupDrawFixture(40), rooms, rand.New(rand.NewSource(5)))
+	if len(places) != 35 {
+		t.Errorf("落位 %d，要 35", len(places))
+	}
+	if len(overflow) != 5 {
+		t.Errorf("超员 %d，要 5", len(overflow))
+	}
+}

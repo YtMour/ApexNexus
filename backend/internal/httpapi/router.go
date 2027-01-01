@@ -336,6 +336,10 @@ func NewRouter(svc *service.Service, cfg config.Config, uploadStore *upload.Stor
 	admin.POST("/cup-entries/assign", cupEntries.assign)
 	admin.POST("/cup-entries/unassign", cupEntries.unassign)
 	admin.POST("/cup-entries/qualifiers", cupEntries.qualifiers)
+	// 波 P145.7：海选分房抽签（按报名顺序随机落房）+ 阶段轨道解锁闸。
+	admin.POST("/cup-entries/draw", cupEntries.draw)
+	admin.GET("/cup-stages", cupEntries.cupStages)
+	admin.POST("/cup-stages/unlock", cupEntries.cupStageUnlock)
 	admin.GET("/cup-entries/export.csv", cupEntries.exportCSV)
 	admin.PATCH("/cup-entries/:id", cupEntries.update)
 	admin.DELETE("/cup-entries/:id", cupEntries.remove)

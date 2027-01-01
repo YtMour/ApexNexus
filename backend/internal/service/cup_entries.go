@@ -711,6 +711,23 @@ type CupMeView struct {
 	SeriesTournaments []model.Tournament `json:"seriesTournaments"`
 	// Members（波 P124）是我这支队的成员名单——杯页「我的战队」列人用。
 	Members []CupMemberView `json:"members"`
+
+	// 波 P145.7：渐进式赛程 + 报名分房。
+	// SeriesStages 把系列赛事归成七条轨道并算好状态（open / locked / done），
+	// 杯页只展开 open 与 done——1 月 8 日开打前不再把 1 月 17 日的总决赛
+	// 跟 16 个海选房一起摊在队长面前。
+	SeriesStages []CupSeriesStage `json:"seriesStages"`
+	// StageUnlock 是生效的解锁闸（auto = 按时间）。
+	StageUnlock string `json:"stageUnlock"`
+	// EntryTournament 是母赛事（整届报名池）：队长的「报名海选」打它，
+	// 不再从 16 个海选房里挑一间。
+	EntryTournament *model.Tournament `json:"entryTournament"`
+	// PoolRegistered 是我这支队已经报进池子了（母赛事有报名）。
+	PoolRegistered bool `json:"poolRegistered"`
+	// MyDrawRoom 是我这支队的海选房（stage 文案），空 = 还没抽。
+	MyDrawRoom string `json:"myDrawRoom"`
+	// MyDrawnAt 是分房时刻。
+	MyDrawnAt *time.Time `json:"myDrawnAt"`
 }
 
 // CupMemberView 是杯页战队卡的成员行。
@@ -732,6 +749,8 @@ func (s *Service) CupMe(user *model.User) (*CupMeView, error) {
 		EventKey:          CupEventKey,
 		Registrations:     []model.Registration{},
 		SeriesTournaments: []model.Tournament{},
+		SeriesStages:      []CupSeriesStage{},
+		StageUnlock:       CupStageUnlockAuto,
 	}
 
 	var memberships []model.TeamMember
@@ -847,10 +866,41 @@ func (s *Service) CupMe(user *model.User) (*CupMeView, error) {
 
 	var ts []model.Tournament
 	if err := s.DB.Where("series = ?", CupEventKey).
-		Order("starts_at DESC").Limit(50).Find(&ts).Error; err != nil {
+		Order("starts_at ASC").Limit(80).Find(&ts).Error; err != nil {
 		return nil, err
 	}
 	view.SeriesTournaments = ts
+
+	// 波 P145.7：归轨 + 算解锁态。杯页赛程安排吃 seriesStages，
+	// seriesTournaments 留着给老前端与后台。
+	stagesView, err := s.CupSeriesStageView(CupEventKey)
+	if err != nil {
+		return nil, err
+	}
+	view.SeriesStages = stagesView.Stages
+	view.StageUnlock = stagesView.Unlock
+	if parent := cupEntryTournament(ts); parent != nil {
+		view.EntryTournament = parent
+	}
+
+	// 波 P145.7：我这支队报没报进池子、抽到哪个房。
+	if len(teamIDs) > 0 {
+		if view.EntryTournament != nil {
+			var n int64
+			if err := s.DB.Model(&model.Registration{}).
+				Where("tournament_id = ? AND team_id IN ?", view.EntryTournament.ID, teamIDs).
+				Count(&n).Error; err != nil {
+				return nil, err
+			}
+			view.PoolRegistered = n > 0
+		}
+		var e model.CupEntry
+		if err := s.DB.Where("event_key = ? AND built_team_id IN ? AND draw_room <> ''",
+			CupEventKey, teamIDs).Order("drawn_at DESC").First(&e).Error; err == nil {
+			view.MyDrawRoom = e.DrawRoom
+			view.MyDrawnAt = e.DrawnAt
+		}
+	}
 	return view, nil
 }
 

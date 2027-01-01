@@ -194,6 +194,56 @@ func (h *cupEntryHandler) qualifiers(c *gin.Context) {
 	respondOK(c, http.StatusOK, res)
 }
 
+// draw 是海选分房抽签（波 P145.7）：{eventKey, dryRun, reset, seed}。
+//
+// 队长不再挑房——报进报名池，按报名顺序随机落进海选 A/B/C/D。
+// dryRun 只出预览，reset 先撤掉抽过的再抽。
+func (h *cupEntryHandler) draw(c *gin.Context) {
+	var in service.CupDrawInput
+	in.EventKey = c.Query("eventKey")
+	// 无 body 的 POST 是合法调用（「就点一下抽签」），ShouldBindJSON 那时直接
+	// EOF——所以先看 ContentLength，别把它当成参数错误。
+	if c.Request.ContentLength > 0 {
+		if err := c.ShouldBindJSON(&in); err != nil {
+			respondError(c, service.BadRequest("参数格式不对"))
+			return
+		}
+	}
+	res, err := h.svc.DrawCupQualifiers(in)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, res)
+}
+
+// cupStages 是阶段轨道视图（波 P145.7）：后台预览杯页会展开到哪一轨。
+func (h *cupEntryHandler) cupStages(c *gin.Context) {
+	view, err := h.svc.CupSeriesStageView(c.Query("eventKey"))
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, view)
+}
+
+// cupStageUnlock 是解锁闸：{unlock} 空串 = 回到按时间自动。
+func (h *cupEntryHandler) cupStageUnlock(c *gin.Context) {
+	var in struct {
+		Unlock string `json:"unlock"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		respondError(c, service.BadRequest("参数格式不对"))
+		return
+	}
+	u, err := h.svc.SetCupStageUnlock(in.Unlock)
+	if err != nil {
+		respondError(c, err)
+		return
+	}
+	respondOK(c, http.StatusOK, gin.H{"unlock": u})
+}
+
 // register 是站内报名（波 P124）：{teamId} → self 采集单。
 func (h *cupEntryHandler) register(c *gin.Context) {
 	user := currentUser(c)

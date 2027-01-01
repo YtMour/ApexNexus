@@ -93,9 +93,15 @@ type CupEntry struct {
 	// groupAB=A/B 组、final20=决赛20强。空 = 未晋级；后台总积分榜页批量设。
 	AdvanceStage string     `gorm:"size:24;index" json:"advanceStage"`
 	AdvancedAt   *time.Time `json:"advancedAt"`
-	ImportedBy   string     `gorm:"size:36" json:"importedBy"`
-	CreatedAt    time.Time  `json:"createdAt"`
-	UpdatedAt    time.Time  `json:"updatedAt"`
+	// DrawRoom / DrawnAt（波 P145.7）：海选分房抽签的结果。
+	// 队长不挑房——报进报名池，按报名顺序随机落进某一房，DrawRoom 存那场的
+	// stage 文案（「海选 · 第1天 · B房」），杯页据此显示「你在第几房」。
+	// 空 = 还没抽过。
+	DrawRoom   string     `gorm:"size:64;index" json:"drawRoom"`
+	DrawnAt    *time.Time `json:"drawnAt"`
+	ImportedBy string     `gorm:"size:36" json:"importedBy"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	UpdatedAt  time.Time  `json:"updatedAt"`
 }
 
 func (CupEntry) TableName() string { return "cup_entries" }
