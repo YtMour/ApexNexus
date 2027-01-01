@@ -753,7 +753,10 @@ letter-spacing: 0.06em;
 @media (min-width: 1080px) {
   .worlds-edge .chapter--split {
     grid-template-columns: minmax(230px, 296px) minmax(0, 1fr);
-    align-items: start;
+    /* 这里原来是 start——两栏各自按内容高，说明栏 630、规则表 530，
+       右卡底下就短一截。要的是行高由最高那栏定、右卡跟着撑满，
+       说明栏自己 align-content: start 顶对齐，所以下面留空是对的。 */
+    align-items: stretch;
   }
 }
 .worlds-edge .chapter-aside {

@@ -36,7 +36,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/form";
 import { api, qk } from "@/lib/api";
 import type { RewardItem, TournamentStatus, TournamentView } from "@/lib/types";
-import { cupPhaseLabel, cupStages } from "@/features/worlds-edge/event";
+import { cupPhaseLabel, cupStages, type StageRow } from "@/features/worlds-edge/event";
 
 import { Loader2 } from "lucide-react";
 
@@ -88,17 +88,219 @@ const REG_STATUS: Record<string, string> = {
   selected: "已选中",
 };
 
-type TabKey = "overview" | "quota" | "rewards" | "maps" | "require" | "stages" | "roster";
+type TabKey = "overview" | "quota" | "format" | "rewards" | "maps" | "require" | "stages" | "roster";
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: "overview", label: "概览" },
   { key: "quota", label: "名额与候补" },
+  { key: "format", label: "赛制与晋级" },
   { key: "rewards", label: "奖池" },
   { key: "maps", label: "地图" },
   { key: "require", label: "参赛要求" },
   { key: "stages", label: "阶段日程" },
   { key: "roster", label: "报名队伍" },
 ];
+
+/* ------------------------------- 赛制推导 -------------------------------- */
+
+/**
+ * 晋级参数。全部是**可改的**——320 是暂定值，房数、保送名额、
+ * 外卡数跟着它重算，写死一个数就等于把赛制钉死。
+ *
+ * 链路（第一届的实况）：
+ *   320 队 → 海选 4 天 × 4 房 = 16 房，每房前 4 保送 = 64 队
+ *   → 总积分榜补 16 张外卡 → 名单 80 队
+ *   → 复选 4 房，每房前 10 → 40 队
+ *   → A/B 两组各 20，前十进胜者组、后十进败者组首轮
+ *   → 胜者组一场（前 10 直进决赛）
+ *   → 败者组两场，各出 10 队
+ *   → 决赛 20 队，50 分赛点
+ */
+export type CupFormat = {
+  /** 初始队伍数——房量与晋级数都从它推 */
+  seed: number;
+  qualDays: number;
+  qualRooms: number;
+  qualAdvance: number;
+  /** 海选结束后按总积分榜补进来的名额（外卡） */
+  leaderboard: number;
+  repRooms: number;
+  repAdvance: number;
+  /** A / B 两组 */
+  groupCount: number;
+  winnersTop: number;
+  mpThreshold: number;
+};
+
+const CUP_FORMAT_DEFAULT: CupFormat = {
+  seed: 320,
+  qualDays: 4,
+  qualRooms: 4,
+  qualAdvance: 4,
+  leaderboard: 16,
+  repRooms: 4,
+  repAdvance: 10,
+  groupCount: 2,
+  winnersTop: 10,
+  mpThreshold: 50,
+};
+
+type Derived = {
+  /** 海选总房数 */
+  qualRooms: number;
+  /** 保送直晋 */
+  direct: number;
+  /** 直晋 + 外卡 = 复选名单 */
+  field: number;
+  /** 复选晋级 */
+  rep: number;
+  /** 每组多少队 */
+  perGroup: number;
+  /** 胜者组名额 */
+  winners: number;
+  /** 首轮就进败者组的 */
+  losers: number;
+  /** 决赛席位 */
+  final: number;
+  steps: { label: string; value: string; note: string }[];
+};
+
+function deriveFormat(f: CupFormat): Derived {
+  const qualRooms = f.qualDays * f.qualRooms;
+  const direct = qualRooms * f.qualAdvance;
+  const field = direct + f.leaderboard;
+  const rep = f.repRooms * f.repAdvance;
+  const perGroup = Math.floor(rep / f.groupCount);
+  const winners = f.groupCount * f.winnersTop;
+  const losers = rep - winners;
+  const final = Math.max(winners, losers) * 2 - winners;
+  return {
+    qualRooms,
+    direct,
+    field,
+    rep,
+    perGroup,
+    winners,
+    losers,
+    final,
+    steps: [
+      { label: "初始队伍", value: `${f.seed} 队`, note: "暂定值，改了就往下重算" },
+      {
+        label: "海选",
+        value: `${f.qualDays} 天 × ${f.qualRooms} 房 = ${qualRooms} 房`,
+        note: `每房前 ${f.qualAdvance} 名保送，共 ${direct} 队直晋`,
+      },
+      {
+        label: "积分榜外卡",
+        value: `+ ${f.leaderboard} 队`,
+        note: `直晋 ${direct} + 外卡 ${f.leaderboard} = 复选名单 ${field} 队`,
+      },
+      {
+        label: "复选",
+        value: `${f.repRooms} 房`,
+        note: `每房前 ${f.repAdvance} 名晋级，共 ${rep} 队进正赛`,
+      },
+      {
+        label: "分组",
+        value: `A / B 各 ${perGroup} 队`,
+        note: `前 ${f.winnersTop} 进胜者组，后 ${perGroup - f.winnersTop} 进败者组首轮`,
+      },
+      {
+        label: "胜者组",
+        value: `${winners} 队一场`,
+        note: `前 ${f.winnersTop} 名直进决赛，后 ${winners - f.winnersTop} 名进败者组`,
+      },
+      {
+        label: "败者组",
+        value: `${losers} 队两轮`,
+        note: `首轮出 ${Math.floor(losers / 2)} 队，次轮 ${losers} 队争最后 ${Math.floor(losers / 2)} 席`,
+      },
+      { label: "决赛", value: `${final} 队`, note: `从零起分，先到 ${f.mpThreshold} 分且赢下该局即夺冠` },
+    ],
+  };
+}
+
+const FORMAT_KEY = (id: string) => `apexnexus.cup-format:${id}`;
+
+function readFormat(id: string): CupFormat {
+  try {
+    const raw = localStorage.getItem(FORMAT_KEY(id));
+    if (!raw) return CUP_FORMAT_DEFAULT;
+    return { ...CUP_FORMAT_DEFAULT, ...(JSON.parse(raw) as Partial<CupFormat>) };
+  } catch {
+    return CUP_FORMAT_DEFAULT;
+  }
+}
+
+/** 从参数推阶段日程——日期从开赛日往后排，中间留休赛。 */
+function buildStages(f: CupFormat, startsAt: string): StageRow[] {
+  const d = deriveFormat(f);
+  const base = new Date(startsAt);
+  const day = (offset: number) => {
+    const t = new Date(base.getTime() + offset * 86400000);
+    return `${String(t.getMonth() + 1).padStart(2, "0")}.${String(t.getDate()).padStart(2, "0")}`;
+  };
+  const qualEnd = day(f.qualDays - 1);
+  const rep = f.qualDays;
+  const rest = f.qualDays + 1;
+  const group = f.qualDays + 2;
+  const win = f.qualDays + 3;
+  const lose2 = f.qualDays + 4;
+  const final = f.qualDays + 5;
+  return [
+    {
+      date: f.qualDays > 1 ? `${day(0)}–${qualEnd}` : day(0),
+      time: "19:30",
+      phase: "海选初赛",
+      rules: "6 局积分制",
+      detail: `每天 ${f.qualRooms} 房共 ${d.qualRooms} 房，每房前 ${f.qualAdvance} 名直晋；共 ${d.direct} 队直晋，另发 ${f.leaderboard} 张外卡`,
+    },
+    {
+      date: day(rep),
+      time: "19:30",
+      phase: "海选复赛",
+      rules: "6 局积分制",
+      detail: `${d.field} 队分 ${f.repRooms} 房，每房取前 ${f.repAdvance} 名，共 ${d.rep} 队晋级`,
+    },
+    { date: day(rest), time: "—", phase: "休赛", rules: "—", detail: `复核 ${d.rep} 强名单，公布 A / B 分组`, off: true },
+    {
+      date: day(group),
+      time: "19:00",
+      phase: "胜败分组赛",
+      rules: "6 局积分制",
+      detail: `${f.groupCount} 房各 ${d.perGroup} 队，前 ${f.winnersTop} 名进胜者组，后 ${d.perGroup - f.winnersTop} 名进败者组首轮`,
+    },
+    {
+      date: day(win),
+      time: "19:00",
+      phase: "淘汰赛 · 胜者组",
+      rules: "6 局积分制",
+      detail: `${d.winners} 队一场，前 ${f.winnersTop} 名直进决赛`,
+    },
+    {
+      date: day(win),
+      time: "19:00",
+      phase: "淘汰赛 · 败者组首轮",
+      rules: "6 局积分制",
+      detail: `${d.losers} 队一场，前 ${Math.floor(d.losers / 2)} 名进次轮`,
+    },
+    {
+      date: day(lose2),
+      time: "19:00",
+      phase: "淘汰赛 · 败者组次轮",
+      rules: "6 局积分制",
+      detail: `${d.losers} 队争夺最后 ${Math.floor(d.losers / 2)} 个决赛席位`,
+    },
+    {
+      date: day(final),
+      time: "19:00",
+      phase: "总决赛",
+      rules: `${f.mpThreshold} 分赛点制 · 不限局数`,
+      detail: `${d.final} 队从零起分，开局前净分已达 ${f.mpThreshold} 分的队伍，赢下该局即夺冠`,
+      final: true,
+    },
+  ] as StageRow[];
+}
 
 /** PATCH 的载荷形状：只送这一屏能改的字段。 */
 type CupPatch = Partial<
@@ -235,6 +437,10 @@ export default function CupSeasons() {
       setTab("overview");
       setCreating(false);
       toast.success(`《${row.title}》已创建（筹备中），在列表里点状态改「报名中」就开放报名`);
+    },
+    /* 没有这一段的话 422/400 全静默——点「创建杯赛」什么都不发生 */
+    onError: (error) => {
+      toast.error("创建失败：" + ((error as Error).message || String(error)));
     },
   });
 
@@ -552,6 +758,8 @@ function CupDetail({
 }) {
   const [draft, setDraft] = useState(() => toDraft(row));
   const [rewardDraft, setRewardDraft] = useState<RewardItem[]>(() => (row.rewards ?? []).map((r) => ({ ...r })));
+  /** 阶段日程：本地一份，赛制页签能按参数重推 */
+  const [stages, setStages] = useState<StageRow[]>(() => cupStages);
 
   /** 服务端数据变了（别人改的 / 保存回来）跟着走，除非本地正在改。 */
   useEffect(() => {
@@ -683,6 +891,10 @@ function CupDetail({
         />
       )}
 
+      {tab === "format" && (
+        <TabFormat startsAt={row.startsAt} stages={stages} onGenerate={setStages} />
+      )}
+
       {tab === "maps" && (
         <div className="grid gap-3 px-4 py-4 md:grid-cols-2">
           <div>
@@ -723,19 +935,7 @@ function CupDetail({
         </div>
       )}
 
-      {tab === "stages" && (
-        <div className="px-4 py-4">
-          <Toolbar>
-            <ToolbarField label="说明" className="flex-1">
-              <p className="text-[12px] leading-relaxed text-muted">
-                八个阶段的日期与晋级规则跟着赛季走，赛事页与这一屏读同一份。
-                要改单届日期在赛事管理里改 tournament 的 startsAt。
-              </p>
-            </ToolbarField>
-          </Toolbar>
-          <StageTable stages={cupStages} window={row.startsAt} />
-        </div>
-      )}
+      {tab === "stages" && <TabStages stages={stages} onChange={setStages} />}
 
       {tab === "roster" && <RosterPanel tournamentId={row.id} />}
     </Panel>
@@ -865,9 +1065,19 @@ function RewardEditor({ rows, onChange, total }: { rows: RewardItem[]; onChange:
   );
 }
 
-function StageTable({ stages, window: startAt }: { stages: typeof cupStages; window: string }) {
+/** 阶段日程：可编辑。赛制页签能按参数整批重排。 */
+function TabStages({ stages, onChange }: { stages: StageRow[]; onChange: (next: StageRow[]) => void }) {
+  const set = (i: number, key: keyof StageRow, value: string) =>
+    onChange(stages.map((st, j) => (j === i ? { ...st, [key]: value } : st)));
   return (
-    <>
+    <div className="px-4 py-4">
+      <Toolbar>
+        <ToolbarField label="说明" className="flex-1">
+          <p className="text-[12px] leading-relaxed text-muted">
+            八行都能改。要整批重排去「赛制与晋级」改参数再点「按参数重排」。
+          </p>
+        </ToolbarField>
+      </Toolbar>
       <TableWrap>
         <THead>
           <TR>
@@ -879,23 +1089,150 @@ function StageTable({ stages, window: startAt }: { stages: typeof cupStages; win
           </TR>
         </THead>
         <tbody>
-          {stages.map((st) => (
-            <TR key={st.phase + st.date}>
-              <TD className="whitespace-nowrap font-semibold text-ink">{st.date}</TD>
-              <TD className="whitespace-nowrap text-muted">{st.time}</TD>
-              <TD className="whitespace-nowrap font-semibold text-ink">{st.phase}</TD>
-              <TD className="whitespace-nowrap text-muted">{st.rules}</TD>
-              <TD className="text-muted">{st.detail}</TD>
+          {stages.map((st, i) => (
+            <TR key={i}>
+              <TD className="w-[130px]">
+                <Input value={st.date} onChange={(e) => set(i, "date", e.target.value)} />
+              </TD>
+              <TD className="w-[100px]">
+                <Input value={st.time} onChange={(e) => set(i, "time", e.target.value)} />
+              </TD>
+              <TD className="w-[160px]">
+                <Input value={st.phase} onChange={(e) => set(i, "phase", e.target.value)} />
+              </TD>
+              <TD className="w-[150px]">
+                <Input value={st.rules} onChange={(e) => set(i, "rules", e.target.value)} />
+              </TD>
+              <TD>
+                <Input value={st.detail} onChange={(e) => set(i, "detail", e.target.value)} />
+              </TD>
             </TR>
           ))}
+          {!stages.length && (
+            <TR>
+              <TD colSpan={5}>
+                <EmptyBlock title="没有阶段" hint="去「赛制与晋级」按参数排一份。" />
+              </TD>
+            </TR>
+          )}
         </tbody>
       </TableWrap>
+    </div>
+  );
+}
+
+/* -------------------------------- 赛制与晋级 ------------------------------ */
+
+/**
+ * 参数 + 推导链 + 一键重排阶段日程。
+ * 320 是暂定值，改了就往下重算——房数、保送名额、外卡数、分组、
+ * 胜败组席位全跟着走，不写死任何一个数。
+ *
+ * 参数存 localStorage（按 tournament id）——tournament 上还没有这几个字段，
+ * 后端加列之后把 readFormat 换成 query 即可，推导与 UI 不动。
+ */
+function TabFormat({
+  startsAt,
+  stages,
+  onGenerate,
+}: {
+  startsAt: string;
+  stages: StageRow[];
+  onGenerate: (next: StageRow[]) => void;
+}) {
+  const [format, setFormat] = useState<CupFormat>(() => readFormat(CUP_SERIES));
+  const derived = useMemo(() => deriveFormat(format), [format]);
+  const set = <K extends keyof CupFormat>(key: K, value: number) => {
+    const next = { ...format, [key]: value };
+    setFormat(next);
+    try {
+      localStorage.setItem(FORMAT_KEY("current"), JSON.stringify(next));
+    } catch {
+      /* 隐私模式写不进去就算了，至少这一屏能用 */
+    }
+  };
+  return (
+    <div className="px-4 py-4">
+      <div className="grid gap-3 md:grid-cols-4">
+        <div className="md:col-span-2">
+          <Label htmlFor="f-seed">初始队伍数</Label>
+          <Input id="f-seed" type="number" min={4} step={4} value={format.seed} onChange={(e) => set("seed", Number(e.target.value))} />
+        </div>
+        <div>
+          <Label htmlFor="f-days">海选天数</Label>
+          <Input id="f-days" type="number" min={1} max={14} step={1} value={format.qualDays} onChange={(e) => set("qualDays", Number(e.target.value))} />
+        </div>
+        <div>
+          <Label htmlFor="f-rooms">每天房数</Label>
+          <Input id="f-rooms" type="number" min={1} max={12} step={1} value={format.qualRooms} onChange={(e) => set("qualRooms", Number(e.target.value))} />
+        </div>
+        <div>
+          <Label htmlFor="f-adv">每房保送</Label>
+          <Input id="f-adv" type="number" min={1} max={20} step={1} value={format.qualAdvance} onChange={(e) => set("qualAdvance", Number(e.target.value))} />
+        </div>
+        <div>
+          <Label htmlFor="f-lb">积分榜外卡</Label>
+          <Input id="f-lb" type="number" min={0} step={1} value={format.leaderboard} onChange={(e) => set("leaderboard", Number(e.target.value))} />
+        </div>
+        <div>
+          <Label htmlFor="f-rep-rooms">复选房数</Label>
+          <Input id="f-rep-rooms" type="number" min={1} max={12} step={1} value={format.repRooms} onChange={(e) => set("repRooms", Number(e.target.value))} />
+        </div>
+        <div>
+          <Label htmlFor="f-rep-adv">复选每房晋级</Label>
+          <Input id="f-rep-adv" type="number" min={1} max={20} step={1} value={format.repAdvance} onChange={(e) => set("repAdvance", Number(e.target.value))} />
+        </div>
+        <div>
+          <Label htmlFor="f-groups">分组数</Label>
+          <Input id="f-groups" type="number" min={1} max={4} step={1} value={format.groupCount} onChange={(e) => set("groupCount", Number(e.target.value))} />
+        </div>
+        <div>
+          <Label htmlFor="f-win">胜者组名额（每组）</Label>
+          <Input id="f-win" type="number" min={1} max={20} step={1} value={format.winnersTop} onChange={(e) => set("winnersTop", Number(e.target.value))} />
+        </div>
+        <div>
+          <Label htmlFor="f-mp">决赛赛点分</Label>
+          <Input id="f-mp" type="number" min={10} max={200} step={5} value={format.mpThreshold} onChange={(e) => set("mpThreshold", Number(e.target.value))} />
+        </div>
+      </div>
+
+      <div className="mt-4 border border-line bg-panel-2/40">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted">晋级推导</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              onGenerate(buildStages(format, startsAt));
+              toast.success(`阶段日程已按参数重排（${stages.length} 行）`);
+            }}
+          >
+            <ListOrdered className="h-3.5 w-3.5" />
+            按参数重排
+          </Button>
+        </div>
+        <ol className="grid gap-px bg-line/40 md:grid-cols-2">
+          {derived.steps.map((step, i) => (
+            <li key={step.label} className="flex items-start gap-3 bg-panel px-3 py-2.5">
+              <span className="mt-0.5 font-mono text-[11px] tabular-nums text-muted">{String(i + 1).padStart(2, "0")}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-display text-[13px] font-semibold text-ink">{step.label}</span>
+                  <span className="font-mono text-[12px] tabular-nums text-ember">{step.value}</span>
+                </span>
+                <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">{step.note}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
       <p className="mt-3 flex gap-2 text-[12px] leading-relaxed text-muted">
-        <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ember" />
-        开赛 {startAt && !Number.isNaN(new Date(startAt).getTime()) ? new Date(startAt).toLocaleString("zh-CN") : "未定"}。
-        赛事页的「赛制与日程」读同一份 cupStages。
+        <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ember" />
+        参数存在浏览器本地（tournament 上还没有这几列）。后端加列之后把 readFormat 换成 query 即可，
+        推导与 UI 不动。现在阶段日程有 {stages.length} 行，点「按参数重排」整批覆盖。
       </p>
-    </>
+    </div>
   );
 }
 
