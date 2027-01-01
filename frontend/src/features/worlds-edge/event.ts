@@ -310,6 +310,18 @@ export type CupSeason = {
   prizes: { place: string; amount: string }[];
   /** 参赛要求 */
   require: { roster: string; level: number; perPlayer: string; sign: string };
+  /** 赛制键，对应 cupSeasonFormats */
+  format: string;
+  /** 名额满了怎么办：进候补队列，或者按 expandStep 自动扩容 */
+  overflow: "waitlist" | "expand";
+  /** 每次扩容加多少队 */
+  expandStep: number;
+  /** 扩容上限，0 表示不限 */
+  expandMax: number;
+  /** 候补队列里的队伍数 */
+  waitlist: number;
+  /** 这一届的阶段日程——阶段结构共用，日期各届不同 */
+  stages: { date: string; time: string; phase: string; rules: string; detail: string }[];
 };
 
 export const cupPhaseLabel: Record<CupSeasonPhase, string> = {
@@ -344,6 +356,12 @@ export const cupSeasons: CupSeason[] = [
       { place: "第 6–10 名", amount: "每队 50 元" },
     ],
     require: { roster: "3 首发 + 1 替补", level: 100, perPlayer: "每人限报一队", sign: "赛前 30 分钟签到" },
+    format: "points",
+    overflow: "expand",
+    expandStep: 64,
+    expandMax: 512,
+    waitlist: 0,
+    stages: cupStages,
   },
   {
     code: "WEC-00",
@@ -361,6 +379,12 @@ export const cupSeasons: CupSeason[] = [
     ],
     prizes: [{ place: "冠军", amount: "虚拟奖牌" }],
     require: { roster: "3 首发", level: 50, perPlayer: "不限", sign: "赛前 20 分钟签到" },
+    format: "algs",
+    overflow: "waitlist",
+    expandStep: 16,
+    expandMax: 0,
+    waitlist: 7,
+    stages: cupStages.slice(0, 5),
   },
 ] as const;
 
@@ -371,3 +395,18 @@ export const cupSeasonFormats = [
   { value: "single", label: "单局淘汰" },
   { value: "double", label: "双败淘汰" },
 ] as const;
+
+/**
+ * 示例报名队伍。前台赛事页的报名区与后台的杯赛管理读同一份——
+ * 后台要按名额切正式名单与候补，得有队伍可切。
+ */
+export const cupRoster = [
+  { tag: "FF", name: "霜火小队", captain: "小雪", players: ["青柠", "阿洛"], color: "#1c61d7" },
+  { tag: "MO", name: "橘子汽水", captain: "橙子", players: ["柚子", "乌龙"], color: "#c45313" },
+  { tag: "PG", name: "企鹅冲锋队", captain: "冰块", players: ["团子", "阿白"], color: "#097866" },
+  { tag: "SN", name: "雪线之上", captain: "松露", players: ["谷雨", "三七"], color: "#6652c7" },
+  { tag: "SK", name: "晴空万里", captain: "风铃", players: ["阿飞", "北岛"], color: "#0d79b5" },
+  { tag: "ST", name: "星轨列车", captain: "布丁", players: ["洛洛", "蓝莓"], color: "#b2376d" },
+  { tag: "AZ", name: "暗号电台", captain: "回音", players: ["噪点", "残响"], color: "#8a5b2b" },
+  { tag: "NV", name: "夜航星", captain: "灯塔", players: ["罗盘", "舷窗"], color: "#3f4fa8" },
+];

@@ -28,6 +28,7 @@ import {
   cupSponsors,
   cupRules,
   cupSections,
+  cupRoster,
   cupSignupChecklist,
   cupSignupRules,
   cupSlogan,
@@ -171,15 +172,8 @@ function CupDrift() {
 }
 const SECTION_IDS: string[] = cupSections.map((s) => s.id);
 
-// 示例名单：报名状态只存在当前页面，不写账号也不写赛事接口。
-const demoTeams = [
-  { tag: "FF", name: "霜火小队", captain: "小雪", players: ["青柠", "阿洛"], color: "#1c61d7" },
-  { tag: "MO", name: "橘子汽水", captain: "橙子", players: ["柚子", "乌龙"], color: "#c45313" },
-  { tag: "PG", name: "企鹅冲锋队", captain: "冰块", players: ["团子", "阿白"], color: "#097866" },
-  { tag: "SN", name: "雪线之上", captain: "松露", players: ["谷雨", "三七"], color: "#6652c7" },
-  { tag: "SK", name: "晴空万里", captain: "风铃", players: ["阿飞", "北岛"], color: "#0d79b5" },
-  { tag: "ST", name: "星轨列车", captain: "布丁", players: ["洛洛", "蓝莓"], color: "#b2376d" },
-];
+/* 示例名单在 event.ts 的 cupRoster——后台的杯赛管理也要读同一份 */
+const demoTeams = cupRoster;
 type Team = (typeof demoTeams)[number];
 const teams: Team[] = CUP_DEMO ? demoTeams : [];
 

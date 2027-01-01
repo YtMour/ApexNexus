@@ -253,6 +253,14 @@
 }
 /* 窄屏图高不够撑内容，hero-in 回到正常流 */
 @media (max-width: 900px) {
+  /* hero-in 住在 hero-media 里面（桌面要靠 absolute inset:0 对齐图的垂直中心）。
+     窄屏它回到正常流，就变成 media 的第二个流内子元素——media 的
+     max-block-size: min(68vw, 94dvh) 在 390 宽下只有 265px，加上 overflow: clip
+     正好把整块内容裁掉。窄屏 media 不限高、不裁。 */
+  .worlds-edge .hero-media {
+    max-block-size: none;
+    overflow: visible;
+  }
   .worlds-edge .hero-in {
     position: relative;
     inset: auto;
@@ -398,6 +406,17 @@
   overflow: clip;
   background: var(--line-soft);
   backdrop-filter: blur(8px);
+}
+@media (max-width: 900px) {
+  /* 数据条原来负 margin 35px 压在 hero 下沿，z-index 8 又高过 hero-in 的 7——
+  窄屏 hero-in 回到正常流之后那 35px 正好盖在标题上，主字标整块看不见。
+  窄屏不需要压：hero-in 已经在流里，条子紧跟其后就行。
+  这条必须排在 .hero-strip 定义之后——同特异性靠源序才赢。
+*/
+.worlds-edge .hero-strip {
+  margin-block-start: 0;
+  z-index: 6;
+}
 }
 .worlds-edge .hero-strip div {
   display: grid;
