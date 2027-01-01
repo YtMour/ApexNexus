@@ -1,5 +1,17 @@
 # ApexNexus 更新记录
 
+## v35.34.1 — 波 P144.1：杯赛管理挪后台 + 六处修正（2027-01-01）
+
+- **杯赛管理挪到后台**：用户端那一章是给用户看的，赛季的创建与推进是组织者的活。`/admin/cup-entries`（杯赛名单）换成 `/admin/cup-seasons`（杯赛管理）——原来那条链路是甲方回填 CSV → 导入 → 勾选批量开通账号 → 导出账号密码清单发回甲方，账户体系回归站点常规注册流程之后整条作废。新页用 AdminKit 的 PageHeader / Metric / PanelHead / TableWrap：四个指标块 + 新建赛季表单 + 赛季表 + 状态推进。数据暂存本地 `cupSeasons`，后端接口定了换 query/mutation，表格与表单不动。`CupEntries.tsx` 删掉，导航项的 `perms` 从三个键收成 `tournaments.manage`。杯赛页的 07 章与 `.cup-manage` 那 190 行 CSS 一起走。
+- **`@keyframes` 必须在 `@media` 外面**：`cup-drift` 的 keyframes 嵌在 `@media (prefers-reduced-motion: no-preference)` 里，dev 不 minify 所以本地看着是好的，过一遍 Tailwind v4 的 CSS 管线（Lightning CSS）之后线上那条 `animation` 声明找不到关键帧，32 个装饰就静止在原地。移到顶层。同一个坑 `cup-rise` 也在 media 里，但它嵌在 `@supports` 里侥幸活下来了。
+- **地图顺序**：世界尽头 → 风暴点 → 电力区。电力区原来排第一。
+- **表格滑动条**：`.stages` 六列的内容宽度之和超过容器就拉出横向滚动条——它本来就是自适应布局。`.tablewrap:has(> .stages)` 改 `overflow: clip` + `.stages { table-layout: fixed }`，窄屏交给列内换行。实测 `scrollWidth === clientWidth`。
+- **hero 往天空**：`align-content: center` 改 `start` + `padding-block-start: clamp(4.2rem, 12vh, 8.5rem)`，标题落在天空那一段，不再压住冰塔与村落。
+- **aside 提亮**：说明文字吃页面级 `--muted #a3c1dc`，压在深底上偏暗一档。`.chapter-aside` 局部提到 `#c4daf0` 并锁 `opacity: 1`；`.chapter-note` 从 `cup-rise` 的选择器列表里拿出来——scroll-driven 的 `animation-fill-mode: both` 在某些滚动位置会把它停在低透明度上。
+- **站底遮罩减轻**：`#04121fb8 → #04121fd9 → #04121ff2` 收到 `#04121f59 → #04121f8c → #04121fd1`，雪带图别压成一片死黑。
+- **harness 补两个 mock**：`/api/me/permissions` 返回宽权限集（空集合等于全拒，后台页在 harness 里进不去）、`/api/shop/ads` 返回 `[]`（AdSlot 直接 `[...data]` 展开，给对象就 `data is not iterable`）。
+- **AdminKit 的 `TableWrap` 自己就是 `<table>`**，外面再包一层 `<table>` 会触发 React 的 `<%s> cannot contain a nested %s` 警告。名额上限只算开放赛季的 cap——两个赛季加起来 416，既不是容量也不是占用。
+
 ## v35.34.0 — 波 P144：奖金奖品提到首位 + 杯赛管理 + 雪带归位（2027-01-01）
 
 六条一起。

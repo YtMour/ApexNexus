@@ -28,9 +28,6 @@ import {
   cupSponsors,
   cupRules,
   cupSections,
-  cupPhaseLabel,
-  cupSeasonFormats,
-  cupSeasons,
   cupSignupChecklist,
   cupSignupRules,
   cupSlogan,
@@ -41,7 +38,6 @@ import {
   starterLimit,
   teamLimit,
 } from "./event";
-import type { CupSeason, CupSeasonPhase } from "./event";
 import { Chapter } from "./Chapter";
 import { CupPlayerPanels, CupScheduleCard } from "./CupPanels";
 
@@ -597,199 +593,6 @@ function Crew() {
   );
 }
 
-/* --------------------------------- 杯赛管理 -------------------------------- */
-
-/**
- * 第 07 章。账户体系回归常规注册流程之后，这一章不再是「开通账户的名单」——
- * 名单是报名的结果，赛季才是组织者要建与管的东西。
- * canManage 由页面按角色传进来：非管理员看到同一份列表，只是没有写操作。
- */
-function CupManage({ canManage }: { canManage: boolean }) {
-  const [rows, setRows] = useState<CupSeason[]>(() => cupSeasons.map((x) => ({ ...x })));
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState({ code: "", name: "", format: "points", enroll: "", window: "", cap: 320, purse: 0, note: "" });
-
-  const live = rows.filter((r) => r.phase === "live" || r.phase === "signup").length;
-  const total = rows.reduce((n, r) => n + r.teams, 0);
-  const purse = rows.reduce((n, r) => n + r.purse, 0);
-
-  function add(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const code = String(form.get("code") ?? "").trim();
-    const name = String(form.get("name") ?? "").trim();
-    if (!code || !name) return;
-    setRows((prev) => [
-      {
-        code,
-        name,
-        phase: "planning",
-        enroll: String(form.get("enroll") ?? "").trim() || "待定",
-        window: String(form.get("window") ?? "").trim() || "待定",
-        cap: Number(form.get("cap")) || 0,
-        teams: 0,
-        purse: Number(form.get("purse")) || 0,
-        note: String(form.get("note") ?? "").trim() || "—",
-      },
-      ...prev,
-    ]);
-    setDraft({ code: "", name: "", format: "points", enroll: "", window: "", cap: 320, purse: 0, note: "" });
-    setOpen(false);
-  }
-
-  function cycle(code: string) {
-    const order: CupSeasonPhase[] = ["planning", "signup", "live", "done"];
-    setRows((prev) =>
-      prev.map((r) => (r.code === code ? { ...r, phase: order[(order.indexOf(r.phase) + 1) % order.length] } : r)),
-    );
-  }
-
-  return (
-    <Chapter
-      id="manage"
-      no="07"
-      title="杯赛管理"
-      sub="赛季的创建与推进"
-      aside={
-        <dl className="season-tally">
-          <div>
-            <dt>开放赛季</dt>
-            <dd>{live}</dd>
-          </div>
-          <div>
-            <dt>累计队伍</dt>
-            <dd>{total}</dd>
-          </div>
-          <div>
-            <dt>累计奖池</dt>
-            <dd>{purse ? `${purse.toLocaleString("zh-CN")} 元` : "—"}</dd>
-          </div>
-        </dl>
-      }
-    >
-      <div className="paper">
-        <div className="manage-head">
-          <p className="cup-sub">
-            赛季是杯赛的容器——报名窗口、赛制、奖池都挂在赛季上。状态按筹备 → 报名 → 进行 → 结束推进。
-          </p>
-          {canManage && (
-            <button type="button" className="btn gold" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-              <CalendarPlus aria-hidden />
-              <span>{open ? "收起" : "新建赛季"}</span>
-            </button>
-          )}
-        </div>
-
-        {open && canManage && (
-          <form className="season-form" onSubmit={add}>
-            <label>
-              <span>赛季编号</span>
-              <input name="code" required placeholder="WEC-02" value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} />
-            </label>
-            <label>
-              <span>赛季名称</span>
-              <input name="name" required placeholder="第二届 · 世界尽头杯" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-            </label>
-            <label>
-              <span>赛制</span>
-              <select name="format" value={draft.format} onChange={(e) => setDraft({ ...draft, format: e.target.value })}>
-                {cupSeasonFormats.map((f) => (
-                  <option key={f.value} value={f.value}>
-                    {f.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>报名窗口</span>
-              <input name="enroll" placeholder="2027.06.01 – 06.20" value={draft.enroll} onChange={(e) => setDraft({ ...draft, enroll: e.target.value })} />
-            </label>
-            <label>
-              <span>比赛窗口</span>
-              <input name="window" placeholder="2027.06.21 – 06.30" value={draft.window} onChange={(e) => setDraft({ ...draft, window: e.target.value })} />
-            </label>
-            <label>
-              <span>队伍上限</span>
-              <input name="cap" type="number" min={0} step={1} value={draft.cap} onChange={(e) => setDraft({ ...draft, cap: Number(e.target.value) })} />
-            </label>
-            <label>
-              <span>现金奖池（元）</span>
-              <input name="purse" type="number" min={0} step={50} value={draft.purse} onChange={(e) => setDraft({ ...draft, purse: Number(e.target.value) })} />
-            </label>
-            <label className="season-form-note">
-              <span>备注</span>
-              <input name="note" placeholder="3 + 1 人制，等级高于 100 级" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
-            </label>
-            <button type="submit" className="btn ghost">
-              <Flag aria-hidden />
-              <span>创建</span>
-            </button>
-          </form>
-        )}
-
-        <div className="tablewrap">
-          <table className="seasons">
-            <thead>
-              <tr>
-                <th scope="col">赛季</th>
-                <th scope="col">状态</th>
-                <th scope="col">报名窗口</th>
-                <th scope="col">比赛窗口</th>
-                <th scope="col">队伍</th>
-                <th scope="col">奖池</th>
-                {canManage && <th scope="col">推进</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.code}>
-                  <th scope="row">
-                    <b>{r.name}</b>
-                    <span>{r.code}</span>
-                    <em>{r.note}</em>
-                  </th>
-                  <td>
-                    <span className={`season-phase phase--${r.phase}`}>{cupPhaseLabel[r.phase]}</span>
-                  </td>
-                  <td>{r.enroll}</td>
-                  <td>{r.window}</td>
-                  <td>
-                    {r.teams}
-                    {r.cap ? ` / ${r.cap}` : ""}
-                  </td>
-                  <td>{r.purse ? `${r.purse.toLocaleString("zh-CN")} 元` : "—"}</td>
-                  {canManage && (
-                    <td>
-                      <button type="button" className="season-cycle" onClick={() => cycle(r.code)}>
-                        推进
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="season-stats">
-          <p>
-            <Shield aria-hidden />
-            赛季一旦进入「进行中」，报名窗口关闭，队伍名单锁定为当届参赛名单。
-          </p>
-          <p>
-            <Users aria-hidden />
-            战队与选手的注册走站点常规流程，杯赛只认赛季内的报名记录。
-          </p>
-          <p>
-            <Trophy aria-hidden />
-            奖池与实物奖品挂在赛季上，历史赛季的奖池不再发放。
-          </p>
-        </div>
-      </div>
-    </Chapter>
-  );
-}
-
 /* ---------------------------------- 页面 --------------------------------- */
 
 export default function WorldsEdgeCup() {
@@ -822,7 +625,6 @@ export default function WorldsEdgeCup() {
   /* 立即报名：没登录先去注册页，回来落回 #signup。
      已登录才滚到报名表——不然滚过去是一张要填 squad 的空表单，
      而 squad 选项要账号才拉得到。 */
-  const canManage = user?.role === "admin" || user?.role === "maintainer" || user?.role === "organizer";
   const goSignup = () => {
     if (!token) {
       navigate("/register", { state: { from: "/worlds-edge-cup#signup" } });
@@ -919,7 +721,7 @@ export default function WorldsEdgeCup() {
           )}
         </Chapter>
 
-        <CupManage canManage={canManage} />
+
         <CupScheduleCard />
       </div>
 

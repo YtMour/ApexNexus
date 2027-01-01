@@ -55,6 +55,15 @@ const events = [
   },
 ];
 
+/** harness 里 AdminApp 的 gate 用：给一份宽权限集，杯赛/赛事这些页都进得去。 */
+const ALL_PERMS = [
+  "page.admin", "users.manage", "users.password", "teams.manage", "teams.members",
+  "tournaments.create", "tournaments.update", "tournaments.delete", "tournaments.manage",
+  "registrations.manage", "checkins.manage", "elo.manage", "ep.manage",
+  "shop.manage", "analytics.read", "applications.review", "permissions.manage",
+  "liveapi.manage", "content.manage", "news.manage",
+];
+
 export default defineConfig({
   ...config,
   server: { host: "127.0.0.1", port: 18799, strictPort: true },
@@ -84,6 +93,13 @@ export default defineConfig({
               cupEnabled: true,
               cupRoles: [],
             };
+          } else if (pathname === "/me/permissions") {
+            // AdminApp 的 gate 拿这个集合做页面级判定，空集合等于全拒——
+            // 杯赛管理这类的页面在 harness 里就进不去。给一份宽的。
+            data = { permissions: [...ALL_PERMS] };
+          } else if (pathname === "/shop/ads") {
+            // AdSlot 直接 [...data] 展开，给对象就炸
+            data = [];
           } else if (pathname === "/site-stats") {
             data = null;
           }

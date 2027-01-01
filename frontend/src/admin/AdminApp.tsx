@@ -17,6 +17,7 @@ import {
   Medal,
   Palette,
   QrCode,
+  CalendarDays,
   RadioTower,
   Rocket,
   ScrollText,
@@ -60,7 +61,7 @@ const Penalties = lazyPage(() => import("./pages/Penalties"));
 const SettingsPage = lazyPage(() => import("./pages/Settings"));
 const DesignPage = lazyPage(() => import("./pages/Design"));
 const Teams = lazyPage(() => import("./pages/Teams"));
-const CupEntries = lazyPage(() => import("./pages/CupEntries"));
+const CupSeasons = lazyPage(() => import("./pages/CupSeasons"));
 const CupStandings = lazyPage(() => import("./pages/CupStandings"));
 import { TeamManagementAccess } from "./components/team-management-access";
 const Tournaments = lazyPage(() => import("./pages/Tournaments"));
@@ -145,7 +146,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: "/admin/tournaments/teams", label: "赛事战队管理", hint: "teams", icon: UserRound, perms: ["registrations.manage", "tournaments.manage"] },
       { to: "/admin/checkins", label: "队伍签到", hint: "checkin", icon: UserCheck, perms: ["tournaments.manage"] },
       // 波 P119：杯赛名单管线——甲方名单导入 / 批量开通 / 分发导出。
-      { to: "/admin/cup-entries", label: "杯赛名单", hint: "cup", icon: ClipboardList, perms: ["registrations.manage", "tournaments.manage"] },
+      { to: "/admin/cup-seasons", label: "杯赛管理", hint: "cup", icon: CalendarDays, perms: ["tournaments.manage"] },
       { to: "/admin/cup-standings", label: "杯赛积分榜", hint: "cup", icon: Trophy, perms: ["registrations.manage", "tournaments.manage"] },
     ],
   },
@@ -643,7 +644,7 @@ export function AdminApp() {
             <Route path="checkins" element={gate("/admin/checkins",
               permissions === null || canManageTeams ? <Checkins /> : <Navigate to="/admin/tournaments" replace />
             )} />
-            <Route path="cup-entries" element={gate("/admin/cup-entries", <CupEntries />)} />
+            <Route path="cup-seasons" element={gate("/admin/cup-seasons", <CupSeasons />)} />
             <Route path="cup-standings" element={gate("/admin/cup-standings", <CupStandings />)} />
             <Route path="player-stats" element={gate("/admin/player-stats",
               oldTab === "review"

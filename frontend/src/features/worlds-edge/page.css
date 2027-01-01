@@ -243,7 +243,10 @@
   inset: 0;
   z-index: 7;
   display: grid;
-  align-content: center;
+  /* 内容压到天空那一段——垂直居中时标题落在画面中段，
+     把冰塔与村落都压住了 */
+  align-content: start;
+  padding-block-start: clamp(4.2rem, 12vh, 8.5rem);
   inline-size: var(--gutter-w);
   margin-inline: auto;
   padding-inline: clamp(1.1rem, 4vw, 3.4rem);
@@ -455,23 +458,26 @@
   .worlds-edge .drift {
     animation: cup-drift var(--dur) linear var(--delay) infinite;
   }
-  @keyframes cup-drift {
-    0% {
-      translate: 0 0;
-      rotate: var(--r);
-      opacity: 0;
-    }
-    11% {
-      opacity: var(--o);
-    }
-    84% {
-      opacity: var(--o);
-    }
-    100% {
-      translate: var(--dx) var(--dy);
-      rotate: calc(var(--r) + var(--spin));
-      opacity: 0;
-    }
+}
+/* @keyframes 必须在 @media 外面——嵌在 media 里的 @keyframes 过一遍
+   Tailwind v4 的 CSS 管线就没了，dev 不 minify 所以本地看着是好的，
+   线上整条 animation 声明找不到关键帧，32 个装饰就静止在原地。 */
+@keyframes cup-drift {
+  0% {
+    translate: 0 0;
+    rotate: var(--r);
+    opacity: 0;
+  }
+  11% {
+    opacity: var(--o);
+  }
+  84% {
+    opacity: var(--o);
+  }
+  100% {
+    translate: var(--dx) var(--dy);
+    rotate: calc(var(--r) + var(--spin));
+    opacity: 0;
   }
 }
 /* 强制颜色模式下背景图会按系统色重绘，装饰变成一堆色块——只留透明度当纹理 */
@@ -657,6 +663,10 @@
   }
 }
 .worlds-edge .chapter-aside {
+  /* 说明文字原来吃页面级 --muted #a3c1dc，压在深底上偏暗一档。
+     aside 这一栏整体提亮，.chapter-note 也跟着。 */
+  --muted: #c4daf0;
+  opacity: 1;
   display: grid;
   gap: 1rem;
   align-content: start;
@@ -931,6 +941,15 @@
   max-inline-size: 100%;
   container-type: inline-size;
   border-radius: 0;
+}
+/* 赛制表六列的内容宽度之和超过容器就会拉出横向滚动条——它本来就是
+   自适应布局，滚条是多余的。窄屏交给列内换行，不给滚动。 */
+.worlds-edge .tablewrap:has(> .stages) {
+  overflow: clip;
+}
+.worlds-edge .stages {
+  inline-size: 100%;
+  table-layout: fixed;
 }
 .worlds-edge .tablewrap:focus-visible {
   outline: 3px solid var(--ice);
@@ -2447,200 +2466,6 @@
   }
 }
 
-/* ============================== 14.5 杯赛管理 ============================== */
-.worlds-edge .manage-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem 1.4rem;
-  margin-block-end: 1.1rem;
-}
-.worlds-edge .manage-head .cup-sub {
-  margin: 0;
-  flex: 1 1 320px;
-}
-.worlds-edge .season-tally {
-  display: grid;
-  gap: 0.7rem;
-  margin: 0;
-}
-.worlds-edge .season-tally > div {
-  padding: 0.8rem 0.95rem;
-  border: 1px solid var(--line-soft);
-  background: #0b2b4a80;
-}
-.worlds-edge .season-tally dt {
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-.worlds-edge .season-tally dd {
-  margin: 0.2rem 0 0;
-  font: var(--num);
-  font-size: 1.5rem;
-  color: var(--gold);
-}
-.worlds-edge .season-form {
-  display: grid;
-  gap: 0.7rem 0.9rem;
-  margin-block-end: 1.2rem;
-  padding: 1rem 1.1rem;
-  border: 1px solid #c99a3c59;
-  background: #0b2b4a73;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
-}
-.worlds-edge .season-form label {
-  display: grid;
-  gap: 0.25rem;
-}
-.worlds-edge .season-form-note {
-  grid-column: 1 / -1;
-}
-.worlds-edge .season-form label > span {
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-.worlds-edge .season-form input,
-.worlds-edge .season-form select {
-  padding: 0.5rem 0.6rem;
-  border: 1px solid var(--line-soft);
-  border-radius: 0;
-  background: #04121f99;
-  color: var(--paper);
-  font: inherit;
-}
-.worlds-edge .season-form input:focus-visible,
-.worlds-edge .season-form select:focus-visible {
-  border-color: var(--ice);
-  outline: 1px solid var(--ice);
-}
-.worlds-edge .season-form .btn {
-  align-self: end;
-  justify-self: start;
-}
-/* 赛季表：第一列是赛季名 + 编号 + 备注三行。
-   .seasons 不吃 .stages 的行样式，列距与列宽得自己给——不然
-   「报名窗口 / 比赛窗口 / 队伍 / 奖池」四列会贴成一串数字。 */
-.worlds-edge .seasons {
-  inline-size: 100%;
-  /* 窄屏给个下限——100% 会把六列压成一串竖排字，
-     撑到 620px 让 .tablewrap 的 overflow 接管横向滚动 */
-  min-inline-size: 620px;
-  border-collapse: collapse;
-}
-.worlds-edge .seasons th,
-.worlds-edge .seasons td {
-  padding: 0.85rem 0.9rem;
-  border-block-end: 1px solid var(--line-soft);
-  text-align: start;
-  vertical-align: top;
-  font-size: 0.88rem;
-  line-height: 1.6;
-}
-.worlds-edge .seasons thead th {
-  border-block-end: 1px solid #c99a3c59;
-  color: var(--ice);
-  font: var(--display);
-  font-size: 0.82rem;
-  letter-spacing: 0.1em;
-  white-space: nowrap;
-}
-.worlds-edge .seasons tbody th {
-  inline-size: 30%;
-}
-.worlds-edge .seasons tbody th b,
-.worlds-edge .seasons tbody th span,
-.worlds-edge .seasons tbody th em {
-  white-space: normal;
-}
-.worlds-edge .seasons tbody tr:last-child th,
-.worlds-edge .seasons tbody tr:last-child td {
-  border-block-end: 0;
-}
-.worlds-edge .seasons tbody th {
-  text-align: start;
-  font-weight: 400;
-}
-.worlds-edge .seasons tbody th b {
-  display: block;
-  color: var(--ice-hi);
-  font: var(--display);
-  font-size: 0.95rem;
-}
-.worlds-edge .seasons tbody th span {
-  color: var(--muted);
-  font: var(--display);
-  font-size: 0.76rem;
-  letter-spacing: 0.14em;
-}
-.worlds-edge .seasons tbody th em {
-  display: block;
-  margin-block-start: 0.25rem;
-  color: #7f9dbd;
-  font-size: 0.78rem;
-  font-style: normal;
-  line-height: 1.6;
-}
-.worlds-edge .season-phase {
-  display: inline-block;
-  padding: 0.16em 0.7em;
-  border: 1px solid currentColor;
-  color: var(--muted);
-  font: var(--display);
-  font-size: 0.78rem;
-  letter-spacing: 0.1em;
-  white-space: nowrap;
-}
-.worlds-edge .phase--signup {
-  color: var(--ice);
-}
-.worlds-edge .phase--live {
-  border-color: transparent;
-  background: linear-gradient(160deg, var(--gold-hi), var(--gold) 55%, #e0912a);
-  color: #40260a;
-}
-.worlds-edge .phase--done {
-  color: #6f8bab;
-}
-.worlds-edge .season-cycle {
-  padding: 0.24em 0.8em;
-  border: 1px solid var(--line-soft);
-  border-radius: 0;
-  background: #04121f80;
-  color: var(--muted);
-  font: var(--display);
-  font-size: 0.78rem;
-  cursor: pointer;
-  transition:
-    border-color 0.2s,
-    color 0.2s;
-}
-.worlds-edge .season-cycle:hover {
-  border-color: var(--gold);
-  color: var(--gold);
-}
-.worlds-edge .season-stats {
-  display: grid;
-  gap: 0.55rem;
-  margin-block-start: 1.1rem;
-}
-.worlds-edge .season-stats p {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.86rem;
-  line-height: 1.75;
-}
-.worlds-edge .season-stats svg {
-  flex: none;
-  margin-block-start: 0.28em;
-  inline-size: 1em;
-  block-size: 1em;
-  color: var(--gold);
-}
-
 /* ============================== 15. 动效与偏好 ============================== */
 /* 三套：hero 首次入场（@starting-style）、章节滚动入场（view timeline）、
    卡片 hover。全部只动 opacity 与 translate，留在合成线程。
@@ -2701,7 +2526,6 @@
       }
     }
     .worlds-edge .chapter-head,
-    .worlds-edge .chapter-note,
     .worlds-edge .chapter-body > *,
     .worlds-edge .cup-schedule > * {
       animation: cup-rise auto linear both;

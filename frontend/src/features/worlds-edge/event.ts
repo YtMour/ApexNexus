@@ -162,9 +162,9 @@ export const cupPrizeTail = [
 /** 地图轮换（第 1–2 局电力区，3–4 世界尽头，5–6 风暴点）。 */
 /** 地图轮换。标记用 SJ Gear 那套手绘装备——局内抢的就是这些物资。 */
 export const cupMaps = [
-  { mark: "cell", rounds: "第 1–2 局", map: "电力区" },
-  { mark: "gearBlue", rounds: "第 3–4 局", map: "世界尽头" },
-  { mark: "gearGold", rounds: "第 5–6 局", map: "风暴点" },
+  { mark: "gearBlue", rounds: "第 1–2 局", map: "世界尽头" },
+  { mark: "gearGold", rounds: "第 3–4 局", map: "风暴点" },
+  { mark: "cell", rounds: "第 5–6 局", map: "电力区" },
 ] as const;
 
 /** 参赛须知六条（抖音图 05）。图标换 SJ Gear 那套手绘补给与装备——
@@ -279,7 +279,6 @@ export const cupSections = [
   { no: "04", id: "rules", label: "参赛须知" },
   { no: "05", id: "crew", label: "赛事阵容" },
   { no: "06", id: "signup", label: "战队报名" },
-  { no: "07", id: "manage", label: "杯赛管理" },
 ] as const;
 
 /**
