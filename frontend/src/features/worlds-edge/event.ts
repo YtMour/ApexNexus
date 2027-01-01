@@ -225,9 +225,9 @@ export const cupCrew = [
 /**
  * 赛事赞助（抖音图 02 / 03）——四家金主，实物奖品共 12 件。
  *
- * 竖向一排，每行左图右文。photos 是从海报 02/03 页抠出来的实物图，
- * 背景是海报自己的深蓝水面——跟 .sponsor-shot 的底色对得上，
- * 不做 alpha，省一遍抠图。
+ * 竖向一排，每行左 logo 右图 + 文。photos 是从海报 02/03 页抠出来的实物图
+ * （EPZ 那对用的是品牌方给的 800×800 透明底原图）。
+ * perks 是报名福利之类的额外条款，有就单独占一段。
  */
 export const cupSponsors = [
   {
@@ -237,7 +237,9 @@ export const cupSponsors = [
     count: "× 3",
     pick: "三款任选一",
     href: "https://mall.jd.com/index-73571061.html?from=pc",
-    blurb: "全系搭载 XS-2 旗舰传感器，最高 8,000 Hz 回报率、42,000 DPI。右手人体工学大鼠标，宽拇指托，可拆卸磁吸狙击键。",
+    blurb:
+      "全系搭载 XS-2 旗舰传感器，最高 8,000 Hz 回报率的 42,000 DPI。三款手感各不同：X5 是右手人体工学大鼠标，宽拇指托、可拆卸磁吸狙击键，适合中大手趴握；eS X2 与 VAXEE 联合开发，双实体按键接收器、一键 Turbo、对称微收腰，适配多种握姿；LA-2 CrazyLight 是轻量化首选，延续经典模具血统，抓握与趴握都顺。",
+    perks: ["2.4G、蓝牙、有线三模", "800 IPS / 70 G / 32 位 ARM"],
     photos: [
       { src: "x5", name: "X5" },
       { src: "esx2", name: "eS X2" },
@@ -251,7 +253,9 @@ export const cupSponsors = [
     count: "× 3",
     pick: "两款任选一",
     href: "https://mall.jd.com/index-13081113.html?from=pc",
-    blurb: "玻璃表面受季节与湿度影响小，滑动手感稳定，有助于保持肌肉记忆。厚 3.3 mm、CNC 倒角、防水防污易擦洗。",
+    blurb:
+      "玻璃表面受季节与湿度影响小，滑动手感稳定，有助于保持肌肉记忆。厚 3.3 mm、CNC 倒角、防水防污易擦洗。CR-005 控制型是脊状陨石坑纹理，摩擦力更大，高敏追踪与开镜急停更稳，适合从布垫过渡过来；SP-005 速度型微细表面纹理，摩擦力极低，大范围滑动也顺，给追求速度的低敏玩家。黑白两色可选。",
+    perks: ["赠 8 颗静音鼠标脚贴", "硬质收纳包与超细纤维保养布"],
     photos: [
       { src: "cr005", name: "CR-005" },
       { src: "sp005", name: "SP-005" },
@@ -264,7 +268,11 @@ export const cupSponsors = [
     count: "× 3",
     pick: null,
     href: "https://mall.jd.com/index-11421913.html?from=pc",
-    blurb: "12 位 ADC 精调摇杆、4096 级采样。ABXY 胶垫 × 微动 80 克力轻触发，双切扳机在霍尔线性与微动之间自由切。",
+    blurb:
+      "模块化精调摇杆：12 位 ADC 芯片、4096 级采样、1 步进分辨率、8 点自定义曲线。ABXY 胶垫 × 微动 80 克力轻触发，凯隆蓝点微动寿命 500 万次。双切扳机在霍尔线性与微动之间自由切换，2 小肩键 + 4 背键支持映射键盘按键。适合中小手，支持网页驱动与手机 App 调参。",
+    perks: [
+      "报名福利：在京东或淘宝的致动旗舰店买过「终极传奇」或「经典方程 Ultra 竞技版」任意一款并确认收货，联系客服登记即额外获赠 FPS 款蘑菇头一份。可与店铺其他活动叠加，每个 ID 仅限一次。",
+    ],
     photos: [{ src: "ultra", name: "Ultra" }],
   },
   {
@@ -274,7 +282,9 @@ export const cupSponsors = [
     count: "× 3",
     pick: null,
     href: "https://mall.jd.com/index-10050638.html?from=pc",
-    blurb: "9.2 mm 动圈搭配 29689 动铁的圈铁双单元，模拟 7.1 环绕、8 段 PEQ 调音，可拆卸麦克风支持 AI ENC 降噪。",
+    blurb:
+      "全球少数能独立完成 3D 打印树脂耳机 ID 设计与生产的品牌。圈铁双单元：9.2 mm 动圈搭配 29689 动铁。模拟 7.1 环绕音效，靠脚步声与枪声判断对手方位。8 段 PEQ 调音，手机 App 与电脑网页都能调。可拆卸麦克风支持 AI ENC 环境降噪。面板图案与腔体颜色可定制。",
+    perks: ["3 副耳机全部颁给冠军队伍，表彰队员间的默契沟通"],
     photos: [{ src: "g30", name: "G30" }],
   },
 ] as const;

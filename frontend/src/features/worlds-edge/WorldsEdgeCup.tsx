@@ -324,6 +324,11 @@ function Prize() {
                 </div>
                 <h4>{sp.item}</h4>
                 <p className="sponsor-blurb">{sp.blurb}</p>
+                <ul className="sponsor-perks">
+                  {sp.perks.map((perk) => (
+                    <li key={perk}>{perk}</li>
+                  ))}
+                </ul>
                 <ul className="sponsor-shots">
                   {sp.photos.map((ph) => (
                     <li key={ph.name}>

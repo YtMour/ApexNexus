@@ -1445,7 +1445,7 @@ letter-spacing: 0.06em;
 }
 .worlds-edge .sponsor-row {
   display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
+  grid-template-columns: minmax(148px, 196px) minmax(0, 1fr);
   gap: 1.4rem;
   align-items: start;
   padding: 1.2rem 1.3rem;
@@ -1463,9 +1463,13 @@ letter-spacing: 0.06em;
   border-inline-end: 1px solid #c99a3c4d;
 }
 .worlds-edge .sponsor-logo img {
+  /* block-size 锁高、inline-size: auto 跟比例走。原来还叠了 max-inline-size: 100%
+     —— 左列 168px 减去 padding 只剩 120px，宽一点的标（WALLHACK 286:50 的横条）
+     就被压到 120 宽、高度跟着缩到 21px，右边那截 S 形标直接被切掉。
+     列本身 minmax 化，宽标要多少给多少。 */
   inline-size: auto;
-  max-inline-size: 100%;
-  block-size: 30px;
+  block-size: 34px;
+  max-inline-size: none;
   object-fit: contain;
 }
 .worlds-edge .sponsor-body {
@@ -1479,6 +1483,32 @@ letter-spacing: 0.06em;
   color: var(--muted);
   font-size: 0.88rem;
   line-height: 1.85;
+}
+.worlds-edge .sponsor-perks {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.worlds-edge .sponsor-perks li {
+  position: relative;
+  padding: 0.4rem 0.7rem 0.4rem 1.5rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #04121f66;
+  color: #cfe3f7;
+  font-size: 0.84rem;
+  line-height: 1.75;
+}
+.worlds-edge .sponsor-perks li::before {
+  content: "";
+  position: absolute;
+  inset: 0.95em auto auto 0.7rem;
+  inline-size: 5px;
+  block-size: 5px;
+  border-radius: 50%;
+  background: var(--gold);
 }
 .worlds-edge .sponsor-shots {
   display: flex;
