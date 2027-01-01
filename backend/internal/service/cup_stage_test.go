@@ -50,6 +50,7 @@ func TestCupStageKey归一(t *testing.T) {
 		"海选 · 第1天 · A房": CupStageQual,
 		"海选 · 第4天 · D房": CupStageQual,
 		"海选复赛 · A房":     CupStageRep, // 同时含「海选」，必须先判复赛
+		"海选轮2":          CupStageRep, // 波 P119 那批老数据的写法
 		"胜败分组 · A组":     CupStageGroup,
 		"淘汰赛 · 胜者组":     CupStageWinners,
 		"淘汰赛 · 败者组首轮":   CupStageLosers,

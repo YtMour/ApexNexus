@@ -293,6 +293,34 @@ func (s *Service) DrawCupQualifiers(in CupDrawInput) (*CupDrawResult, error) {
 		roomIDs = append(roomIDs, r.TournamentID)
 	}
 
+	// 不重抽时按已占名额缩容量（波 P145.8 冒烟抓的第二个坑）：
+	// 房子里已经有 15 支 confirmed，再按容量 20 发 6 支就是 21/20 超卖。
+	// cupDealRooms 只看房容量、不知道房里已经有谁——所以在喂它之前把
+	// 容量减掉已占的。缩到 0 的房这轮发不进人，下一轮重抽才轮到它。
+	if !in.Reset && len(roomIDs) > 0 {
+		type occRow struct {
+			TournamentID string
+			N            int
+		}
+		var occRows []occRow
+		if err := s.DB.Model(&model.Registration{}).
+			Select("tournament_id, count(*) as n").
+			Where("tournament_id IN ? AND status = ?", roomIDs, model.RegConfirmed).
+			Group("tournament_id").Scan(&occRows).Error; err != nil {
+			return nil, ErrFromDB(err, "读取已占名额失败")
+		}
+		occ := map[string]int{}
+		for _, r := range occRows {
+			occ[r.TournamentID] = r.N
+		}
+		for i := range rooms {
+			rooms[i].Capacity -= occ[rooms[i].TournamentID]
+			if rooms[i].Capacity < 0 {
+				rooms[i].Capacity = 0
+			}
+		}
+	}
+
 	// 已分过的队：不 Reset 就跳过（幂等——每天补抽一次不会把老队挪窝）。
 	// cupResetQualRooms 两种调法：Reset 真撤（返回撤掉的条数），
 	// 不 Reset 只数不撤——那时它返回的是「已分条数」，不能当 removed 报出去。
@@ -335,35 +363,7 @@ func (s *Service) DrawCupQualifiers(in CupDrawInput) (*CupDrawResult, error) {
 		rank[it.TeamID] = i + 1
 	}
 
-	result := &CupDrawResult{
-		EventKey: eventKey, DryRun: in.DryRun, Reset: in.Reset, Seed: seed,
-		Queued: len(queue), Placed: len(places), Overflow: []cupDrawTeam{},
-		Rooms: []CupDrawRoomResult{}, Removed: removed,
-	}
-	roomIdx := map[string]*CupDrawRoomResult{}
-	for _, r := range rooms {
-		rr := CupDrawRoomResult{
-			TournamentID: r.TournamentID, Title: r.Title, Stage: r.Stage,
-			Day: r.Day, Capacity: r.Capacity, Teams: []cupDrawTeam{},
-		}
-		result.Rooms = append(result.Rooms, rr)
-		roomIdx[r.TournamentID] = &result.Rooms[len(result.Rooms)-1]
-	}
-	for _, p := range places {
-		out := cupDrawTeam{
-			Queue: rank[p.Item.TeamID], EntryID: p.Item.EntryID, TeamID: p.Item.TeamID,
-			TeamName: p.Item.TeamName, Tag: p.Item.Tag, At: p.Item.At.UTC().Format(time.RFC3339),
-		}
-		room := roomIdx[p.Room.TournamentID]
-		room.Teams = append(room.Teams, out)
-		result.Placed++
-	}
-	for _, it := range overflow {
-		result.Overflow = append(result.Overflow, cupDrawTeam{
-			Queue: rank[it.TeamID], EntryID: it.EntryID, TeamID: it.TeamID,
-			TeamName: it.TeamName, Tag: it.Tag, At: it.At.UTC().Format(time.RFC3339),
-		})
-	}
+	result := cupDrawResult(eventKey, rooms, places, overflow, rank, in, seed, len(queue), removed)
 	if in.DryRun {
 		return result, nil
 	}
@@ -402,6 +402,56 @@ func (s *Service) DrawCupQualifiers(in CupDrawInput) (*CupDrawResult, error) {
 		s.publishTournament(r.TournamentID)
 	}
 	return result, nil
+}
+
+// cupDrawResult 把落位摊成响应。纯函数——本地冒烟抓到过一个 bug 才拆出来：
+//
+// 原来这里先 `append` 进 result.Rooms，再取 `&result.Rooms[len-1]` 存进
+// roomIdx 当指针用。Go 的 slice append 会扩容换底层数组，第 5 个房一进去，
+// 前 4 个指针就指进被丢弃的旧数组——写是写了，写在孤儿内存里。
+// 表现就是 Placed 报了 12、每房 teams 全是 0，接口 200、日志没声。
+// 现在存**下标**不存指针：append 换数组也不影响。
+func cupDrawResult(
+	eventKey string,
+	rooms []cupDrawRoom,
+	places []cupDrawPlace,
+	overflow []cupDrawItem,
+	rank map[string]int,
+	in CupDrawInput,
+	seed int64,
+	queued int,
+	removed int64,
+) *CupDrawResult {
+	result := &CupDrawResult{
+		EventKey: eventKey, DryRun: in.DryRun, Reset: in.Reset, Seed: seed,
+		Queued: queued, Placed: len(places), Overflow: []cupDrawTeam{},
+		Rooms: []CupDrawRoomResult{}, Removed: removed,
+	}
+	at := map[string]int{}
+	for _, r := range rooms {
+		result.Rooms = append(result.Rooms, CupDrawRoomResult{
+			TournamentID: r.TournamentID, Title: r.Title, Stage: r.Stage,
+			Day: r.Day, Capacity: r.Capacity, Teams: []cupDrawTeam{},
+		})
+		at[r.TournamentID] = len(result.Rooms) - 1
+	}
+	for _, p := range places {
+		i, ok := at[p.Room.TournamentID]
+		if !ok {
+			continue
+		}
+		result.Rooms[i].Teams = append(result.Rooms[i].Teams, cupDrawTeam{
+			Queue: rank[p.Item.TeamID], EntryID: p.Item.EntryID, TeamID: p.Item.TeamID,
+			TeamName: p.Item.TeamName, Tag: p.Item.Tag, At: p.Item.At.UTC().Format(time.RFC3339),
+		})
+	}
+	for _, it := range overflow {
+		result.Overflow = append(result.Overflow, cupDrawTeam{
+			Queue: rank[it.TeamID], EntryID: it.EntryID, TeamID: it.TeamID,
+			TeamName: it.TeamName, Tag: it.Tag, At: it.At.UTC().Format(time.RFC3339),
+		})
+	}
+	return result
 }
 
 // cupResetQualRooms 撤掉海选房里的自动报名：有赛果的房先拦下来。

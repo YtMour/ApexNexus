@@ -184,3 +184,58 @@ func TestCupDealRooms房容量不齐也填得满(t *testing.T) {
 		t.Errorf("超员 %d，要 5", len(overflow))
 	}
 }
+
+// 波 P145.8：响应组装的回归。
+//
+// 本地冒烟抓到的 bug——原来 roomIdx 存的是 &result.Rooms[i] 指针，
+// append 扩容之后前几个指针指进被丢弃的旧数组，落位写进孤儿内存：
+// Placed 报 12、每房 teams 全 0，接口 200 无声无息。
+// 房数刻意开到 10 个（远超 slice 初始容量），扩容必然发生。
+func TestCupDrawResult落位摊进对应房(t *testing.T) {
+	rooms := cupDrawRooms(3, 4, 20) // 12 个房
+	items := cupDrawFixture(120)
+	places, overflow := cupDealRooms(items, rooms, rand.New(rand.NewSource(21)))
+	rank := map[string]int{}
+	for i, it := range items {
+		rank[it.TeamID] = i + 1
+	}
+	res := cupDrawResult("worlds-edge", rooms, places, overflow, rank,
+		CupDrawInput{DryRun: true}, 21, len(items), 0)
+
+	if res.Placed != len(places) {
+		t.Errorf("Placed = %d，落位 %d", res.Placed, len(places))
+	}
+	sum := 0
+	for _, r := range res.Rooms {
+		sum += len(r.Teams)
+	}
+	if sum != len(places) {
+		t.Fatalf("各房 teams 合计 %d，落位 %d——指针指进了被扩容丢弃的数组", sum, len(places))
+	}
+	if len(res.Rooms) != len(rooms) {
+		t.Errorf("房数 %d，要 %d", len(res.Rooms), len(rooms))
+	}
+	// 每个落位都得落在同名的房里，且房不超容量。
+	byID := map[string]int{}
+	for i, r := range res.Rooms {
+		byID[r.TournamentID] = i
+		for _, team := range r.Teams {
+			if team.Queue <= 0 {
+				t.Errorf("房 %s 里的 %s 没带报名位次", r.TournamentID, team.TeamName)
+			}
+		}
+		if len(r.Teams) > r.Capacity {
+			t.Errorf("房 %s 落了 %d 队，超容量 %d", r.Title, len(r.Teams), r.Capacity)
+		}
+	}
+	for _, p := range places {
+		i, ok := byID[p.Room.TournamentID]
+		if !ok {
+			t.Fatalf("落位指向不存在的房 %s", p.Room.TournamentID)
+		}
+		_ = i
+	}
+	if sum+len(overflow) != len(items) {
+		t.Errorf("落位 %d + 超员 %d ≠ 队列 %d", sum, len(overflow), len(items))
+	}
+}

@@ -108,7 +108,9 @@ func CupStageKey(stage string) string {
 		return false
 	}
 	switch {
-	case has("复赛", "复选"):
+	// 「轮2」是波 P119 那批老数据的写法（stage「海选轮2」），
+	// 新生成器写「海选复赛」——两个都认，否则老系列会被吸进海选轨。
+	case has("复赛", "复选", "轮2", "轮 2"):
 		return CupStageRep
 	case has("胜者"):
 		return CupStageWinners
