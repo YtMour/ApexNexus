@@ -263,10 +263,9 @@
   text-align: start;
 }
 .worlds-edge .hero-brand {
-  /* 红框位置：中心落在 hero-copy 的 29%（画面 x≈517）。
-     65% 那一版把它推到主字标头顶去了，往回拉。 */
+  /* 红框位置再往左一档：29% → 26%，中心 519 → 478 */
   justify-self: start;
-  margin-inline-start: 29%;
+  margin-inline-start: 26%;
   translate: -50% 0;
 }
 .worlds-edge .titlemark {
@@ -276,12 +275,11 @@
 .worlds-edge .hero-tail {
   display: grid;
   gap: clamp(0.7rem, 1.6vw, 1.2rem);
-  /* 红框位置：中心 72%（画面 x≈1097），块宽收到 460 跟红框对齐，
-     内容右对齐。之前 justify-self: end 贴死 1470，太靠右。 */
+  /* 红框位置再往左一档：72% → 69%，中心 1095 → 1054 */
   justify-self: start;
   justify-items: end;
   inline-size: min(100%, 460px);
-  margin-inline-start: 72%;
+  margin-inline-start: 69%;
   translate: -50% 0;
   text-align: end;
 }

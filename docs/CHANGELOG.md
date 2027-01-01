@@ -1,16 +1,16 @@
 # ApexNexus 更新记录
 
-## v35.37.2 — 波 P147.2：hero 三块按红框落位 + 横条 logo 吃满列宽（2027-01-02）
+## v35.37.2 — 波 P147.2：hero 三块落位 + 横条 logo 吃满列宽（2027-01-02）
 
-hero 红框两个位置：
+hero 三块：
 
-- **组合 logo** —— `margin-inline-start: 29%` + `translate: -50% 0`，中心落在画面 x≈519。65% 那一版把它推到主字标头顶去了。
-- **slogan + 两个按钮** —— `margin-inline-start: 72%` + `translate: -50% 0` + 块宽收到 460，中心 x≈1095。之前 `justify-self: end` 贴死 1470。
-- **主字标**不动，`justify-self: center` 中心 800。
+- **组合 logo** —— `margin-inline-start: 26%` + `translate: -50% 0`，中心 x≈478。29% 那版再往左一档。
+- **slogan + 按钮** —— `margin-inline-start: 69%` + `translate: -50% 0` + 块宽 460，中心 x≈1055。
+- **主字标** `justify-self: center` 中心 800 不动。
 
 赞助行横条 logo：
 
-- WALLHACK 260:73、致动 620:180，56px 高那档在 260px 的列里只占 157 宽。按列宽反算给到吃满：WALLHACK `block-size: 73px`、致动 `75px`，`inline-size: 100%`。四家现在都是 237/260 = 91% 填充。
+- WALLHACK 260:73 → `block-size: 73px`、致动 620:180 → `75px`，`inline-size: 100%` 吃满列宽。四家都是 237/260 = 91% 填充。
 
 ## v35.37.1 — 波 P147.1：hero 撤回单列 + 三块内部斜对称（2027-01-02）
 
