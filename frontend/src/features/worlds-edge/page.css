@@ -246,7 +246,7 @@
   /* 内容压到天空那一段——垂直居中时标题落在画面中段，
      把冰塔与村落都压住了 */
   align-content: start;
-  padding-block-start: clamp(4.2rem, 12vh, 8.5rem);
+  padding-block-start: clamp(3rem, 9vh, 6.4rem);
   inline-size: var(--gutter-w);
   margin-inline: auto;
   padding-inline: clamp(1.1rem, 4vw, 3.4rem);
@@ -269,7 +269,7 @@
     max-inline-size: clamp(420px, 32vw, 700px);
     /* 贴死右边缘时主字标离画面中心太远——往回收一段。
        1600 屏收 7vw 就是 112px，2560 屏封顶 120px 不再跟着长。 */
-    margin-inline-end: clamp(1.5rem, 8vw, 8.5rem);
+    margin-inline-end: clamp(2rem, 13vw, 13rem);
   }
 }
 .worlds-edge .hero-copy {
@@ -452,7 +452,8 @@
   opacity: var(--o);
   rotate: var(--r);
   /* 深蓝底上再压一道影，图才浮得起来而不是糊在底色里 */
-  filter: drop-shadow(0 3px 14px #010a14cc) saturate(1.12);
+  /* 深蓝底上 0.6 的透明度看不清——drop-shadow 之外再提一档亮与饱和 */
+  filter: drop-shadow(0 3px 14px #010a14cc) brightness(1.18) saturate(1.22);
 }
 @media (prefers-reduced-motion: no-preference) {
   .worlds-edge .drift {

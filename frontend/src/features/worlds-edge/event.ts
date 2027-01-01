@@ -304,6 +304,12 @@ export type CupSeason = {
   /** 现金奖池（元），0 表示纯实物 */
   purse: number;
   note: string;
+  /** 地图轮换：每轮两张图 */
+  maps: { rounds: string; maps: string }[];
+  /** 现金奖池明细 */
+  prizes: { place: string; amount: string }[];
+  /** 参赛要求 */
+  require: { roster: string; level: number; perPlayer: string; sign: string };
 };
 
 export const cupPhaseLabel: Record<CupSeasonPhase, string> = {
@@ -324,6 +330,20 @@ export const cupSeasons: CupSeason[] = [
     teams: 286,
     purse: 3150,
     note: "3 + 1 人制，等级高于 100 级，赛点制 50 分",
+    maps: [
+      { rounds: "第 1–2 局", maps: "世界尽头" },
+      { rounds: "第 3–4 局", maps: "风暴点" },
+      { rounds: "第 5–6 局", maps: "电力区" },
+    ],
+    prizes: [
+      { place: "冠军", amount: "1,200 元" },
+      { place: "亚军", amount: "800 元" },
+      { place: "季军", amount: "600 元" },
+      { place: "第 4 名", amount: "200 元" },
+      { place: "第 5 名", amount: "100 元" },
+      { place: "第 6–10 名", amount: "每队 50 元" },
+    ],
+    require: { roster: "3 首发 + 1 替补", level: 100, perPlayer: "每人限报一队", sign: "赛前 30 分钟签到" },
   },
   {
     code: "WEC-00",
@@ -335,6 +355,12 @@ export const cupSeasons: CupSeason[] = [
     teams: 88,
     purse: 0,
     note: "仅积分赛，验证房间码保险箱与 ALGS 计分引擎",
+    maps: [
+      { rounds: "第 1–3 局", maps: "世界尽头" },
+      { rounds: "第 4–6 局", maps: "风暴点" },
+    ],
+    prizes: [{ place: "冠军", amount: "虚拟奖牌" }],
+    require: { roster: "3 首发", level: 50, perPlayer: "不限", sign: "赛前 20 分钟签到" },
   },
 ] as const;
 

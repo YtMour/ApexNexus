@@ -658,7 +658,7 @@ footer[data-cup] {
   background:
     /* 雪带图上面压一层渐隐遮罩——图两侧的冰塔太亮，三平面里的
        说明文字与徽章会糊在冰晶上看不清 */
-    linear-gradient(#04121f59, #04121f8c 62%, #04121fd1),
+    linear-gradient(#04121f2e, #04121f5c 62%, #04121fa8),
     url(./features/worlds-edge/assets/footer-band.webp) center bottom / cover no-repeat,
     linear-gradient(90deg, #7fd8f50d 1px, transparent 1px) center top/40px 40px,
     linear-gradient(#7fd8f50d 1px, transparent 1px) center top/40px 40px,
