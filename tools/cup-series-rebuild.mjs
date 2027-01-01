@@ -111,8 +111,17 @@ if (APPLY) {
       // 审核闸：队报进来先审战队与队员（复用赛事战队管理那一套）
       reviewRequired: true,
       revealLeadHours: 0,
-      rewardType: "none",
-      rewards: [],
+      // 奖池挂母赛事（整届）——手册那 3,150 元现金池按队算，冠军到 6–10 名。
+      // 挂在这条上队长在池子页就看得见，不用等打完某一轨才知道有钱。
+      rewardType: "custom",
+      rewards: [
+        { target: "rank", rankFrom: 1, rankTo: 1, kind: "cash", name: "", quantity: 0, amount: 1200 },
+        { target: "rank", rankFrom: 2, rankTo: 2, kind: "cash", name: "", quantity: 0, amount: 800 },
+        { target: "rank", rankFrom: 3, rankTo: 3, kind: "cash", name: "", quantity: 0, amount: 600 },
+        { target: "rank", rankFrom: 4, rankTo: 5, kind: "cash", name: "", quantity: 0, amount: 150 },
+        { target: "rank", rankFrom: 6, rankTo: 10, kind: "cash", name: "", quantity: 0, amount: 50 },
+        { target: "mvp", rankFrom: 0, rankTo: 0, kind: "item", name: "赛事 MVP 虚拟奖牌", quantity: 1, amount: 0 },
+      ],
       map: "",
       status: "registering",
     }),

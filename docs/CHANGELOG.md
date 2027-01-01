@@ -1,5 +1,16 @@
 # ApexNexus 更新记录
 
+## v35.36.6 — 波 P147.3：管线审计器 + 抽签判据看审核态（2027-01-02）
+
+「逻辑是否完善」不能靠人一条条看。`tools/cup-audit.mjs` 九组断言走完整条链，本地与线上各跑一遍。
+
+- **九组断言**：结构（轨道齐不齐、stage 归一有没有意外落进 pool、重名 stage）· 时间（UTC 钟点、开赛前 3h 截止、开过还 registering、天数连不连续）· 赛制（决赛该赛点、地图、**跟同库普通赛事的字段分布对照**）· 名额（超卖、公开名额 > 队伍上限）· 审核（审核态 vs 名额态、战队 verifyStatus、pending 堆积）· 抽签（房号 ↔ 报名双向一致、缩容量、超员）· 杯页契约 · 路由 · 孤儿数据。`--md` 出报告、`--json` 给机器读，有 HIGH 退 1。
+- **抓出的真 bug——抽签判据看错了列**：`cupDrawQueue` 的漏网判据看名额态 `status`。而 `adminRegisterTeam` 对官方战队赛（`usesTeamRoster`）且名单未公布的赛事一律落 `status=pending` —— 那是波 P23「参赛名单手勾正选再公布」那道闸，审核态另记在 `reviewStatus` 上（运营拍板直接 approved）。于是「审核过了、等名单公布」的 16 支**最该进池**的队被整段挡在门外。新增纯函数 `cupDrawBlock()` 改看审核态：approved 进、pending / 退改 / rejected 不进、withdrawn / disqualified 不进、空审核态按名额态兜一道。11 例单测。
+- **审计器自己两个 bug**：① 路由探测拿 `{}` 打 POST 路由，而 `/cup-entries/draw` 缺省 `dryRun=false` —— **审计工具把整个池子真抽了一遍**，21 支队全写了房号。探测载荷改成逐个无副作用（draw 带 dryRun、unlock 写回 auto、generate 空 track 吃 400）。② 报名行没有顶层 `teamId`（嵌在 `team` 里），超卖 / 孤儿 / 漏网三条断言当时都在拿 `undefined` 跟 uuid 比 —— 三条全绿是假的。
+- **对照表**：杯赛 27 条 vs 同库 11 条普通赛事，八个字段摆一起。`format` points·26 + match_point·1 ✓ · `registrationMode` 杯赛 fill·26 vs 普通赛 deadline·8/11 · `reviewRequired` 杯赛 27 全开 · `revealLeadHours` 杯赛 0（全程公开）vs 普通赛 24 · `rewardType` 杯赛 none·26 + custom·1（奖池挂母赛事 6 档）· `landingMode` 杯赛 ship·27 vs 普通赛 draft·8/11。
+- **线上结果**：HIGH 0 · MED 0 · LOW 4 —— 奖池只挂母赛事（有意）、池子 1 条待审、1 条名单单没开通、1 支有报名没名单单（队列会带上，但名单台账看不见）。**本地**：HIGH 0 · MED 0 · LOW 9（五条轨道还没生成 + 奖池刚补）。
+- **rebuild 脚本补奖池**：手册那 3,150 元现金池（1200 / 800 / 600 / 150×2 / 50×5 + MVP 虚拟奖牌）挂母赛事，队长在池子页就看得见。
+
 ## v35.36.5 — 波 P146.5：赞助行改三列 + WALLHACK logo 重抠（2027-01-02）
 
 - **三列布局**：`grid-template-columns: minmax(160px, 260px) auto minmax(0, 1fr)` —— logo / 实物图 / 文字。原来 logo + 文字两列，实物图挤在文字下面一行，132px 的小图配 1200px 宽的正文，右边全是留白。实物图给到 148×148。

@@ -271,3 +271,43 @@ func TestCupDealRooms队少也摊得开(t *testing.T) {
 		t.Errorf("最满的房 %d 队，21 队摊 4 房不该超过 6", max)
 	}
 }
+
+// 波 P147.3：抽签队列的判据看**审核态**不看名额态。
+//
+// adminRegisterTeam 对官方战队赛且名单未公布的赛事一律落 status=pending
+// （波 P23「参赛名单手勾正选再公布」那道闸），审核态另记 reviewStatus=approved。
+// 按名额态判就把这 16 支审核过了的队整段挡在门外——审计器抓出来的就是这个。
+func TestCupDrawBlock看审核态(t *testing.T) {
+	type row = struct {
+		TeamID       string
+		CreatedAt    time.Time
+		Status       string
+		ReviewStatus string
+	}
+	mk := func(status, review string) row {
+		return row{TeamID: "t1", Status: status, ReviewStatus: review}
+	}
+	cases := []struct {
+		name  string
+		r     row
+		block bool
+	}{
+		{"审过且占了位", mk("confirmed", "approved"), false},
+		{"审过但等名单公布", mk("pending", "approved"), false},
+		{"审过但在候补", mk("waitlist", "approved"), false},
+		{"还在审核中", mk("pending", "pending"), true},
+		{"被退回补材料", mk("pending", "info_requested"), true},
+		{"审核被退回", mk("pending", "rejected"), true},
+		{"审过又退赛", mk("withdrawn", "approved"), true},
+		{"审过又取消资格", mk("disqualified", "approved"), true},
+		{"没开闸的历史数据已确认", mk("confirmed", ""), false},
+		{"没开闸的历史数据在候补", mk("waitlist", ""), false},
+		{"开了闸却没审核态且没占位", mk("pending", ""), true},
+	}
+	for _, c := range cases {
+		_, blocked := cupDrawBlock(c.r)
+		if blocked != c.block {
+			t.Errorf("%s：blocked = %v，要 %v", c.name, blocked, c.block)
+		}
+	}
+}

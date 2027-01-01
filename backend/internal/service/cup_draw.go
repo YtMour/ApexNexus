@@ -203,14 +203,22 @@ type cupDrawSkip struct {
 // cupDrawQueue 组队列：名单单为主干，母赛事报名时刻并进来取更早的那个。
 //
 // 波 P147.2 补的闸：**在母赛事有报名的队，按报名状态决定进不进队列**。
-// 原来只拿报名时刻覆盖排序键、不看状态（只查了 confirmed 的报名行）——
-// 于是队长侧报了名、还在「待审核」的队照样被抽进海选房：队列主干是名单单，
-// 名单单不看报名状态，审核闸形同虚设。甲方名单那侧本来就绕过去（赛事组
-// 自己审着导进来的），规则因此是：
+// 原来只拿报名时刻覆盖排序键、不看状态——队列主干是名单单，名单单不看
+// 报名状态，于是报了名还在「待审核」的队照样被抽进海选房。
 //
-//	有报名且 confirmed → 进（用报名时刻排）
-//	有报名但 pending / waitlist → 不进，记原因给运营看
-//	没有报名 → 进（名单单）
+// 波 P147.3 把判据从**名额态**换成**审核态**，这一步是审计器抓出来的：
+// `adminRegisterTeam` 对官方战队赛（usesTeamRoster）且名单未公布的赛事
+// 一律落 status=pending——那是波 P23「参赛名单手勾正选再公布」那道闸，
+// 跟审核是两回事；审核态另记在 reviewStatus 上（运营拍板直接 approved）。
+// 于是「审核过了、等名单公布」的 16 支队被名额态的判据整段挡在门外，
+// 而它们恰恰是最该进抽签池的。判据因此是：
+//
+//	reviewStatus = approved            → 进（审过了，名单公布与否都进）
+//	reviewStatus 空 且 赛事没开审核闸   → 进（报了就算）
+//	reviewStatus = pending / 退改       → 不进，还在审
+//	reviewStatus = rejected            → 不进，被退回补材料
+//	status ∈ withdrawn / disqualified  → 不进（上面两条都过了也白发房）
+//	没有报名                            → 进（名单单，赛事组审着导进来的）
 //
 // 「报名顺序」到底以什么时刻算——两条来源不同：甲方名单是导入时刻，
 // 站内报名是队长点下去那一刻。取**更早**的：甲方名单里已经自己报过名的队，
@@ -246,35 +254,50 @@ func (s *Service) cupDrawQueue(eventKey string) ([]cupDrawItem, []cupDrawSkip, e
 	skipped := []cupDrawSkip{}
 	if len(poolIDs) > 0 {
 		type row struct {
-			TeamID    string
-			CreatedAt time.Time
-			Status    string
+			TeamID       string
+			CreatedAt    time.Time
+			Status       string
+			ReviewStatus string
 		}
 		var rows []row
 		if err := s.DB.Model(&model.Registration{}).
-			Select("team_id, min(created_at) as created_at, min(status::text) as status").
+			Select("team_id, min(created_at) as created_at, min(status::text) as status, min(review_status::text) as review_status").
 			Where("tournament_id IN ?", poolIDs).
 			Group("team_id").Scan(&rows).Error; err != nil {
 			return nil, nil, ErrFromDB(err, "读取报名时间失败")
 		}
+		// 审核闸开没开：按第一条报名所属的赛事判（一轨的池子通常只有一条母赛事）。
+		reviewRequired := map[string]bool{}
+		if len(poolIDs) > 0 {
+			var flags []struct {
+				ID   string
+				Flag bool
+			}
+			s.DB.Model(&model.Tournament{}).Select("id", "review_required").
+				Where("id IN ?", poolIDs).Scan(&flags)
+			for _, f := range flags {
+				reviewRequired[f.ID] = f.Flag
+			}
+		}
 		for _, r := range rows {
-			it, ok := byTeam[r.TeamID]
-			if !ok {
+			it := byTeam[r.TeamID]
+			name := r.TeamID
+			if it != nil {
+				name = it.TeamName
+			}
+			if reason, blocked := cupDrawBlock(r); blocked {
+				skipped = append(skipped, cupDrawSkip{TeamName: name, Reason: reason})
+				if it != nil {
+					delete(byTeam, r.TeamID)
+				}
+				continue
+			}
+			if it == nil {
 				// 报名了但没有名单单（理论上 register 会建单，兜一层）——
 				// 也进队列，EntryID 空着，后台看得见队伍就行。
-				if r.Status != string(model.RegConfirmed) {
-					skipped = append(skipped, cupDrawSkip{TeamName: r.TeamID, Reason: "报名还在" + regStatusText(r.Status)})
-					continue
-				}
 				it = &cupDrawItem{TeamID: r.TeamID, At: r.CreatedAt, Source: "reg"}
 				byTeam[r.TeamID] = it
 				order = append(order, r.TeamID)
-				continue
-			}
-			if r.Status != string(model.RegConfirmed) {
-				// 报了名但没占位——审核没过 / 还在候补，先不发房。
-				skipped = append(skipped, cupDrawSkip{TeamName: it.TeamName, Reason: "报名还在" + regStatusText(r.Status)})
-				delete(byTeam, r.TeamID)
 				continue
 			}
 			if r.CreatedAt.Before(it.At) {
@@ -299,6 +322,42 @@ func (s *Service) cupDrawQueue(eventKey string) ([]cupDrawItem, []cupDrawSkip, e
 		return out[i].At.Before(out[j].At)
 	})
 	return out, skipped, nil
+}
+
+// cupDrawBlock 判一支有报名的队这轮发不发房：返回 (原因, 挡不挡)。
+//
+// 看的是**审核态**不是名额态——名额态那道 pending 属于「参赛名单手勾正选
+// 再公布」（波 P23），跟抽不抽海选房无关。详见 cupDrawQueue 的注释。
+func cupDrawBlock(r struct {
+	TeamID       string
+	CreatedAt    time.Time
+	Status       string
+	ReviewStatus string
+}) (string, bool) {
+	switch r.Status {
+	case "withdrawn", "disqualified":
+		return "报名" + regStatusText(r.Status), true
+	}
+	switch r.ReviewStatus {
+	case model.RegReviewApproved:
+		return "", false
+	case model.RegReviewPending:
+		return "报名还在审核中", true
+	case model.RegReviewInfoRequests:
+		return "被退回补材料", true
+	case model.RegReviewRejected:
+		return "审核被退回", true
+	case "":
+		// 空审核态：没开闸的赛事报了就算（历史数据一律这个值）。
+		// 开了闸还空着是脏数据——审核闸是波 L 之后每条报名都会写的，
+		// 空值说明这行是手工塞进去的，按名额态兜一道。
+		if r.Status == string(model.RegConfirmed) || r.Status == string(model.RegWaitlist) {
+			return "", false
+		}
+		return "报名还在" + regStatusText(r.Status), true
+	default:
+		return "报名审核态「" + r.ReviewStatus + "」", true
+	}
 }
 
 // regStatusText 把报名状态翻成给运营看的一句话。
