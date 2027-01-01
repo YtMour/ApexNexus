@@ -1,6 +1,6 @@
 # ApexNexus 更新记录
 
-## v35.33.6 — 波 P145：零报名专属赛开闸后门禁不撤（2027-01-01）
+## v35.34.5 — 波 P145：零报名专属赛开闸后门禁不撤（2027-01-01）
 
 PATCH：生产猎杀培训杯输密码后 toast「已进入专属赛场」但界面还是门。闸没关——standings 带 token 200、detail 带同 token 锁桩形：开闸走全视图，零报名时 regs 是 nil，响应顶层 locked 标志「Locked && regs==nil」把全视图也判成锁桩，前端门禁吃这个标志不撤。dev 复现：零报名锁赛 detail locked=true regs=null / standings 200。
 
