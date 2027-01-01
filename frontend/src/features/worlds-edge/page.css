@@ -53,6 +53,10 @@
   --bevel: 40px;
   --bevel-x: calc(var(--bevel) * 0.571);
   --slant: 119.75deg;
+  /* 斜切角的金色小三角。宣传册上约框宽 4.3%，跟着 --bevel 走 */
+  --tri: 30px;
+  --tri-up: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6 21.4 21H2.6z' fill='%23f0c469'/%3E%3C/svg%3E");
+  --tri-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21.4 2.6 3h18.8z' fill='%23f0c469'/%3E%3C/svg%3E");
   /* 左上 + 右下两处斜切的折角框：EVO 皮 0 圆角，形状全靠斜边 */
   --corner-frame: polygon(
     var(--bevel-x) 0,
@@ -750,20 +754,23 @@
 }
 /* 宿主自己也得切：只 clip ::before 的描边不够——background 画在宿主的
    矩形上，斜切那两段外面会漏出一层面板底色，看着像双框 */
-.worlds-edge :is(.paper, .sponsor-card, .fact) {
+.worlds-edge :is(.paper, .fact) {
   clip-path: var(--corner-frame);
 }
-.worlds-edge :is(.paper, .sponsor-card, .fact)::before {
+/* 描边照宣传册 01 那张重认过：像素采样下来四边是钢蓝 #477db3，
+   只有两个斜切角是金——左上角 (43,870)–(85,912)、右下角 (980,1194)–(1036,1246)
+   各压一枚 43–57px 的金色小三角。金线不是整圈，是斜切那两段。 */
+.worlds-edge :is(.paper, .fact)::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: 0;
-  border: 1px solid #e6bb62c4;
+  border: 1px solid #4d86bd8c;
   border-radius: 0;
   clip-path: var(--corner-frame);
   pointer-events: none;
 }
-.worlds-edge :is(.paper, .sponsor-card, .fact)::after {
+.worlds-edge :is(.paper, .fact)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -773,12 +780,20 @@
      linear-gradient 的轴长跟块尺寸与角度都有关，色带按轴长百分比定位——
      停点写 calc(50% ± 1px) 绝对值，线宽才不随块尺寸漂。 */
   background-image:
-    linear-gradient(var(--slant), transparent calc(50% - 1px), #f7d07a calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
-    linear-gradient(var(--slant), transparent calc(50% - 1px), #f7d07a calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
+    /* 斜边金丝 */
+    linear-gradient(var(--slant), transparent calc(50% - 1px), #f0c469 calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(var(--slant), transparent calc(50% - 1px), #f0c469 calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+    /* 两个斜切角上的金色小三角：左上朝上、右下朝下 */
+    var(--tri-up),
+    var(--tri-down);
   background-size:
     var(--bevel-x) var(--bevel),
-    var(--bevel-x) var(--bevel);
+    var(--bevel-x) var(--bevel),
+    var(--tri) var(--tri),
+    var(--tri) var(--tri);
   background-position:
+    left top,
+    right bottom,
     left top,
     right bottom;
   background-repeat: no-repeat;
@@ -788,7 +803,10 @@
   z-index: 1;
 }
 .worlds-edge .paper--gold::before {
-  border-color: #eec069d1;
+  border-color: #7fa8d4a8;
+}
+.worlds-edge .paper--gold::after {
+  filter: brightness(1.14) saturate(1.1);
 }
 .worlds-edge .paper--flat {
   box-shadow: none;
@@ -1351,9 +1369,11 @@
   display: grid;
   gap: 0.55rem;
   align-content: start;
-  padding: 1.1rem 1.15rem 1.2rem;
+  padding: 0.2rem;
+  /* 折角金线框只在 .paper 与 .fact 上——赞助卡的内容本身有图片位边框，
+     再套一层折角是第二套框。数量徽章也删了。 */
   border-radius: 0;
-  background: #0b2b4a8c;
+  background: #0b2b4a66;
   filter: var(--lift);
 }
 .worlds-edge .sponsor-card > * {
@@ -1402,18 +1422,6 @@
   font: var(--display);
   font-size: 0.84rem;
   letter-spacing: 0.16em;
-}
-/* 数量徽章：右上角金块 */
-.worlds-edge .sponsor-count {
-  margin-inline-start: auto;
-  flex: none;
-  padding: 0.2em 0.7em;
-  border-radius: 4px;
-  background: linear-gradient(160deg, var(--gold-hi), var(--gold) 55%, #e0912a);
-  color: #40260a;
-  font: var(--display);
-  font-size: 0.86rem;
-  letter-spacing: 0.06em;
 }
 .worlds-edge .sponsor-card h4 {
   display: flex;
@@ -2508,21 +2516,18 @@
 
   /* ---- 卡片 hover：抬起 + 金线亮起 ----
      filter 走 --lift 变量，hover 换值才能插值（drop-shadow 同函数同参数） */
-  .worlds-edge :is(.paper, .sponsor-card, .fact) {
+  .worlds-edge :is(.paper, .fact) {
     transition:
       translate 0.26s cubic-bezier(0.22, 0.61, 0.36, 1),
       --lift 0.26s ease-out;
   }
   @media (hover: hover) {
-    .worlds-edge :is(.paper, .sponsor-card, .fact):hover {
+    .worlds-edge :is(.paper, .fact):hover {
       translate: 0 -3px;
       --lift: drop-shadow(0 24px 38px #000000d1);
     }
     .worlds-edge .tier:hover {
       translate: 0 -3px;
-    }
-    .worlds-edge .sponsors-grid .sponsor-card:hover .sponsor-count {
-      filter: brightness(1.08);
     }
   }
   .worlds-edge .tier,
@@ -2568,7 +2573,7 @@
   .worlds-edge button:active {
     scale: 1;
   }
-  .worlds-edge :is(.paper, .sponsor-card, .fact):hover,
+  .worlds-edge :is(.paper, .fact):hover,
   .worlds-edge .tier:hover {
     translate: none;
   }

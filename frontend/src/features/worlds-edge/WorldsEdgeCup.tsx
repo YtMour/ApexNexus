@@ -464,7 +464,6 @@ function Prize() {
               </span>
               <div className="sponsor-line">
                 <span className="sponsor-brand">{sp.brand}</span>
-                <span className="sponsor-count">{sp.count}</span>
               </div>
               <h4>
                 {sp.item}

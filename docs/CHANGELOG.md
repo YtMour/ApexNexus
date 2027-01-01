@@ -16,6 +16,8 @@
 - **方向真随机**：第一版 26 个全是垂直下落，只有 `rotate` 变——用户说「方向还不够随机」。现在每个元素有自己独立的位移向量 `(dx, dy)`：四成斜着走（dy 34–76vh、dx ±32vw）、一成往上飘（dy −62 到 −26vh）、其余主向下（dy 84–156vh）。3 秒采样八个元素，位移分别是左下 / 左下慢 / **右上** / 下快 / 下 / 下慢 / 右下慢——各走各的。首尾各留一段 opacity 包络（0% 与 100% 都是 0），`infinite` 循环回到起点时不会闪一下。
 - **看得清**：透明度从 0.11–0.26 提到 gutter 0.46–0.68、中缝 0.34–0.48，再压一道 `drop-shadow(0 3px 14px #010a14cc) saturate(1.12)`——深蓝底上图才浮得起来而不是糊在底色里。大小 22–96px 十一档。
 - **数值生成**：`random.seed(143113)` 一次性生成后写死进 TSX，不在运行时 `Math.random`——SSR 与客户端要一致，也不能每帧变。`prefers-reduced-motion: reduce` 下 `animation: none`，元素靠 `inset-block-start` 静态散布。32 个没给 `will-change`，animation 本身会提层。
+- **框体颜色照宣传册重认**：之前整圈都是金边（`#e6bb62c4`）。像素采样海报 01 那张的奖池框——四边是钢蓝 `#477db3`（x=44 与 x=1035 两条竖线都是它），**金色只出现在两个斜切角**：左上 (43,870)–(85,912) 与右下 (980,1194)–(1036,1246) 各压一枚 43–57px 的金色小三角，约占框宽 4.3%。改成 `::before` 钢蓝描边 + clip-path 斜切，`::after` 两条斜边金丝 + 两枚 `--tri-up` / `--tri-down` 三角 SVG。`.paper--gold` 那档不再换金边，改成整块 `brightness(1.14)`。
+- **实物奖品卡减法**：数量徽章（× 3）删掉；`.sponsor-card` 从折角框宿主列表里退出——内容本身有图片位边框，外面再套一层折角是第二套框。`.sponsor-count` 的 CSS 与 hover 一起走。
 - **子集命令留着**：`python -m fontTools.subset SJ-Gear.otf --unicodes=… --flavor=woff2 --layout-features= --no-hinting --desubroutinize`。彩色字体要 subset 得先装 `lxml`——`subset/svg.py` 没它会直接 `ImportError`，OTF 与 TTF 都躲不过。命令与码位表记在 `scripts/cup-hero-layers.py` 尾部，要用重跑一次。
 - SJ 520 那套（520 活动礼物 U+E200–E208）子集出来 685 KB，这一版没用到，没进仓库。
 
