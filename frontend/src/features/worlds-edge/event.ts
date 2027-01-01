@@ -247,7 +247,7 @@ export const cupSponsors = [
   {
     brand: "WALLHACK",
     mark: "wallhack" as const,
-    item: "玻璃鼠标垫",
+    item: "玻璃鼠标垫 CR005~SP005",
     count: "× 3",
     pick: "两款任选一",
     href: "https://mall.jd.com/index-13081113.html?from=pc",

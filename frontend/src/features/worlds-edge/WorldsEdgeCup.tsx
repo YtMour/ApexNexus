@@ -283,36 +283,6 @@ function Hero({ onCta, ctaLabel }: { onCta: () => void; ctaLabel: string }) {
         </div>
       </div>
 
-      <dl className="hero-strip">
-        <div>
-          <dt>比赛日程</dt>
-          <dd>
-            01.08 – 01.17
-            <small>2027 年 1 月 · 北京时间</small>
-          </dd>
-        </div>
-        <div>
-          <dt>参赛规模</dt>
-          <dd>
-            {teamLimit} 队
-            <small>{starterLimit} 名首发</small>
-          </dd>
-        </div>
-        <div>
-          <dt>现金奖池</dt>
-          <dd>
-            3,150 元
-            <small>前十均有奖金</small>
-          </dd>
-        </div>
-        <div>
-          <dt>报名截止</dt>
-          <dd>
-            01.07
-            <small>{signupDeadline}</small>
-          </dd>
-        </div>
-      </dl>
     </section>
   );
 }

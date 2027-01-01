@@ -474,64 +474,7 @@ letter-spacing: 0.06em;
   }
 }
 
-/* hero 底部数据条：压在主图下沿 */
-.worlds-edge .hero-strip {
-  position: relative;
-  z-index: 8;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
-  gap: 1px;
-  margin: clamp(-3.6rem, -4vw, -2.2rem) auto 0;
-  inline-size: var(--gutter-w);
-  border: 1px solid var(--line-soft);
-  border-radius: 0;
-  overflow: clip;
-  background: var(--line-soft);
-  backdrop-filter: blur(8px);
-}
-@media (max-width: 900px) {
-  /* 数据条原来负 margin 35px 压在 hero 下沿，z-index 8 又高过 hero-in 的 7——
-  窄屏 hero-in 回到正常流之后那 35px 正好盖在标题上，主字标整块看不见。
-  窄屏不需要压：hero-in 已经在流里，条子紧跟其后就行。
-  这条必须排在 .hero-strip 定义之后——同特异性靠源序才赢。
-*/
-.worlds-edge .hero-strip {
-  margin-block-start: 0;
-  z-index: 6;
-}
-}
-.worlds-edge .hero-strip div {
-  display: grid;
-  gap: 0.15rem;
-  padding: 0.85rem 1rem;
-  background: #061a2cf5;
-  text-align: center;
-}
-.worlds-edge .hero-strip dt {
-  color: var(--muted);
-  font-size: 0.78rem;
-  letter-spacing: 0.12em;
-}
-.worlds-edge .hero-strip dd {
-  margin: 0;
-  font: var(--num);
-  font-size: clamp(1.05rem, 0.9rem + 0.6vw, 1.5rem);
-  color: var(--gold);
-}
-.worlds-edge .hero-strip dd small {
-  display: block;
-  margin-block-start: 0.2em;
-  font: 400 0.72rem/1.4 inherit;
-  letter-spacing: 0.04em;
-}
-/* hero 下沿原来挂一条雪村剪影当过渡。snow-village 是 19% 透明的抠图，
-   两侧雪山暗、中间村落亮，铺在页面上就是一条深浅不匀的横带——删。
-   主图自己的下压暗层够交代收边。 */
-
-/* ============================== 3.5 背景飘浮装饰 ============================== */
-/* 纯色背景里飘的补给：容器 fixed 铺满视口、压在内容下面，落在纸卡上的被
-   不透明背景盖住，只在 gutter 与章节间隙露出来。
-   每个元素有自己独立的起点与位移向量 (dx, dy)——四成斜着走、一成往上飘、
+/* ======================立的起点与位移向量 (dx, dy)——四成斜着走、一成往上飘、
    其余主向下，方向才真的不固定。首尾各留一段 opacity 包络，
    infinite 循环回到起点时不会闪一下。 */
 .worlds-edge .cup-drift {
@@ -553,7 +496,6 @@ letter-spacing: 0.06em;
   opacity: var(--o);
   rotate: var(--r);
   /* 深蓝底上再压一道影，图才浮得起来而不是糊在底色里 */
-  /* 深蓝底上 0.6 的透明度看不清——drop-shadow 之外再提一档亮与饱和 */
   filter: drop-shadow(0 3px 14px #010a14cc) brightness(1.18) saturate(1.22);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -2686,10 +2628,6 @@ letter-spacing: 0.06em;
     text-align: center;
     gap: 0.75rem;
   }
-  .worlds-edge .hero-strip {
-    margin-block-start: 0;
-    inline-size: 94%;
-  }
   .worlds-edge .hero-actions {
     justify-content: center;
     inline-size: 100%;
@@ -2717,13 +2655,6 @@ letter-spacing: 0.06em;
   }
 }
 @media (max-width: 650px) {
-  .worlds-edge .hero-strip {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .worlds-edge .team-row .players {
-    margin-inline-start: 0;
-    inline-size: 100%;
-  }
   .worlds-edge .note {
     flex-direction: column;
     text-align: center;
@@ -2742,15 +2673,6 @@ letter-spacing: 0.06em;
     font-size: 2.2rem;
   }
 }
-@media (max-width: 400px) {
-  .worlds-edge .points {
-    grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
-  }
-  .worlds-edge .sponsors {
-    gap: 0.7rem 1.2rem;
-  }
-}
-
 /* ============================== 15. 动效与偏好 ============================== */
 /* 三套：hero 首次入场（@starting-style）、章节滚动入场（view timeline）、
    卡片 hover。全部只动 opacity 与 translate，留在合成线程。
@@ -2777,53 +2699,6 @@ letter-spacing: 0.06em;
     .worlds-edge .hero-copy > * {
       opacity: 0;
       translate: 0 22px;
-    }
-  }
-  .worlds-edge .hero-strip {
-    transition:
-      opacity 0.6s ease-out 0.28s,
-      translate 0.6s ease-out 0.28s;
-    @starting-style {
-      opacity: 0;
-      translate: 0 18px;
-    }
-  }
-  .worlds-edge .toc {
-    transition: opacity 0.5s ease-out 0.4s;
-    @starting-style {
-      opacity: 0;
-    }
-  }
-
-  /* ---- 章节滚动入场 ----
-     view() 追踪每个元素自己的位置，靠下的自然晚进入——stagger 是免费的。
-     (animation-range: entry) 那个检查不能省，只支持一半的浏览器会漏进来。 */
-  @supports ((animation-timeline: view()) and (animation-range: entry)) {
-    @keyframes cup-rise {
-      entry 0% {
-        opacity: 0;
-        translate: 0 26px;
-      }
-      entry 100%,
-      exit 0% {
-        opacity: 1;
-        translate: 0 0;
-      }
-    }
-    .worlds-edge .chapter-head,
-    .worlds-edge .chapter-body > *,
-    .worlds-edge .cup-schedule > * {
-      animation: cup-rise auto linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 65%;
-    }
-    /* 表格行逐条浮起，比整块淡入有层次 */
-    .worlds-edge .stages tbody tr,
-    .worlds-edge .rulebook li,
-    .worlds-edge .cup-members li {
-      animation: cup-rise auto linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 55%;
     }
   }
 
@@ -2886,54 +2761,8 @@ letter-spacing: 0.06em;
   .worlds-edge button:active {
     scale: 1;
   }
-  .worlds-edge :is(.paper, .fact):hover,
+  .worlds-edge :is(.paper, .sponsor-card, .fact):hover,
   .worlds-edge .tier:hover {
     translate: none;
-  }
-}
-
-/* 高对比 / 强制颜色：线换成系统色，别只靠 box-shadow 与背景图 */
-@media (forced-colors: active) {
-  .worlds-edge {
-    background: Canvas;
-    color: CanvasText;
-  }
-  .worlds-edge .paper::before {
-    border-color: CanvasText;
-  }
-  .worlds-edge .band::after {
-    display: none;
-  }
-  .worlds-edge .hero-media img {
-    opacity: 0.3;
-  }
-  .worlds-edge :is(.paper, .fact, .tier, .rules li, .crew > div, .squad-pick, .cup-chip, .cup-members li) {
-    border: 1px solid CanvasText;
-    background: Canvas;
-  }
-  .worlds-edge .toc {
-    border: 1px solid CanvasText;
-    background: Canvas;
-  }
-  .worlds-edge .toc a[aria-current="true"] {
-    border: 2px solid Highlight;
-    color: Highlight;
-  }
-  .worlds-edge .btn {
-    border: 1px solid ButtonText;
-    background: ButtonFace;
-    color: ButtonText;
-    forced-color-adjust: none;
-  }
-  .worlds-edge .heading {
-    color: CanvasText;
-    text-shadow: none;
-  }
-}
-@media (prefers-contrast: more) {
-  .worlds-edge {
-    --line: #6fa9dd;
-    --line-soft: #4d82b8;
-    --muted: #c3d9ec;
   }
 }
