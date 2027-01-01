@@ -83,21 +83,23 @@ function stageKey(stage) {
  * 目标态。day 取现有 startsAt 的 UTC 日期——生成器错的是钟点不是日子
  * （第 1 天到第 4 天的日期序列是对的），所以按天保留、钟点钉死。
  */
+/**
+ * 目标态。day 取现有 startsAt 的 UTC 日期——生成器错的是钟点不是日子
+ * （第 1 天到第 4 天的日期序列是对的），所以按天保留、钟点钉死。
+ *
+ * status 只有报名池是 registering（波 P145.8.1）：子赛事的队全靠**抽签 /
+ * 分场**塞进去，不走公开报名闸——26 条一起开着报名，队长又能自己挑房了，
+ * 而且七轨全「报名中」会把逐轨解锁彻底盖掉。运营点开哪一轨，改那一轨的
+ * status 就行；BuildCupStages 认这个信号，报名轨自己算 open。
+ */
 function target(t) {
   const key = stageKey(t.stage);
-  if (key === "pool" && t.maxTeams > 20) {
-    // 母赛事 = 整届报名池：不录分，只挂报名。
-    return { key, patch: { format: "points", totalMatches: 6, status: "registering" } };
-  }
+  const isPool = key === "pool" && t.maxTeams > 20;
   const day = String(t.startsAt).slice(0, 10);
   const hhmm = key === "qual" || key === "rep" ? "11:30:00.000Z" : "11:00:00.000Z";
-  const patch = {
-    startsAt: `${day}T${hhmm}`,
-    format: key === "final" ? "match_point" : "points",
-    map: MAPS,
-    status: "registering",
-  };
-  if (key === "pool") patch.status = "registering";
+  const patch = isPool
+    ? { format: "points", totalMatches: 6, status: "registering" }
+    : { startsAt: `${day}T${hhmm}`, format: key === "final" ? "match_point" : "points", map: MAPS, status: "draft" };
   return { key, patch };
 }
 

@@ -611,14 +611,23 @@ export function CupScheduleCard() {
     enabled: !!user,
   });
   const me = meQ.data;
-  const stages = (me?.seriesStages ?? []).filter((s) => s.state !== "locked");
-  const locked = (me?.seriesStages ?? []).filter((s) => s.state === "locked");
+  const raw = me?.seriesStages;
+  /**
+   * 有没有 seriesStages 这个字段，才是「后端新不新」的判据。
+   *
+   * 原来判的是「有没有 open 轨」——1 月 8 日开赛、72 小时闸在 1 月 5 日，
+   * 1 月 1–4 日整届七轨全 locked，那个条件就成立了，杯页于是退回落后的
+   * includes 老路，把 27 条又一股脑铺开。改成看字段在不在。
+   */
+  const hasStages = Array.isArray(raw) && raw.length > 0;
+  const stages = (raw ?? []).filter((s) => s.state !== "locked");
+  const locked = (raw ?? []).filter((s) => s.state === "locked");
   // 第一张锁着的轨就是「下一轨」——画成收起卡，其余不露。
   const nextUp = locked[0];
   const hiddenCount = locked.reduce((n, s) => n + s.rows.length, 0) - (nextUp?.rows.length ?? 0);
 
   // 老路：后端没回 seriesStages（部署期版本不同步）。
-  const legacy = stages.length === 0 && (me?.seriesTournaments ?? []).length > 0;
+  const legacy = !hasStages && (me?.seriesTournaments ?? []).length > 0;
   const legacyGroups: { label: string; note: string; rows: CupTournament[] }[] = [];
   if (legacy) {
     const tournaments = me!.seriesTournaments ?? [];
@@ -632,7 +641,7 @@ export function CupScheduleCard() {
     if (rest.length > 0) legacyGroups.push({ label: "未分阶段", note: "", rows: rest });
   }
 
-  const empty = stages.length === 0 && legacyGroups.length === 0;
+  const empty = !hasStages && !legacy && (me?.seriesTournaments ?? []).length === 0;
 
   return (
     <Chapter id="schedule" no="08" title="赛程安排" sub="系列赛按阶段分组，打完一轨亮下一轨">

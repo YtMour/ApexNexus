@@ -224,6 +224,17 @@ func BuildCupStages(eventKey, unlock string, rows []model.Tournament, now time.T
 			teams += t.MaxTeams
 		}
 
+		// 报名轨自己会开：母赛事（池子）常年 registering，运营点开一轨也立刻算开。
+		// 纯时间闸不够——1 月 8 日开赛、闸在 1 月 5 日，中间三天池子明明开着报名，
+		// 赛程卡却整屏 locked、杯页退回落后的老路。
+		openByReg := false
+		for _, t := range list {
+			switch t.Status {
+			case model.TStatusRegistering, model.TStatusOngoing, model.TStatusCheckin:
+				openByReg = true
+			}
+		}
+
 		state := CupStageStateLocked
 		switch {
 		case forceOrder >= def.Order:
@@ -235,6 +246,8 @@ func BuildCupStages(eventKey, unlock string, rows []model.Tournament, now time.T
 			}
 		case now.After(last):
 			state = CupStageStateDone
+		case openByReg:
+			state = CupStageStateOpen
 		case !now.Before(first.Add(-cupStageOpenLead)):
 			state = CupStageStateOpen
 		}

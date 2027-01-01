@@ -1,5 +1,15 @@
 # ApexNexus 更新记录
 
+## v35.35.7 — 波 P145.8.1：报名轨自己开 + 状态可关回草稿（2027-01-01）
+
+v35.35.6 上线后拿线上数据复核，七轨全 locked——开赛前 72 小时闸在 1 月 5 日，今天 1 月 1 日。而整理脚本刚把 27 条全设成 registering，于是「母赛事明明开着报名」跟「时间没到」直接打架，杯页还退回落后的老路。
+
+- **杯页老路判错条件**：`legacy` 判的是「有没有 open 轨」。1 月 1–4 日整届七轨全 locked，那个条件就成立了，杯页退回 `stage.includes()` 老路把 27 条又一股脑铺开。改成看 `seriesStages` 字段在不在——那才是「后端新不新」的判据。
+- **报名轨自己会开**：`BuildCupStages` 加一条 `openByReg`——轨里有任何一场是 registering / ongoing / checkin，这轨就算 open，不必等 72 小时。运营在后台点开一轨（改 status）也立刻生效。
+- **状态白名单认 draft**：`TournamentPatch.Status` 原来只认 registering 往后的五个值，`draft→registering` 是单向门，开错了只能改库。加 `TStatusDraft` 进去——「关回草稿」是逐轨解锁的收手动作。`checkOpenRegistration` 那道 3 小时闸只拦 draft→registering，不受影响。
+- **口径收紧**：27 条里只有母赛事（报名池）留 registering。子赛事的队全靠抽签 / 分场塞进去，不走公开报名闸——26 条一起开着报名，队长又能自己挑房了，而且七轨全「报名中」会把逐轨解锁彻底盖掉。
+- **测试**：`TestBuildCupStages报名轨自己开`（复赛轨 registering → open，海选与决赛轨仍 locked）+ `TestTournamentStatusPatch认草稿`（六个取值都解得进 Status）。
+
 ## v35.35.6 — 波 P145.8：生成器的四个坑 + 抽签两处真 bug（2027-01-01）
 
 线上把第一届整条系列建出来之后逐条对账，26 条子赛事全中带坑；再把抽签在本地栈跑一遍端到端，又抓出两处只有真库才现形的 bug。

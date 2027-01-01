@@ -3,6 +3,7 @@ package service
 // 波 P145.7：阶段轨道归一 + 解锁态。全是纯函数，不碰库。
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
@@ -142,6 +143,37 @@ func TestCupStageUnlock闸值解析(t *testing.T) {
 	}
 }
 
+// 波 P145.8.1：报名轨自己会开。
+//
+// 纯时间闸的老毛病——1 月 8 日开赛、闸在 1 月 5 日，中间三天母赛事明明
+// registering 开着报名，赛程卡却整屏 locked。运营点开一轨（改 status）
+// 也该立刻算开，不必等 72 小时。
+func TestBuildCupStages报名轨自己开(t *testing.T) {
+	now := time.Date(2027, 1, 2, 12, 0, 0, 0, time.FixedZone("CST", 8*3600))
+
+	rows := cupSeriesFixture()
+	// 只有海选复赛那一轨开着报名，其余全 draft。
+	for i := range rows {
+		if CupStageKey(rows[i].Stage) == CupStageRep {
+			rows[i].Status = model.TStatusRegistering
+		}
+	}
+	v := BuildCupStages(CupEventKey, CupStageUnlockAuto, rows, now)
+	state := map[string]string{}
+	for _, s := range v.Stages {
+		state[s.Key] = s.State
+	}
+	if state[CupStageRep] != CupStageStateOpen {
+		t.Errorf("复赛轨 registering，状态 = %s，要 open", state[CupStageRep])
+	}
+	if state[CupStageQual] != CupStageStateLocked {
+		t.Errorf("海选轨全 draft 且没到点，状态 = %s，要 locked", state[CupStageQual])
+	}
+	if state[CupStageFinal] != CupStageStateLocked {
+		t.Errorf("决赛轨 = %s，要 locked", state[CupStageFinal])
+	}
+}
+
 func TestCupEntryTournament挑母赛事(t *testing.T) {
 	rows := cupSeriesFixture()
 	pick := cupEntryTournament(rows)
@@ -165,5 +197,20 @@ func TestBuildCupStages重复赛事只归一轨(t *testing.T) {
 	}
 	if total != len(cupSeriesFixture()) {
 		t.Errorf("归轨后 %d 条，要 %d（重复的没去重）", total, len(cupSeriesFixture()))
+	}
+}
+
+// 波 P145.8.1：TournamentPatch 的状态白名单得认 draft——
+// 「关回草稿」是逐轨解锁的收手动作，原来只有 registering 往后的五个值，
+// draft→registering 单向门，开错了只能改库。
+func TestTournamentStatusPatch认草稿(t *testing.T) {
+	for _, s := range []string{"draft", "registering", "checkin", "ongoing", "finished", "cancelled"} {
+		var p TournamentPatch
+		if err := json.Unmarshal([]byte(`{"status":"`+s+`"}`), &p); err != nil {
+			t.Fatalf("%s 解不出来：%v", s, err)
+		}
+		if p.Status == nil || *p.Status != s {
+			t.Errorf("%s 没解进 Status", s)
+		}
 	}
 }

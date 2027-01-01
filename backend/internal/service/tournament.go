@@ -11,8 +11,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 	"time"
+	"unicode/utf8"
 
 	"github.com/YtMour/ApexNexus/backend/internal/lobby"
 	"github.com/YtMour/ApexNexus/backend/internal/model"
@@ -185,13 +185,13 @@ type TournamentPatch struct {
 	Format          *string `json:"format"`
 	// ScoringMode 是历史字段，仅为兼容旧客户端保留：ELO 结算已经不再
 	// 依赖它（见 service/elo.go 的 eloApplies），这里既不校验也不写库。
-	ScoringMode         *string `json:"scoringMode"`
-	Status              *string `json:"status"`
-	MinAverageElo       *int    `json:"minAverageElo"`
-	RoomCode            *string `json:"roomCode"`
-	CaptainQQGroup      *string `json:"captainQqGroup"`
+	ScoringMode    *string `json:"scoringMode"`
+	Status         *string `json:"status"`
+	MinAverageElo  *int    `json:"minAverageElo"`
+	RoomCode       *string `json:"roomCode"`
+	CaptainQQGroup *string `json:"captainQqGroup"`
 	// AccessPassword 社区专属赛事密码（波 P138）：nil 不动、空串清除、非空设 / 换。
-	AccessPassword *string `json:"accessPassword"`
+	AccessPassword      *string `json:"accessPassword"`
 	TotalMatches        *int    `json:"totalMatches"`
 	KillsCapPerMatch    *int    `json:"killsCapPerMatch"`
 	MatchPointThreshold *int    `json:"matchPointThreshold"`
@@ -898,7 +898,12 @@ func (s *Service) UpdateTournament(adminID, tournamentID string, patch Tournamen
 	if patch.Status != nil {
 		next := model.TournamentStatus(*patch.Status)
 		switch next {
-		case model.TStatusRegistering, model.TStatusCheckin, model.TStatusOngoing, model.TStatusFinished, model.TStatusCancelled:
+		// draft 也在白名单里（波 P145.8.1）：它是「关回草稿」这个动作的目标值。
+		// 杯赛逐轨解锁靠它——子赛事的队全靠抽签 / 分场塞进去，不该开公开报名闸；
+		// 运营点开一轨改 registering，收回去就得能改回 draft。原来白名单里只有
+		// registering 往后的五个值，draft→registering 单向门，开错了只能改库。
+		// checkOpenRegistration 那道 3 小时闸只拦 draft→registering，不受影响。
+		case model.TStatusDraft, model.TStatusRegistering, model.TStatusCheckin, model.TStatusOngoing, model.TStatusFinished, model.TStatusCancelled:
 		default:
 			return nil, BadRequest("未知赛事状态")
 		}
