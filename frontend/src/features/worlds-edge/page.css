@@ -263,9 +263,10 @@
   text-align: start;
 }
 .worlds-edge .hero-brand {
-  /* 从贴左边缘收到 65% 线：跟主字标错开，不压在冰塔顶上 */
+  /* 红框位置：中心落在 hero-copy 的 29%（画面 x≈517）。
+     65% 那一版把它推到主字标头顶去了，往回拉。 */
   justify-self: start;
-  margin-inline-start: 65%;
+  margin-inline-start: 29%;
   translate: -50% 0;
 }
 .worlds-edge .titlemark {
@@ -275,11 +276,13 @@
 .worlds-edge .hero-tail {
   display: grid;
   gap: clamp(0.7rem, 1.6vw, 1.2rem);
-  /* e-hero 那版：slogan 与按钮整体靠右 */
-  justify-self: end;
+  /* 红框位置：中心 72%（画面 x≈1097），块宽收到 460 跟红框对齐，
+     内容右对齐。之前 justify-self: end 贴死 1470，太靠右。 */
+  justify-self: start;
   justify-items: end;
-  inline-size: min(100%, 620px);
-  margin-inline-start: auto;
+  inline-size: min(100%, 460px);
+  margin-inline-start: 72%;
+  translate: -50% 0;
   text-align: end;
 }
 /* 窄屏图高不够撑内容，hero-in 回到正常流 */
