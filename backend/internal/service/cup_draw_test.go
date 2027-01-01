@@ -278,18 +278,10 @@ func TestCupDealRooms队少也摊得开(t *testing.T) {
 // （波 P23「参赛名单手勾正选再公布」那道闸），审核态另记 reviewStatus=approved。
 // 按名额态判就把这 16 支审核过了的队整段挡在门外——审计器抓出来的就是这个。
 func TestCupDrawBlock看审核态(t *testing.T) {
-	type row = struct {
-		TeamID       string
-		CreatedAt    time.Time
-		Status       string
-		ReviewStatus string
-	}
-	mk := func(status, review string) row {
-		return row{TeamID: "t1", Status: status, ReviewStatus: review}
-	}
+	mk := func(status, review string) [2]string { return [2]string{status, review} }
 	cases := []struct {
 		name  string
-		r     row
+		r     [2]string
 		block bool
 	}{
 		{"审过且占了位", mk("confirmed", "approved"), false},
@@ -305,7 +297,7 @@ func TestCupDrawBlock看审核态(t *testing.T) {
 		{"开了闸却没审核态且没占位", mk("pending", ""), true},
 	}
 	for _, c := range cases {
-		_, blocked := cupDrawBlock(c.r)
+		_, blocked := cupDrawBlock(c.r[0], c.r[1])
 		if blocked != c.block {
 			t.Errorf("%s：blocked = %v，要 %v", c.name, blocked, c.block)
 		}

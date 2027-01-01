@@ -255,15 +255,26 @@ func (s *Service) cupDrawQueue(eventKey string) ([]cupDrawItem, []cupDrawSkip, e
 	if len(poolIDs) > 0 {
 		type row struct {
 			TeamID       string
+			TeamName     string
+			TeamTag      string
 			CreatedAt    time.Time
 			Status       string
 			ReviewStatus string
 		}
 		var rows []row
-		if err := s.DB.Model(&model.Registration{}).
-			Select("team_id, min(created_at) as created_at, min(status::text) as status, min(review_status::text) as review_status").
-			Where("tournament_id IN ?", poolIDs).
-			Group("team_id").Scan(&rows).Error; err != nil {
+		// join teams 是为了**有报名没名单单**的队也能带出队名——
+		// 原来那种队进队列时 TeamName 是空串，分场面板与抽签结果里
+		// 显示的是一行空白，运营看不出是哪支。
+		if err := s.DB.Table("registrations AS r").
+			Select(`r.team_id AS team_id,
+			        min(r.created_at) AS created_at,
+			        min(r.status::text) AS status,
+			        min(r.review_status::text) AS review_status,
+			        min(t.name) AS team_name,
+			        min(t.tag) AS team_tag`).
+			Joins("LEFT JOIN teams AS t ON t.id = r.team_id").
+			Where("r.tournament_id IN ?", poolIDs).
+			Group("r.team_id").Scan(&rows).Error; err != nil {
 			return nil, nil, ErrFromDB(err, "读取报名时间失败")
 		}
 		// 审核闸开没开：按第一条报名所属的赛事判（一轨的池子通常只有一条母赛事）。
@@ -285,7 +296,7 @@ func (s *Service) cupDrawQueue(eventKey string) ([]cupDrawItem, []cupDrawSkip, e
 			if it != nil {
 				name = it.TeamName
 			}
-			if reason, blocked := cupDrawBlock(r); blocked {
+			if reason, blocked := cupDrawBlock(r.Status, r.ReviewStatus); blocked {
 				skipped = append(skipped, cupDrawSkip{TeamName: name, Reason: reason})
 				if it != nil {
 					delete(byTeam, r.TeamID)
@@ -295,7 +306,10 @@ func (s *Service) cupDrawQueue(eventKey string) ([]cupDrawItem, []cupDrawSkip, e
 			if it == nil {
 				// 报名了但没有名单单（理论上 register 会建单，兜一层）——
 				// 也进队列，EntryID 空着，后台看得见队伍就行。
-				it = &cupDrawItem{TeamID: r.TeamID, At: r.CreatedAt, Source: "reg"}
+				it = &cupDrawItem{
+					TeamID: r.TeamID, TeamName: r.TeamName, Tag: r.TeamTag,
+					At: r.CreatedAt, Source: "reg",
+				}
 				byTeam[r.TeamID] = it
 				order = append(order, r.TeamID)
 				continue
@@ -328,17 +342,12 @@ func (s *Service) cupDrawQueue(eventKey string) ([]cupDrawItem, []cupDrawSkip, e
 //
 // 看的是**审核态**不是名额态——名额态那道 pending 属于「参赛名单手勾正选
 // 再公布」（波 P23），跟抽不抽海选房无关。详见 cupDrawQueue 的注释。
-func cupDrawBlock(r struct {
-	TeamID       string
-	CreatedAt    time.Time
-	Status       string
-	ReviewStatus string
-}) (string, bool) {
-	switch r.Status {
+func cupDrawBlock(status, review string) (string, bool) {
+	switch status {
 	case "withdrawn", "disqualified":
-		return "报名" + regStatusText(r.Status), true
+		return "报名" + regStatusText(status), true
 	}
-	switch r.ReviewStatus {
+	switch review {
 	case model.RegReviewApproved:
 		return "", false
 	case model.RegReviewPending:
@@ -351,12 +360,12 @@ func cupDrawBlock(r struct {
 		// 空审核态：没开闸的赛事报了就算（历史数据一律这个值）。
 		// 开了闸还空着是脏数据——审核闸是波 L 之后每条报名都会写的，
 		// 空值说明这行是手工塞进去的，按名额态兜一道。
-		if r.Status == string(model.RegConfirmed) || r.Status == string(model.RegWaitlist) {
+		if status == string(model.RegConfirmed) || status == string(model.RegWaitlist) {
 			return "", false
 		}
-		return "报名还在" + regStatusText(r.Status), true
+		return "报名还在" + regStatusText(status), true
 	default:
-		return "报名审核态「" + r.ReviewStatus + "」", true
+		return "报名审核态「" + review + "」", true
 	}
 }
 

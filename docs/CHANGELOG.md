@@ -1,5 +1,17 @@
 # ApexNexus 更新记录
 
+## v35.36.8 — 波 P147.4：杯页单按钮报名 + 队列带队名（2027-01-02）
+
+用户端长出两个报名按钮，而且走的是两条不同的路。
+
+- **收成一个**：「我的战队」卡里那个 `SelfRegisterButton` 走 `/cup/entries/register`，只建名单单、不进审核流；「报名」卡那个是个 Link 到母赛事页。删掉前者，战队卡只留一句指路文字；`CupPoolCard` 的按钮从 Link 改成**就地** `POST /tournaments/:id/register` —— `RegistrationInput` 只要 `teamId`，阵容服务端自己从队里拉（实测 roster 自动填 3 人）。走 Registration 那条路才进审核流、才进抽签队列。
+- **战队审核闸前置到按钮上**：`verifyStatus` 没过的队，register 直接 409「战队还没通过赛事组审核，通过后才能报名」。闸在服务层，杯页这道只是别让人点了才挨一巴掌 —— 没过的队按钮灭掉、文案变「战队待审核」，下面补一行「战队审核过了这里才会亮」。
+- **队列带队名**：「有报名没名单单」的队进队列时 `TeamName` 是空串，分场面板与抽签结果显示的是一行空白，运营看不出是哪支。`cupDrawQueue` 的报名查询 join teams 把 name / tag 带出来。
+- **`cupDrawBlock` 换参数形状**：原来收一个匿名 struct，调用点传的是 6 字段的 `row` —— Go 的 struct 类型同一性要求字段完全一致，编译不过。改成 `(status, review string)` 两个参数。
+- **审计器 F2 的假阳性**：那条断言原来拿库里的 `draw_room` 比，于是「有人点了一次预览、池子里正好多了支新审核通过的队」就报 HIGH —— 预览不写库。改成审计器自己跑一次 dryRun，`seen` 先把分场面板里已落房的队收进来（幂等那 21 支这一轮不再发牌），再叠本轮落位 / 超员 / 被挡，三者必居其一才算覆盖。
+- **审计器另一处措辞**：「落房的队比池子多」其实是「有报名没名单单」—— 队长从杯页直接报进池子，名单台账里没有它。改成报差额 + 队名 + 说清为什么。
+- **走通的实测**：Bassline 队长就地报名 → 201 `status=pending review=pending roster=3` → 杯页 `poolRegistered=true` → 后台 `review-approve` → 抽签队列 22 支（21 名单单 + Bassline）。审计 HIGH 0。
+
 ## v35.36.7 — 波 P146.7：联名横标去外框（2027-01-02）
 
 `.eyebrow--mark` 写在 `.eyebrow` **前面**，两条都是 0,2,0 的单类特异性 —— 同分靠源序，`.eyebrow` 的 `border: 1px solid #7fd8f566` + `background: #06203ab3` + `backdrop-filter` 把 `--mark` 的清零全盖了回去。挪到 `.eyebrow b` 之后，实测 `border: 0px` / `bg: none` / `padding: 0px`。

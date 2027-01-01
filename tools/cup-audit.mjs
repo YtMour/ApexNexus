@@ -121,6 +121,8 @@ const poolRegs = pool ? (await regsOf(pool.id)).map(normReg) : [];
 
 const findings = [];
 const add = (level, area, title, detail, fix) => findings.push({ level, area, title, detail, fix });
+/** 摘要里那块（抽签 dryRun 的四个数）。 */
+const summary = { draw: null };
 
 /** stage → 轨道键（跟后端 CupStageKey 同一套有序规则）。 */
 function stageKey(stage) {
@@ -383,20 +385,64 @@ for (const c of assign?.tournaments ?? []) {
 }
 const placedTotal = placedTeams.size;
 if (placedTotal > 0 && opened.length && placedTotal > opened.length) {
-  add("med", "F 抽签", "落房的队比池子多", `${placedTotal} > ${opened.length}`, "有队不在名单单里（后台硬塞的），核对一下");
+  // 多的那几支通常是「报了名但没有名单单」的队（队长从杯页直接报进池子，
+  // 名单台账里没有它）。队列会带上（波 P147.4 起还带队名），但分场面板的
+  // 池子列与导出分发清单都按名单单走——运营会以为池子少了几支。
+  const orphan = [...placedTeams].filter((id) => !entryTeams.has(id));
+  const names = orphan
+    .map((id) => {
+      for (const c of assign?.tournaments ?? []) {
+        const hit = (c.teams ?? []).find((t) => t.teamId === id);
+        if (hit) return hit.name;
+      }
+      return id.slice(0, 8);
+    })
+    .slice(0, 5);
+  add(
+    "med",
+    "F 抽签",
+    `落房的队比名单单多 ${placedTotal - opened.length} 支`,
+    `落房 ${placedTotal} · 名单单 ${opened.length}${names.length ? ` · ${names.join("、")}` : ""}`,
+    "这些队报了名但没有名单单——杯页直接报的会有这个差；名单台账与导出清单里看不见它们",
+  );
 }
 
-/* ---- F2 审核过了却没进队列（抽签队列的漏网之鱼） ---- */
-if (pool && poolRegs.length && stagesR.ok) {
-  const drawnIds = new Set(drawn.map((e) => e.builtTeamId));
+/* ---- F2 审核过了却没进队列（拿 dryRun 的结果比，不拿库里的房号比） ---- */
+/**
+ * 这条断言原来拿库里的 draw_room 比——于是「有人点了一次预览、池子里正好
+ * 多了支新审核通过的队」就报 HIGH，因为预览不写库。假阳性。
+ *
+ * 改成自己跑一次 dryRun（无副作用），看这支队落在哪儿：
+ * placed / overflow / queueSkipped 三者必居其一，哪个都不在才是真漏。
+ */
+const drawDry = (await call(`/admin/cup-entries/draw?eventKey=${EVENT}`, {
+  token,
+  method: "POST",
+  body: JSON.stringify({ eventKey: EVENT, track: "qual", dryRun: true }),
+})).data;
+if (pool && poolRegs.length && stagesR.ok && drawDry) {
+  const seen = new Set();
+  // 上一轮已经落房的队这一轮不再发牌（幂等），所以不在 dryRun 的落位里——
+  // 先从分场面板把「已在房里」的收进来，再叠 dryRun 的新落位。
+  for (const c of assign?.tournaments ?? []) {
+    if (poolColumnIDs.has(c.id)) continue;
+    for (const t of c.teams ?? []) seen.add(t.teamId);
+  }
+  for (const r of drawDry.rooms ?? []) for (const t of r.teams ?? []) seen.add(t.teamId);
+  for (const t of drawDry.overflow ?? []) seen.add(t.teamId);
+  for (const x of drawDry.queueSkipped ?? []) seen.add(x.teamName);
   const missed = poolRegs.filter((r) => {
     const passed = r.reviewStatus === "approved" || (!pool.reviewRequired && !r.reviewStatus);
     const dead = r.status === "withdrawn" || r.status === "disqualified";
-    return passed && !dead && !drawnIds.has(r.teamId);
+    return passed && !dead && !seen.has(r.teamId) && !seen.has(r.teamName);
   });
   if (missed.length) {
-    add("high", "F 抽签", `${missed.length} 支审核通过了却没进房`, missed.slice(0, 5).map((r) => r.team?.name ?? r.teamId).join("、"), "队列判据漏了——多半是又只看名额态了");
+    add("high", "F 抽签", `${missed.length} 支审核通过了却没进队列`, missed.slice(0, 5).map((r) => r.teamName).join("、"), "队列判据漏了——多半是又只看名额态了");
   }
+  add2Summary(drawDry);
+}
+function add2Summary(d) {
+  summary.draw = { queuedEligible: d.queuedEligible, queued: d.queued, placed: d.placed, skipped: (d.queueSkipped ?? []).length, overflow: (d.overflow ?? []).length };
 }
 
 /* ---- G 杯页契约 ---- */
@@ -441,6 +487,11 @@ const postRoutes = [
 const getRoutes = ["/admin/cup-series", "/admin/cup-stages"];
 const missing = [];
 for (const [path, body] of postRoutes) {
+  // /draw 在 F2 已经 dryRun 过一次，别在这儿再抽一遍。
+  if (path === "/admin/cup-entries/draw") {
+    if (!drawDry) missing.push(path);
+    continue;
+  }
   const r = await call(path, { token, method: "POST", body: JSON.stringify(body) });
   if (r.status === 404) missing.push(path);
 }
@@ -508,6 +559,9 @@ if (others.length >= 5) {
   field("teamSize", (t) => String(t.teamSize));
   field("rewardType", (t) => t.rewardType ?? "(空)");
   field("landingMode", (t) => t.landingMode ?? "(空)");
+}
+if (summary.draw) {
+  say(`抽签 dryRun 入队 ${summary.draw.queuedEligible} · 可抽 ${summary.draw.queued} · 落房 ${summary.draw.placed} · 被挡 ${summary.draw.skipped} · 超员 ${summary.draw.overflow}`);
 }
 say();
 say(`—— ${findings.length} 条发现：HIGH ${counts.high} · MED ${counts.med} · LOW ${counts.low} ——`);

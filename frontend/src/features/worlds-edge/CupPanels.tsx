@@ -308,24 +308,6 @@ function TeamRegisterCard() {
   );
 }
 
-/** 有队无单用户的「报进杯赛」按钮——复用 register 端点。 */
-function SelfRegisterButton({ teamId }: { teamId: string }) {
-  const qc = useQueryClient();
-  const mut = useMutation({
-    mutationFn: () => api.post("/cup/entries/register", { teamId }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["cup-me"] });
-      toast.success("已报名");
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  return (
-    <button className="btn gold" type="button" disabled={mut.isPending} onClick={() => mut.mutate()}>
-      报名
-    </button>
-  );
-}
-
 /** 我的战队 + 反馈面板 + 队长报名区。 */
 function TeamPanels({ me }: { me: CupMe }) {
   const entry = me.entry;
@@ -391,8 +373,10 @@ function TeamPanels({ me }: { me: CupMe }) {
           )}
           {!entry && (
             <div className="cup-form">
-              <p className="cup-note">名单里还没有这支队——报一次名就行，赛事组会在名单台账看到。</p>
-              <SelfRegisterButton teamId={me.team.id} />
+              <p className="cup-note">
+                名单里还没有这支队——到下面那张「报名」卡报一次名就行，
+                赛事组的名单台账跟抽签池都从那条报名来。
+              </p>
             </div>
           )}
         </div>
@@ -437,8 +421,38 @@ function TeamPanels({ me }: { me: CupMe }) {
  * 老后端没回 entryTournament 时退回旧的平铺列表——部署期两边版本不同步也不白屏。
  */
 function CupPoolCard({ me }: { me: CupMe }) {
+  const qc = useQueryClient();
   const pool = me.entryTournament;
   const flat = me.seriesTournaments ?? [];
+
+  /**
+   * 就地报名，不跳母赛事页。
+   *
+   * 以前是个 Link 到 `/tournaments/{池}`——队长点完被扔进赛事详情页，
+   * 在那儿再勾一遍阵容才提交，两步还容易走丢。`RegistrationInput` 只要
+   * teamId，阵容服务端自己从队里拉，所以杯页一个按钮就够。
+   *
+   * 走的是 `POST /tournaments/:id/register`（Registration 那条路），
+   * 不是 `/cup/entries/register`（只建名单单）——前者才进审核流、
+   * 才进抽签队列。这一屏因此是全页唯一的报名入口。
+   */
+  /**
+   * 战队审核闸：`verifyStatus` 没过的队，register 直接 409
+   * 「战队还没通过赛事组审核」。闸在服务层，杯页这道只是**别让人点了才挨一巴掌**——
+   * 没过的队按钮直接灭掉，下面写清在等什么。
+   */
+  const teamApproved = (me.team?.verifyStatus ?? "") === "approved";
+  const canRegister = Boolean(me.team?.id) && teamApproved;
+
+  const regMut = useMutation({
+    mutationFn: () => api.post(`/tournaments/${pool?.id}/register`, { teamId: me.team?.id }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["cup-me"] });
+      toast.success("已报名，等赛事组审核");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   if (!pool && flat.length === 0) return null;
 
   if (!pool) {
@@ -480,10 +494,19 @@ function CupPoolCard({ me }: { me: CupMe }) {
       <p className="cup-sub">报一次就行——落在哪个海选房、后面打哪几场，都由赛事组按报名顺序安排。</p>
       {!me.poolRegistered ? (
         <div className="cup-form">
-          <Link className="btn gold" to={`/tournaments/${pool.slug || pool.id}`}>
-            报名
-          </Link>
-          <span className="cup-note">{pool.title}</span>
+          <button
+            className="btn gold"
+            type="button"
+            disabled={!canRegister || regMut.isPending}
+            onClick={() => regMut.mutate()}
+          >
+            {regMut.isPending ? "提交中…" : teamApproved ? "报名" : "战队待审核"}
+          </button>
+          <span className="cup-note">
+            {pool.title}
+            {!me.isCaptain ? " · 只有队长能报" : ""}
+            {teamApproved ? "" : " · 战队审核过了这里才会亮"}
+          </span>
         </div>
       ) : reviewing ? (
         <p className="cup-note">
