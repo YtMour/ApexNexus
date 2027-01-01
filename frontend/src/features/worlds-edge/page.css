@@ -2821,3 +2821,13 @@ letter-spacing: 0.06em;
     translate: none;
   }
 }
+
+/* 波 P147.1：赛程行的状态章与链接别被标题挤换行——
+   「第一届 · 世界尽头杯」占满一列、chip 挤到第三行，「杯」字孤零零掉下去。 */
+.worlds-edge .cup-schedule-rows li .cup-chips {
+  flex: none;
+  white-space: nowrap;
+}
+.worlds-edge .cup-schedule-rows li > div {
+  flex: 1 1 auto;
+}

@@ -770,104 +770,112 @@ func (s *Service) CupMe(user *model.User) (*CupMeView, error) {
 			teamIDs = append(teamIDs, m.TeamID)
 		}
 	}
-	if len(teamIDs) == 0 {
-		return view, nil
-	}
-	var myTeams []model.Team
-	if err := s.DB.Where("id IN ?", teamIDs).Order("name").Find(&myTeams).Error; err != nil {
-		return nil, err
-	}
-	if len(myTeams) > 0 {
-		// 波 P124.1：玩家在多支队里时，优先挑有杯赛单的那支——
-		// Order("name") 是字母序，杯赛队中文名排在后面就选错了。
-		pick := myTeams[0]
-		var entryTeams []string
-		s.DB.Model(&model.CupEntry{}).Where("event_key = ? AND built_team_id IN ?", eventKey, teamIDs).
-			Distinct().Pluck("built_team_id", &entryTeams)
-		entrySet := map[string]bool{}
-		for _, id := range entryTeams {
-			entrySet[id] = true
-		}
-		for _, t := range myTeams {
-			if entrySet[t.ID] {
-				pick = t
-				break
-			}
-		}
-		view.Team = &pick
-		for _, m := range memberships {
-			if m.TeamID == pick.ID {
-				view.MemberRole = string(m.Role)
-				view.IsCaptain = m.Role == model.MemberCaptain
-				break
-			}
-		}
-		// 成员名单（波 P124）：杯页战队卡列人。
-		var members []model.TeamMember
-		if err := s.DB.Where("team_id = ?", pick.ID).Preload("User").
-			Order("joined_at").Find(&members).Error; err != nil {
+	// 波 P147：这里原来是一句 `if len(teamIDs) == 0 { return view, nil }`。
+	// 没队的玩家因此连 seriesStages 都拿不到——杯页「赛程安排」整章退成
+	// 「比赛时间待公布」的静态文案，可届次明明已经建好、轨道明明在库里。
+	// 队伍那三段（我的队 / 名单单 / 我的报名）才是队级的，包起来跳过；
+	// 系列与轨道是页级的，谁都得看。
+	hasTeam := len(teamIDs) > 0
+	if hasTeam {
+		var myTeams []model.Team
+		if err := s.DB.Where("id IN ?", teamIDs).Order("name").Find(&myTeams).Error; err != nil {
 			return nil, err
 		}
-		view.Members = []CupMemberView{}
-		for _, m := range members {
-			row := CupMemberView{UserID: m.UserID, Role: string(m.Role)}
-			if m.User != nil {
-				row.Nickname = m.User.Nickname
-				row.Username = m.User.Username
-				row.AvatarURL = m.User.AvatarURL
-				row.RankTier = string(m.User.RankTier)
+		if len(myTeams) > 0 {
+			// 波 P124.1：玩家在多支队里时，优先挑有杯赛单的那支——
+			// Order("name") 是字母序，杯赛队中文名排在后面就选错了。
+			pick := myTeams[0]
+			var entryTeams []string
+			s.DB.Model(&model.CupEntry{}).Where("event_key = ? AND built_team_id IN ?", eventKey, teamIDs).
+				Distinct().Pluck("built_team_id", &entryTeams)
+			entrySet := map[string]bool{}
+			for _, id := range entryTeams {
+				entrySet[id] = true
 			}
-			view.Members = append(view.Members, row)
-		}
-	}
-
-	var entries []model.CupEntry
-	if err := s.DB.Where("built_team_id IN ?", teamIDs).
-		Order("updated_at DESC").Find(&entries).Error; err != nil {
-		return nil, err
-	}
-	if len(entries) > 0 {
-		e := entries[0]
-		// 波 P124.2：self 单报名后队员进进出出，单里的 players 是报名时刻
-		// 的快照——杯页已经 live 拉 team_members,这里用同一份 live 数据
-		// 重排,两个源不再对不上（captain 按当前队长排前）。
-		if e.Source == model.CupEntrySourceSelf && view.Team != nil && len(view.Members) > 0 {
-			live := make([]model.CupPlayer, 0, len(view.Members))
-			capNick := ""
-			for _, m := range view.Members {
-				nick := m.Nickname
-				if nick == "" {
-					nick = m.Username
-				}
-				if m.Role == string(model.MemberCaptain) || (capNick == "" && m.UserID == view.Team.CaptainID) {
-					capNick = nick
-				}
-				live = append(live, model.CupPlayer{Nick: nick})
-			}
-			// captain 排首位
-			for i, p := range live {
-				if p.Nick == capNick {
-					live[0], live[i] = live[i], live[0]
+			for _, t := range myTeams {
+				if entrySet[t.ID] {
+					pick = t
 					break
 				}
 			}
-			e.Players = live
-			if capNick != "" {
-				e.CaptainNick = capNick
+			view.Team = &pick
+			for _, m := range memberships {
+				if m.TeamID == pick.ID {
+					view.MemberRole = string(m.Role)
+					view.IsCaptain = m.Role == model.MemberCaptain
+					break
+				}
 			}
-			view.Entry = &e
-		} else {
-			view.Entry = &e
+			// 成员名单（波 P124）：杯页战队卡列人。
+			var members []model.TeamMember
+			if err := s.DB.Where("team_id = ?", pick.ID).Preload("User").
+				Order("joined_at").Find(&members).Error; err != nil {
+				return nil, err
+			}
+			view.Members = []CupMemberView{}
+			for _, m := range members {
+				row := CupMemberView{UserID: m.UserID, Role: string(m.Role)}
+				if m.User != nil {
+					row.Nickname = m.User.Nickname
+					row.Username = m.User.Username
+					row.AvatarURL = m.User.AvatarURL
+					row.RankTier = string(m.User.RankTier)
+				}
+				view.Members = append(view.Members, row)
+			}
 		}
 	}
 
-	var regs []model.Registration
-	if err := s.DB.Where("team_id IN ?", teamIDs).
-		Preload("Team").Preload("Tournament").
-		Order("created_at DESC").Limit(30).Find(&regs).Error; err != nil {
-		return nil, err
+	// 名单单与我的报名是队级的——没队就不用查。
+	if hasTeam {
+		var entries []model.CupEntry
+		if err := s.DB.Where("built_team_id IN ?", teamIDs).
+			Order("updated_at DESC").Find(&entries).Error; err != nil {
+			return nil, err
+		}
+		if len(entries) > 0 {
+			e := entries[0]
+			// 波 P124.2：self 单报名后队员进进出出，单里的 players 是报名时刻
+			// 的快照——杯页已经 live 拉 team_members,这里用同一份 live 数据
+			// 重排,两个源不再对不上（captain 按当前队长排前）。
+			if e.Source == model.CupEntrySourceSelf && view.Team != nil && len(view.Members) > 0 {
+				live := make([]model.CupPlayer, 0, len(view.Members))
+				capNick := ""
+				for _, m := range view.Members {
+					nick := m.Nickname
+					if nick == "" {
+						nick = m.Username
+					}
+					if m.Role == string(model.MemberCaptain) || (capNick == "" && m.UserID == view.Team.CaptainID) {
+						capNick = nick
+					}
+					live = append(live, model.CupPlayer{Nick: nick})
+				}
+				// captain 排首位
+				for i, p := range live {
+					if p.Nick == capNick {
+						live[0], live[i] = live[i], live[0]
+						break
+					}
+				}
+				e.Players = live
+				if capNick != "" {
+					e.CaptainNick = capNick
+				}
+				view.Entry = &e
+			} else {
+				view.Entry = &e
+			}
+		}
+
+		var regs []model.Registration
+		if err := s.DB.Where("team_id IN ?", teamIDs).
+			Preload("Team").Preload("Tournament").
+			Order("created_at DESC").Limit(30).Find(&regs).Error; err != nil {
+			return nil, err
+		}
+		view.Registrations = regs
 	}
-	view.Registrations = regs
 
 	var ts []model.Tournament
 	if err := s.DB.Where("series = ?", eventKey).
