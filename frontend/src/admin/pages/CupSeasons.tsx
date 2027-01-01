@@ -17,6 +17,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
   CalendarPlus,
+  ClipboardCheck,
+  ShieldCheck,
   CalendarRange,
   Copy,
   Download,
@@ -497,7 +499,12 @@ type CupDrawResult = {
   removed: number;
   overflow: { teamName: string }[];
   queueSkipped: { teamName: string; reason: string }[];
-  rooms: { tournamentId: string; title: string; capacity: number; teams: { teamId: string; teamName: string; queue: number }[] }[];
+  rooms: {
+    tournamentId: string;
+    title: string;
+    capacity: number;
+    teams: { teamId: string; teamName: string; queue: number; poolSeat?: string; poolReview?: string }[];
+  }[];
 };
 
 /** 轨道键 → 生成表单的默认参数。 */
@@ -1220,6 +1227,31 @@ function CupDetail({
         icon={CalendarRange}
         actions={
           <>
+            {/* 波 P147.6：审核入口。报名审核在「赛事战队管理」那一屏、战队认证在
+                「战队」页——运营在杯赛管理与那两屏之间来回跳是常态，这里给直达。
+                池子与子赛事都给：池子是队报进来的地方，子赛事是抽签塞进去的地方。 */}
+            <Button
+              variant="ghost"
+              size="sm"
+              title="报名审核 / 参赛名单（赛事战队管理）"
+              onClick={() => {
+                window.location.href = `/admin/tournaments/teams?event=${encodeURIComponent(row.id)}`;
+              }}
+            >
+              <ClipboardCheck className="h-3.5 w-3.5" />
+              审核
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              title="战队认证（这届的队过没过审）"
+              onClick={() => {
+                window.location.href = "/admin/teams?verify=pending";
+              }}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              战队认证
+            </Button>
             <Button variant="ghost" size="sm" onClick={onClone}>
               <Copy className="h-3.5 w-3.5" />
               复制
@@ -2225,7 +2257,8 @@ function CupTracksPanel({ eventKey, onRefresh }: { eventKey: string; onRefresh: 
             落库分房
           </Button>
           <span className="text-[12px] text-muted">
-            按报名顺序切天、天内随机落房；已分过的不挪窝，要重抽去「杯赛积分榜」的分场面板
+            按报名顺序切天、天内随机落房。队列看的是<b className="text-ink">审核态</b>；
+            「参赛名单」勾正选与公布名单是另一条线，两者互不阻塞
           </span>
         </div>
       </div>

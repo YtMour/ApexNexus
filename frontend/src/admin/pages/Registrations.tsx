@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ShieldCheck,
   ClipboardCheck,
   Ellipsis,
   ListChecks,
@@ -78,7 +79,22 @@ interface BatchActionPayload {
   failed?: { id: string; message: string }[];
 }
 
-type RegistrationActionKey = "disqualify" | "withdraw" | "restore" | "select" | "bench";
+/**
+ * 报名动作。波 P147.6 补三个审核口径的动作——后端
+ * `registrationBulkAction` 一直认 review-approve / review-reject /
+ * review-request-info，前端只登记了名额口径那五个，于是审核队列的批量条
+ * 勾了只能做「取消资格 / 移出 / 恢复 / 入选 / 移回池子」，**审不了**。
+ * 一杯赛 320 支，逐条点开 TeamReviewDialog 是折磨。
+ */
+type RegistrationActionKey =
+  | "disqualify"
+  | "withdraw"
+  | "restore"
+  | "select"
+  | "bench"
+  | "review-approve"
+  | "review-reject"
+  | "review-request-info";
 
 /** 列表、确认弹窗和操作结果共用的文案。 */
 const ACTION_META: Record<
@@ -128,6 +144,29 @@ const ACTION_META: Record<
     caution: "全队都会收到站内通知；名单已公布的话，之后要重新公布才会更新。",
     success: "已移回池子",
   },
+  // ↓ 波 P147.6：审核口径的三个。审核通过只改 reviewStatus 与占位，
+  // 正选与否仍由「参赛名单」页签勾——两件事，别在文案里混。
+  "review-approve": {
+    label: "审核通过",
+    dialogTitle: "批量审核通过",
+    effect: "审核态改为「已通过」，同时向分配器要位（名额满则落候补）。",
+    caution: "通过只是拿到待选资格，正选还要在「参赛名单」里勾选并公布。杯赛的抽签队列看的就是这个审核态。",
+    success: "审核通过",
+  },
+  "review-reject": {
+    label: "审核退回",
+    dialogTitle: "批量审核退回",
+    effect: "审核态改为「被退回」，队长可原地补材料重新提交。",
+    caution: "席位保留，不释放给候补。",
+    success: "已退回",
+  },
+  "review-request-info": {
+    label: "要补材料",
+    dialogTitle: "退回补材料",
+    effect: "审核态改为「要补材料」，并给队长发一条带备注的通知。",
+    caution: "**备注必填**——告诉队长改什么，没备注后端直接拒。",
+    success: "已退回补材料",
+  },
 };
 
 /** 状态徽章配色：与前台报名列表的语义保持一致（正选绿 / 候补橙 / 处罚红）。 */
@@ -154,6 +193,11 @@ const ACTION_ENABLED: Record<RegistrationActionKey, (status: string) => boolean>
   restore: (status) => status === "withdrawn" || status === "disqualified",
   select: (status) => status === "pending" || status === "waitlist",
   bench: (status) => status === "confirmed" || status === "waitlist",
+  // 审核三个动作只吃「有效报名」——后端 applyRegistrationReview 的开关也是这三个
+  //（pending / confirmed / waitlist），退赛与取消资格的要先恢复。
+  "review-approve": (status) => status === "pending" || status === "confirmed" || status === "waitlist",
+  "review-reject": (status) => status === "pending" || status === "confirmed" || status === "waitlist",
+  "review-request-info": (status) => status === "pending" || status === "confirmed" || status === "waitlist",
 };
 
 /* -------------------------------------------------------------------------- */
@@ -505,6 +549,7 @@ function BulkSelectionBar({
   onRestore,
   onEnterRoster,
   onBench,
+  onReview,
   onCancel,
 }: {
   count: number;
@@ -513,6 +558,8 @@ function BulkSelectionBar({
   onRestore: () => void;
   onEnterRoster?: () => void;
   onBench?: () => void;
+  /** 波 P147.6：批量审核通过（打开确认框，可带备注）。 */
+  onReview?: () => void;
   onCancel: () => void;
 }) {
   return (
@@ -546,6 +593,19 @@ function BulkSelectionBar({
             移回池子
           </Button>
         </>}
+        {onReview ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-[12px] tracking-[0.06em] text-emerald-400 hover:bg-emerald-400/10"
+            onClick={onReview}
+            disabled={busy}
+            title={`批量审核通过（${count} 条）`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            审核通过
+          </Button>
+        ) : null}
         <Button
           variant="ghost"
           size="sm"
@@ -1116,6 +1176,7 @@ export function Registrations({ tournamentId, manual = false }: { tournamentId: 
           onRestore={() => openBatchAction("restore")}
           onEnterRoster={processing ? undefined : () => openBatchAction("select")}
           onBench={processing ? undefined : () => openBatchAction("bench")}
+          onReview={processing ? undefined : () => openBatchAction("review-approve")}
           onCancel={clearSelection}
         />
       ) : null}

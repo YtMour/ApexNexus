@@ -1,12 +1,17 @@
 # ApexNexus 更新记录
 
-## v35.37.2 — 波 P147.2：hero 三块落位 + 横条 logo 吃满列宽（2027-01-02）
+## v35.37.2 — 波 P147.2：hero 三块落位 + 响应式 + 横条 logo 吃满列宽（2027-01-02）
 
-hero 三块（26% 那档在 1600 屏上只挪了 41px，看着像没动）：
+hero 三块（桌面 1600）：
 
-- **组合 logo** —— `margin-inline-start: 20%` + `translate: calc(-50% - 70px) 0`，中心 478 → **328**，一次挪够 150。
-- **slogan + 按钮** —— `63%` + 同一条 translate，中心 1055 → **904**。
-- **主字标** `justify-self: center` 中心 800 不动。
+- **组合 logo** —— `margin-inline-start: 20%` + `translate: calc(-50% - 70px) 0`，中心 478 → **328**
+- **slogan + 按钮** —— `63%` + 同一条 translate，中心 1055 → **904**
+- **主字标** `justify-self: center` 中心 800 不动
+
+**响应式两档**：
+
+- **中屏 901–1200** —— hero-copy 变窄，20% / 63% 的绝对偏移会顶到边。百分比收一档到 16% / 59%，translate 的 70px 收 40px，字标 940 → 720。
+- **窄屏 ≤900** —— 回单列流三块各自居中。`.hero-in > .hero-copy` 那条双类选择器特异性 0,2,0 会压过 media 里的单类，窄屏这边也写双类。`titlemark` 的 `margin-block-start: -0.6rem` 归零，不然 390 宽下被负 margin 拽出画面。横标 `clamp(200px, 56vw, 320px)`。
 
 赞助行横条 logo：
 

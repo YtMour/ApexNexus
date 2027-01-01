@@ -284,6 +284,22 @@
   translate: calc(-50% - 70px) 0;
   text-align: end;
 }
+/* 中屏 900-1200：hero-copy 变窄，20% / 63% 的绝对偏移会顶到边——
+   百分比跟着收一档，translate 的 70px 也收 */
+@media (min-width: 901px) and (max-width: 1200px) {
+  .worlds-edge .hero-brand {
+    margin-inline-start: 16%;
+    translate: calc(-50% - 40px) 0;
+  }
+  .worlds-edge .hero-tail {
+    margin-inline-start: 59%;
+    translate: calc(-50% - 40px) 0;
+    inline-size: min(100%, 400px);
+  }
+  .worlds-edge .titlemark {
+    inline-size: min(100%, 720px);
+  }
+}
 /* 窄屏图高不够撑内容，hero-in 回到正常流 */
 @media (max-width: 900px) {
   /* 窄屏也把内容压回图里。桌面那套 justify-self: end + 13vw 右边距是为了
@@ -316,7 +332,35 @@
     margin-inline-end: 0;
     text-align: center;
   }
-.worlds-edge .hero-actions {
+  /* 桌面的 20% / 63% + translate -70px 在 390 宽下会把两块推出画面——
+     窄屏回单列流，三块各自居中。hero-in > .hero-copy 那条双类选择器
+     特异性 0,2,0 会压过这里，所以窄屏这边也写双类。 */
+  .worlds-edge .hero-in > .hero-copy {
+    justify-items: center;
+    text-align: center;
+  }
+  .worlds-edge .hero-brand {
+    margin-inline-start: 0;
+    translate: none;
+    justify-self: center;
+  }
+  .worlds-edge .hero-brand img {
+    inline-size: clamp(200px, 56vw, 320px);
+  }
+  .worlds-edge .titlemark {
+    /* 940 在 390 宽下被 min(100%) 卡住，但 margin-block-start 的负值
+       会把它往上拽出画面——归零 */
+    margin-block-start: 0;
+  }
+  .worlds-edge .hero-tail {
+    margin-inline-start: 0;
+    translate: none;
+    justify-self: center;
+    justify-items: center;
+    inline-size: 100%;
+    text-align: center;
+  }
+  .worlds-edge .hero-actions {
     justify-content: center;
   }
   /* 斜压的「第一届」在窄屏正好压在字标的蓝色上沿——往上抬一档，

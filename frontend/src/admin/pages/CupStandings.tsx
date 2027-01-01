@@ -126,6 +126,28 @@ type CupDrawTeam = {
   teamName: string;
   tag: string;
   at: string;
+  /** 波 P147.6：在报名池里的名额态与审核态——两条线同时看见。 */
+  poolSeat?: string;
+  poolReview?: string;
+};
+
+/** 名额态与审核态的中文短标（抽签面板用）。 */
+const SEAT_TEXT: Record<string, string> = {
+  pending: "待审",
+  confirmed: "正选",
+  waitlist: "候补",
+  bench: "替补",
+  withdrawn: "已退出",
+  disqualified: "已取消",
+  "": "—",
+};
+
+const REVIEW_TEXT: Record<string, string> = {
+  approved: "审过",
+  pending: "在审",
+  info_requested: "补材料",
+  rejected: "退回",
+  "": "免审",
 };
 
 type CupDrawRoomResult = {
@@ -649,6 +671,14 @@ export default function CupStandings() {
                     <div key={t.teamId} className="flex items-center gap-2 border-b border-line/50 px-3 py-1 text-[12px] last:border-0">
                       <span className="w-8 text-right font-mono text-muted">#{t.queue}</span>
                       <span className="min-w-0 flex-1 truncate">{t.teamName}</span>
+                      {t.poolSeat || t.poolReview ? (
+                        <span
+                          className="shrink-0 font-mono text-[10px] text-muted"
+                          title={`报名池：${SEAT_TEXT[t.poolSeat ?? ""] ?? t.poolSeat} · 审核 ${REVIEW_TEXT[t.poolReview ?? ""] ?? t.poolReview}`}
+                        >
+                          {SEAT_TEXT[t.poolSeat ?? ""] ?? t.poolSeat ?? "—"} / {REVIEW_TEXT[t.poolReview ?? ""] ?? t.poolReview ?? "—"}
+                        </span>
+                      ) : null}
                       {t.tag ? <span className="font-mono text-[10px] text-muted">{t.tag}</span> : null}
                     </div>
                   ))}

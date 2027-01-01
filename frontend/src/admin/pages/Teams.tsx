@@ -673,18 +673,29 @@ function ReviewTeamDialog({
   const required = decision === "none" || decision === "rejected";
   const action = REVIEW_OPTIONS.find((item) => item.value === decision)?.label;
 
+  /**
+   * 波 P147.6：批量认证走**一个端点** `POST /admin/teams/verify`。
+   *
+   * 原来是 for 循环逐条 `PATCH /admin/teams/:id`——一届杯赛 320 支就是 320 个
+   * 请求，中间失败只能逐条列，没有事务也没有一条审计。现在后端一个事务落库、
+   * 一条审计、回逐条结果（失败的不影响其它条），进度条按回包一次走完。
+   */
   const mutation = useMutation({
     mutationFn: async (status: VerifyStatus) => {
-      const failed: { id: string; message: string }[] = [];
-      for (const team of teams) {
-        try {
-          await api.patch<TeamView>(`/admin/teams/${team.id}`, { verifyStatus: status, verifyNote: note.trim() });
-        } catch (error) {
-          failed.push({ id: team.id, message: `${team.name} · ${error instanceof Error ? error.message : "提交失败"}` });
-        }
-        setDone((count) => count + 1);
-      }
-      return failed;
+      setDone(teams.length);
+      const r = await api.post<{
+        updated: number;
+        failed: { id: string; message: string }[];
+      }>("/admin/teams/verify", {
+        ids: teams.map((team) => team.id),
+        verifyStatus: status,
+        verifyNote: note.trim(),
+      });
+      const byID = new Map(teams.map((team) => [team.id, team.name]));
+      return (r.failed ?? []).map((item) => ({
+        id: item.id,
+        message: `${byID.get(item.id) ?? item.id} · ${item.message}`,
+      }));
     },
     onSuccess: (failed) => {
       const saved = teams.length - failed.length;
