@@ -1,5 +1,16 @@
 # ApexNexus 更新记录
 
+## v35.36.8 — 波 P147.5：全流程文档 + 十屏巡屏 + 房号从报名推（2027-01-02）
+
+> 同版带两波：P147.4（单按钮报名）与 P147.5（本文这一节）都落在 v35.36.7 之后、
+> 下一个 tag 之前，所以共用一个版本号。
+
+- **`docs/CUP_FLOW.md`**：整条链摊成七节 —— 全链路图、每一环落在哪（谁 / 哪一屏 / 点什么 / 落到哪张表）、两套状态别混、三处审核的边界、六条缺口、十张巡屏图的索引、四条命令。
+- **房号从报名推**：`myDrawRoom` 原来只读 `CupEntry.DrawRoom`，而队长从杯页直接报进池子的队**没有名单单** —— 抽进房了，杯页那张卡只说「已入池，等抽签」。改成 DrawRoom 空时查我在系列里的报名，取那场的 stage（池子那条跳过，它是报名本身不是房）。
+- **章印英文 `confirmed`**：「报名与反馈」卡的 Chip 词表只登记了 approved / pending，而报名的 status 有 confirmed / waitlist / withdrawn / disqualified 四个取值没登记，印的是原词。补 `REG_REVIEW_TEXT`（审核口径）与 `REG_STATUS_TEXT`（名额口径）两张表。
+- **巡屏脚本**：`frontend/shoot-cup-flow.mjs` —— 两个身份两个 context（队长拍有队那两张卡，管理拍后台），数据用 API 摆好未报名 / 审核中 / 已分房三态。三个坑：`/auth/me` 的 `data` 就是 user 本身不是 `{user}`，取错一层传了 null，auth store 当没登录，九张图全拍在页头；滚动不靠 `scrollIntoViewIfNeeded`（长页上经常「认为已经在了」），手写 `scrollTo` 并读回 scrollY；reset 光撤池子那条报名不够 —— `withdraw` 是改状态不删行，`poolRegistered` 还是 true，得连房里的报名一起清。
+- **缺口勘误**：上一轮说「审核没有批量口」把两件事说混了。战队认证批量**有**（战队页勾选 → 前端循环 PATCH，无批量端点）；报名审核批量**没有** —— 后端 `registrationBulkAction` 认 `review-approve` / `review-reject` / `review-request-info`，前端 `ACTION_META` 只登记 disqualify / withdraw / restore / select / bench 五个，表头勾选框在、勾了只能做那五个。
+
 ## v35.36.8 — 波 P147.4：杯页单按钮报名 + 队列带队名（2027-01-02）
 
 用户端长出两个报名按钮，而且走的是两条不同的路。

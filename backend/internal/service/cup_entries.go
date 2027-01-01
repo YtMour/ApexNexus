@@ -916,6 +916,40 @@ func (s *Service) CupMe(user *model.User) (*CupMeView, error) {
 			view.MyDrawRoom = e.DrawRoom
 			view.MyDrawnAt = e.DrawnAt
 		}
+		// 波 P147.5：**有报名没名单单**的队也要看得见自己抽到哪。
+		// 房号原来只读 CupEntry.DrawRoom，而队长从杯页直接报进池子的队
+		// 没有名单单——抽进房了，杯页那张卡却只说「已入池，等抽签」。
+		// 报名本身就在海选场次里，那场的 stage 就是房号。
+		if view.MyDrawRoom == "" && len(view.SeriesStages) > 0 {
+			var mine []model.Registration
+			if err := s.DB.Where("team_id IN ?", teamIDs).
+				Order("created_at DESC").Limit(40).Find(&mine).Error; err == nil {
+				roomOf := map[string]string{}
+				for _, st := range stagesView.Stages {
+					for _, t := range st.Rows {
+						roomOf[t.ID] = st.Key
+					}
+				}
+				poolID := ""
+				if view.EntryTournament != nil {
+					poolID = view.EntryTournament.ID
+				}
+				for _, r := range mine {
+					if r.TournamentID == poolID {
+						continue // 池子那条是报名本身，不是房
+					}
+					if roomOf[r.TournamentID] == "" {
+						continue
+					}
+					var t model.Tournament
+					if err := s.DB.Select("stage", "title").First(&t, "id = ?", r.TournamentID).Error; err == nil && t.Stage != "" {
+						view.MyDrawRoom = t.Stage
+						view.MyDrawnAt = &r.CreatedAt
+						break
+					}
+				}
+			}
+		}
 	}
 	return view, nil
 }

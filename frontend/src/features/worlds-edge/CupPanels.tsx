@@ -134,6 +134,25 @@ type CupMe = {
 /** /me/teams 的行（站内报名下拉用）。 */
 type MyTeamRow = { id: string; name: string; tag: string; logoUrl: string; memberCount: number };
 
+/** 报名的审核口径中文（reviewStatus）。 */
+const REG_REVIEW_TEXT: Record<string, string> = {
+  approved: "审核通过",
+  pending: "审核中",
+  rejected: "被退回",
+  info_requested: "要补材料",
+};
+
+/** 报名的名额口径中文（status）——跟 statusText 那套赛事状态是两回事。 */
+const REG_STATUS_TEXT: Record<string, string> = {
+  pending: "待审核",
+  confirmed: "已确认",
+  waitlist: "候补",
+  bench: "替补",
+  withdrawn: "已退出",
+  disqualified: "已取消资格",
+  restored: "已恢复",
+};
+
 const ENTRY_STEPS = [
   { key: "collected", label: "名单已收录" },
   { key: "provisioned", label: "账号战队已开通" },
@@ -150,6 +169,13 @@ const STAGE_LABELS: Record<string, string> = {
 };
 
 const CHIP: Record<string, string> = {
+  // 报名行的两套词表都在这：Status（名额口径）与 ReviewStatus（审核口径）。
+  // confirmed / waitlist / withdrawn / disqualified 原来没有，「报名与反馈」
+  // 卡里因此印着英文原词。
+  confirmed: "cup-chip-ok",
+  waitlist: "cup-chip-wait",
+  withdrawn: "cup-chip-off",
+  disqualified: "cup-chip-off",
   collected: "cup-chip-wait",
   provisioned: "cup-chip-ok",
   rejected: "cup-chip-off",
@@ -392,8 +418,8 @@ function TeamPanels({ me }: { me: CupMe }) {
               <li key={r.id}>
                 <Link to={`/tournaments/${r.tournament?.slug ?? r.tournament?.id ?? ""}`}>{r.tournament?.title ?? "赛事"}</Link>
                 <span className="cup-chips">
-                  {r.reviewStatus && <Chip value={r.reviewStatus} text={r.reviewStatus === "approved" ? "审核通过" : r.reviewStatus === "pending" ? "审核中" : "被退回"} />}
-                  {!r.reviewStatus && <Chip value={r.status} text={r.status === "approved" ? "已录取" : r.status === "pending" ? "待审核" : r.status} />}
+                  {r.reviewStatus && <Chip value={r.reviewStatus} text={REG_REVIEW_TEXT[r.reviewStatus] ?? r.reviewStatus} />}
+                  {!r.reviewStatus && <Chip value={r.status} text={REG_STATUS_TEXT[r.status] ?? r.status} />}
                 </span>
                 {r.reviewNote && <small className="cup-note">{r.reviewNote}</small>}
               </li>

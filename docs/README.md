@@ -21,7 +21,8 @@
 | [FONTS.md](FONTS.md) | 字体说明（阿里巴巴普惠体 3.0） | 字体变化时 |
 | [PERFORMANCE.md](PERFORMANCE.md) | 性能基线与优化记录（2026-12-11 采集） | 基线重采时 |
 | [VERSIONING.md](VERSIONING.md) | 版本节奏三条闸（波 P114 立）——patch 硬帽 .9 / minor 自动 / major 爸爸地盘，配 `tools/version-gate.mjs` | 改规矩时 |
-| [VERSIONING.md](VERSIONING.md) | 版本节奏三条闸（波 P114 立）——patch 硬帽 .9 / minor 自动 / major 爸爸地盘，配 `tools/version-gate.mjs` | 改规矩时 |
+| [CUP_FLOW.md](CUP_FLOW.md) | 杯赛全流程（报名 → 审核 → 抽签 → 一轨一轨到决赛）+ 缺口清单 + 十屏巡屏图 | 杯赛链路变更时 |
+| [CUP_AUDIT.md](CUP_AUDIT.md) | 杯赛管线审计报告（`tools/cup-audit.mjs` 九组断言的输出） | 每次跑审计时覆盖 |
 | `tools/cup-prod-audit.mjs` | 杯赛线上验收：不登录扒 chunk 对账演示串（波 P143.1）——杯页过 CupGate 白名单，访客 404 进不去 | 发版后 |
 | [ROUTE.md](ROUTE.md) | 后续路线（活文档）——P115+ 候选波、每个 MINOR 的主题包、翻 MAJOR 36 的触发条件 | 每波滚动 |
 
