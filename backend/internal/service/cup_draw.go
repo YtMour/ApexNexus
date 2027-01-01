@@ -294,10 +294,16 @@ func (s *Service) DrawCupQualifiers(in CupDrawInput) (*CupDrawResult, error) {
 	}
 
 	// 已分过的队：不 Reset 就跳过（幂等——每天补抽一次不会把老队挪窝）。
+	// cupResetQualRooms 两种调法：Reset 真撤（返回撤掉的条数），
+	// 不 Reset 只数不撤——那时它返回的是「已分条数」，不能当 removed 报出去。
 	placedTeam := map[string]bool{}
-	removed, err := s.cupResetQualRooms(roomIDs, in.Reset)
+	counted, err := s.cupResetQualRooms(roomIDs, in.Reset)
 	if err != nil {
 		return nil, err
+	}
+	removed := int64(0)
+	if in.Reset {
+		removed = counted
 	}
 	if !in.Reset {
 		var done []string
