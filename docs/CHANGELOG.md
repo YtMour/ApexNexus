@@ -1,5 +1,19 @@
 # ApexNexus 更新记录
 
+## v35.35.4 — 波 P145.7：赛程逐轨解锁 + 海选按报名顺序抽签分房（2027-01-01）
+
+两件事，都是「一届杯赛 27 条 tournament 一股脑摊在队长面前」这一个病：
+
+- **阶段轨道归一**：新 `service/cup_stage.go`。`CupStageKey()` 把 stage 文案按**有序规则**归成七个键（`pool` / `qual` / `rep` / `group` / `winners` / `losers` / `final`）。旧前端拿 `t.stage.includes("海选")` 分组，「海选复赛 · A房」同时含「海选」，靠一个 `assigned` 集合去重补洞 —— 现在一条赛事只归一轨，顺序就是命：先判复赛再判海选，先判胜者 / 败者再判分组。
+- **逐轨解锁**：`BuildCupStages()` 给每条轨道算 `open` / `locked` / `done` —— 开赛前三天开闸、整轨打完转 done。杯页只展开 open 与 done，locked 里紧跟 open 的那一轨收成「即将开始」的 `<details>` 收起卡，末尾一行小字报后面还剩几场。运营能用 `cup.stageUnlock` 设置项强行放到第 N 轨（`POST /admin/cup-stages/unlock`，空串回自动）。
+- **队长不挑房了**：旧版「系列赛事 · 队长报名」把 16 个海选房全摊开，队长自己挑一间进去 —— 谁挑了「第 1 天 A 房」那房就必超卖，别的房空着，实力差全凭手气。现在 `CupPoolCard` 只给一个「报进海选池」入口打母赛事，抽完在卡上显示「分房结果：海选 · 第1天 · B房」。老后端没回 `entryTournament` 时退回旧平铺列表，部署期不白屏。
+- **抽签分房**：新 `service/cup_draw.go`。`cupDealRooms()` 是纯函数 —— 队列按**报名时刻**升序（名单单取导入时刻、母赛事报名取点下去那一刻，两个都有取更早的），**按天切块**（一天 4 房 × 20 队 = 80 队一块，报名早的先进前面几天），**块内洗牌**再依次填房。于是报名顺序决定进第几天，随机决定同一天进哪个房：前 4 名不会全塞 A 房，房差也不超过 1 队。尾巴填不完的落 `overflow` 等外卡。
+- **幂等与重抽**：不勾重抽就跳过已分过的队（每天补抽一次不会把老队挪窝）；勾了先撤海选房里的 confirmed 报名再抽，**有赛果的房拦下来**（跟 `UnassignCupTeams` 一个道理）。`dryRun` 只出预览，`seed` 可复现同一份分房结果给运营对账。
+- **落库口径不变**：一次分配 = 一条 confirmed 报名，沿用波 P122「不分新表」那条规矩。`CupEntry` 加 `draw_room` / `drawn_at` 两列（AutoMigrate 加列，纯 PATCH），杯页据此显示房号。
+- **路由三条**：`POST /admin/cup-entries/draw` · `GET /admin/cup-stages` · `POST /admin/cup-stages/unlock`。`CupMe` 加 `seriesStages` / `stageUnlock` / `entryTournament` / `poolRegistered` / `myDrawRoom` / `myDrawnAt`，`seriesTournaments` 排序从 DESC 改 ASC 并放到 80 条。
+- **后台两块新面板**：`CupStandings` 页加「阶段轨道」（七轨状态一览 + 解锁闸下拉）与「海选分房抽签」（预览 / 抽签 / 重抽三个动作 + 每房名单 + 超员列）。
+- **测试**：`cup_stage_test.go` 六例（归一 11 个 stage 文案、开赛前只开前两轨、打完全 done、人工闸压时间、闸值解析含中文标签、母赛事挑选 + 重复赛事去重）；`cup_draw_test.go` 七例（160 队 8 房均衡、报名顺序决定进哪天、块内确实洗了牌、同种子可复现 + 换种子确实变、90 队超员 10 支、空队列空房不炸、房容量不齐也填得满）。
+
 ## v35.35.3 — 波 P145.6：赞助商置顶、导航蓝标、后台日期与时区（2027-01-01）
 
 - **赞助商挪到奖金上面**：`Prize` 里「实物奖品」那块整块搬到 `prize-head` 之前。奖台跟标题分开摆会跟「前十均有奖金」讲重复的话，赞助商在前更顺。

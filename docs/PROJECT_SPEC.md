@@ -3,8 +3,8 @@
 | 项 | 内容 |
 | --- | --- |
 | 项目名称 | ApexNexus（EVO CUP · Apex 枢纽） |
-| 文档版本 | v35.35.3 / 随代码同步（波 P145.6：赞助商置顶 + 导航蓝标 + 后台 UTC 日期） |
-| 状态 | 生产运行（evo.apexcup.xyz，v35.17.19）；277 路由 · 71 张 AutoMigrate 表 · 33 权限键 · 47 个 SQL 迁移 · 25 个后台页 |
+| 文档版本 | v35.35.4 / 随代码同步（波 P145.7：赛程逐轨解锁 + 海选按报名顺序抽签分房） |
+| 状态 | 生产运行（evo.apexcup.xyz，v35.17.19）；280 路由 · 71 张 AutoMigrate 表 · 33 权限键 · 47 个 SQL 迁移 · 25 个后台页 |
 | 技术栈 | React 19 + TypeScript + Vite 6 + Tailwind CSS 4 / Go 1.26 + Gin + GORM / PostgreSQL 16 + Redis 7 |
 | 部署形态 | Docker Compose（web + api + postgres + redis）+ Updater 自更新守护进程，冷门高位端口 |
 
@@ -243,6 +243,7 @@ ApexNexus 是面向 Apex 玩家的**社区赛报名、小队集结与自动化�
 168. 拆 /cup-checkin 收集页（波 P142 · v35.33.2）：世界尽头杯战队报名收集页退役——队长改站点自注册。只清界面：App.tsx 两条路由 + lazyPage 摘除，删 CupCheckin.tsx / CupCheckinSubmissions.tsx / checkin.css。后端 /api/cup/checkin 四路由 + cup_entries 全留（历史提交、队列查、CSV 导出还在）。
 169. CI 提速（波 P144 · v35.33.5）：release.yml api/web 镜像 needs 改 [version-gate]（构建看 gate），manifest 收 api+web+e2e+四测试 job（部署看 manifest）——关键路径 10m46 → ~5m30；ci.yml push branches [main] 回挂预检 + api-e2e 起栈前 docker login GHCR（私仓 :latest）+ permissions packages:read。
 170. 零报名专属赛开闸后门禁不撤（波 P145 · v35.33.6）：生产猎杀培训杯——闸开（standings 带 token 200）但 detail 全视图零报名 regs nil，顶层 locked = Locked(密码镜像) && regs==nil 判真，前端门禁不撤。TournamentDetailFor 开闸路径显式 view.Locked=false；⑦ 零报名用例 + ④′ 断言翻转。
+171. 赛程逐轨解锁 + 海选抽签分房（波 P145.7 · v35.35.4）：一个病两处病——27 条 tournament 一股脑摊给队长。① **归轨**：`service/cup_stage.go` 的 `CupStageKey()` 按有序规则把 stage 文案归成七键（pool/qual/rep/group/winners/losers/final），旧前端 `stage.includes("海选")` 会把「海选复赛」也吸进海选卡、靠 assigned 集合去重补洞，现在一条赛事只归一轨（先判复赛再判海选、先判胜者败者再判分组）。② **解锁**：`BuildCupStages()` 算 open/locked/done（开赛前 72h 开闸、整轨打完转 done），杯页只展开 open+done，紧跟的那一轨收 `<details>`；人工闸 `cup.stageUnlock` 可强放到第 N 轨。③ **分房**：`service/cup_draw.go` 的 `cupDealRooms()` 纯函数——队列按报名时刻升序（名单单导入时刻 ∪ 母赛事报名时刻取更早），**按天切块**（一天 4 房 × 20 = 80 队一块，报名早的进前面几天）、**块内洗牌**再依次填房：顺序决定进哪天，随机决定进哪个房，房差 ≤ 1 队，尾巴落 overflow 等外卡。队长侧从「16 个海选房任选」变成「报一次池子」，抽完显示房号。落库仍是「一次分配 = 一条 confirmed 报名」，`CupEntry` 加 draw_room/drawn_at（AutoMigrate 加列，纯 PATCH）。④ 路由三条 + `CupMe` 加六个字段 + 后台 CupStandings 两块面板（阶段轨道 / 抽签分房，预览·抽签·重抽，有赛果的房拦住）。⑤ 测试 13 例（归一 11 个文案、只开前两轨、全 done、人工闸、闸值解析、母赛事挑选、重复去重 / 160 队均衡、顺序决定天、洗过牌、同种子复现、超员 10 支、空队列、容量不齐）。
 
 
 
