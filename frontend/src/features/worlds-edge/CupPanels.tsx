@@ -5,13 +5,14 @@
  *   我的战队  队徽/队名/角色 + 队员名单 + 队长就地编辑（队名/缩写/队徽）；
  *             没队的站内玩家从「参赛报名」把自己已有的队报进来（波 P124）。
  *   反馈面板  报名列表 + reviewStatus 审核线 + 备注。
- *   队长报名  系列赛事列表，队长从这里进赛事页报名。
+ *   海选报名  波 P145.7 起队长只报一次报名池（母赛事），房由赛事组按报名
+ *             顺序抽签随机落——不再是「16 个海选房摊开让队长自己挑」。
  *
  * 账号资料（昵称/QQ/简介/头像/两张段位图/改密码）不再在杯页里填——
  * 玩家直接走站点的注册与个人信息页，杯页只管报名这一件事。
  *
- * 赛程安排（页尾）：CupScheduleCard 按 stage 分组渲染系列赛事——
- * 有赛事的阶段才画，不再一次性铺满空轮次。
+ * 赛程安排（页尾）：吃后端 seriesStages（归轨 + open/locked/done）——
+ * 只展开开放与已结束的轨道，下一轨收成「即将开始」的收起卡。
  *
  * 数据一口：GET /api/cup/me。没队的玩家只看到「我的账号」+ 报名卡。
  */
@@ -84,6 +85,23 @@ type CupTournament = {
   status: string;
   startsAt: string;
   stage: string;
+  maxTeams?: number;
+};
+
+/**
+ * 波 P145.7：阶段轨道。后端把 stage 文案归一成 key 并算好解锁态，
+ * 杯页只展开 open 与 done——不再一次铺满 27 条子赛事。
+ */
+type CupSeriesStage = {
+  key: string;
+  label: string;
+  note: string;
+  order: number;
+  state: "open" | "locked" | "done";
+  teams: number;
+  firstAt: string;
+  lastAt: string;
+  rows: CupTournament[];
 };
 
 type CupMe = {
@@ -96,6 +114,13 @@ type CupMe = {
   seriesTournaments: CupTournament[];
   /** 波 P124：我这支队的成员。 */
   members?: CupMember[];
+  /** 波 P145.7：渐进式赛程。 */
+  seriesStages?: CupSeriesStage[];
+  stageUnlock?: string;
+  entryTournament?: CupTournament | null;
+  poolRegistered?: boolean;
+  myDrawRoom?: string;
+  myDrawnAt?: string | null;
 };
 
 /** /me/teams 的行（站内报名下拉用）。 */
@@ -387,30 +412,105 @@ function TeamPanels({ me }: { me: CupMe }) {
         </div>
       )}
 
-      {me.isCaptain && (me.seriesTournaments ?? []).length > 0 && (
-        <div className="paper cup-card">
-          <h3>系列赛事 · 队长报名</h3>
-          <p className="cup-sub">队长从这里进赛事报名;队员看进度就好。</p>
-          <ul className="cup-series">
-            {(me.seriesTournaments ?? []).map((t) => (
-              <li key={t.id}>
-                <div>
-                  <strong>{t.title}</strong>
-                  {t.stage && <small className="cup-stage">{t.stage}</small>}
-                </div>
-                <span className="cup-chips">
-                  <Chip value={t.status} text={t.status === "registration_open" ? "报名中" : t.status === "live" ? "进行中" : t.status === "finished" ? "已结束" : t.status} />
-                  <Link className="cup-link" to={`/tournaments/${t.slug || t.id}`}>
-                    去报名
-                  </Link>
-                </span>
-              </li>
-            ))}
-          </ul>
+      {me.isCaptain && <CupPoolCard me={me} />}
+    </div>
+  );
+}
+
+/**
+ * 海选报名卡（波 P145.7）。
+ *
+ * 旧版把 16 个海选房摊开让队长自己挑——强队扎堆、弱队抱团，
+ * 谁挑了「第 1 天 A 房」那房就必超卖。现在队长只报一次池子，
+ * 房由赛事组按报名顺序抽签随机落（后台 /admin 杯赛积分榜页点「抽签分房」）。
+ *
+ * 老后端没回 entryTournament 时退回旧的平铺列表——部署期两边版本不同步也不白屏。
+ */
+function CupPoolCard({ me }: { me: CupMe }) {
+  const pool = me.entryTournament;
+  const flat = me.seriesTournaments ?? [];
+  if (!pool && flat.length === 0) return null;
+
+  if (!pool) {
+    return (
+      <div className="paper cup-card">
+        <h3>系列赛事 · 队长报名</h3>
+        <p className="cup-sub">队长从这里进赛事报名;队员看进度就好。</p>
+        <ul className="cup-series">
+          {flat.map((t) => (
+            <li key={t.id}>
+              <div>
+                <strong>{t.title}</strong>
+                {t.stage && <small className="cup-stage">{t.stage}</small>}
+              </div>
+              <span className="cup-chips">
+                <Chip value={t.status} text={statusText(t.status)} />
+                <Link className="cup-link" to={`/tournaments/${t.slug || t.id}`}>
+                  去报名
+                </Link>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  const drawn = me.myDrawRoom
+    ? (me.seriesStages ?? [])
+        .flatMap((s) => s.rows)
+        .find((t) => t.stage === me.myDrawRoom)
+    : undefined;
+
+  return (
+    <div className="paper cup-card">
+      <h3>海选报名</h3>
+      <p className="cup-sub">报一次池子就行——哪个海选房由赛事组按报名顺序抽签定，队长不挑房。</p>
+      {!me.poolRegistered ? (
+        <div className="cup-form">
+          <Link className="btn gold" to={`/tournaments/${pool.slug || pool.id}`}>
+            报进海选池
+          </Link>
+          <span className="cup-note">{pool.title}</span>
         </div>
+      ) : drawn ? (
+        <>
+          <p className="cup-note">
+            分房结果：<strong>{me.myDrawRoom}</strong>
+          </p>
+          <ul className="cup-series">
+            <li>
+              <div>
+                <strong>{drawn.title}</strong>
+                <small className="cup-note">{formatDateTime(drawn.startsAt)}</small>
+              </div>
+              <span className="cup-chips">
+                <Chip value={drawn.status} text={statusText(drawn.status)} />
+                <Link className="cup-link" to={`/tournaments/${drawn.slug || drawn.id}`}>
+                  看这场
+                </Link>
+              </span>
+            </li>
+          </ul>
+        </>
+      ) : (
+        <p className="cup-note">已进池子，等赛事组抽签分房——抽到会在这里显示房号。</p>
       )}
     </div>
   );
+}
+
+/** 赛事状态中文（三处复用）。 */
+function statusText(status: string) {
+  return status === "registration_open"
+    ? "报名中"
+    : status === "live"
+      ? "进行中"
+      : status === "finished"
+        ? "已结束"
+        : status === "draft"
+          ? "筹备中"
+          : status;
 }
 
 export function CupPlayerPanels() {
@@ -442,9 +542,16 @@ export function CupPlayerPanels() {
 }
 
 /**
- * 赛程安排（波 P124）：按 stage 分组渲染系列赛事。
- * 有赛事的阶段才画组——25 场没建完之前不会铺一屏空轮次。
- * 未登录看静态阶段规划；登录叠加各场状态与报名链接。
+ * 赛程安排（波 P124 建，P145.7 改成渐进式）。
+ *
+ * 旧版：把 seriesTournaments 按 stage 关键词 includes 分组，一次画满。
+ * 两个病——① 「海选复赛」同时含「海选」，靠 assigned 集合去重补洞；
+ * ② 1 月 8 日开打前，1 月 17 日的总决赛跟 16 个海选房一起摊在页面上。
+ *
+ * 新版：后端 /cup/me 直接回 seriesStages（归轨 + open/locked/done），
+ * 这边只负责画——open 与 done 展开，locked 里紧跟 open 的那一轨收成一张
+ * 「即将开始」的收起卡，再往后不画，末尾一行小字说明什么时候亮。
+ * 老后端没回 seriesStages 时走 includes 老路，部署期不白屏。
  */
 const SCHEDULE_PLAN: { key: string; label: string; note: string }[] = [
   { key: "海选", label: "海选赛", note: "320 队分 4 天 × 4 场，每场 20 队，前 4 保送" },
@@ -456,6 +563,12 @@ const SCHEDULE_PLAN: { key: string; label: string; note: string }[] = [
   { key: "决赛", label: "总决赛", note: "20 强决出冠军" },
 ];
 
+const STAGE_STATE_TEXT: Record<string, string> = {
+  open: "进行中",
+  locked: "未开始",
+  done: "已结束",
+};
+
 export function CupScheduleCard() {
   const user = useAuthStore((s) => s.user);
   const meQ = useQuery({
@@ -463,33 +576,33 @@ export function CupScheduleCard() {
     queryFn: () => api.get<CupMe>("/cup/me"),
     enabled: !!user,
   });
-  const tournaments = meQ.data?.seriesTournaments ?? [];
+  const me = meQ.data;
+  const stages = (me?.seriesStages ?? []).filter((s) => s.state !== "locked");
+  const locked = (me?.seriesStages ?? []).filter((s) => s.state === "locked");
+  // 第一张锁着的轨就是「下一轨」——画成收起卡，其余不露。
+  const nextUp = locked[0];
+  const hiddenCount = locked.reduce((n, s) => n + s.rows.length, 0) - (nextUp?.rows.length ?? 0);
 
-  // 分组：plan 顺序在前，一场只归第一个命中的组（stage「海选轮2·A组」
-  // 同时含「海选」和「轮2」，不 dedupe 就会在两张卡里各出现一次）。
-  const groups: { label: string; note: string; rows: CupTournament[] }[] = [];
-  const assigned = new Set<string>();
-  for (const plan of SCHEDULE_PLAN) {
-    const rows = tournaments
-      .filter((t) => !assigned.has(t.id) && t.stage.includes(plan.key))
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-    rows.forEach((t) => assigned.add(t.id));
-    if (rows.length > 0) groups.push({ label: plan.label, note: plan.note, rows });
+  // 老路：后端没回 seriesStages（部署期版本不同步）。
+  const legacy = stages.length === 0 && (me?.seriesTournaments ?? []).length > 0;
+  const legacyGroups: { label: string; note: string; rows: CupTournament[] }[] = [];
+  if (legacy) {
+    const tournaments = me!.seriesTournaments ?? [];
+    const assigned = new Set<string>();
+    for (const plan of SCHEDULE_PLAN) {
+      const rows = tournaments.filter((t) => !assigned.has(t.id) && t.stage.includes(plan.key));
+      rows.forEach((t) => assigned.add(t.id));
+      if (rows.length > 0) legacyGroups.push({ label: plan.label, note: plan.note, rows });
+    }
+    const rest = tournaments.filter((t) => !assigned.has(t.id));
+    if (rest.length > 0) legacyGroups.push({ label: "未分阶段", note: "", rows: rest });
   }
-  const rest = tournaments
-    .filter((t) => !assigned.has(t.id))
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  if (rest.length > 0) {
-    groups.push({
-      label: "未分阶段",
-      note: "",
-      rows: rest,
-    });
-  }
+
+  const empty = stages.length === 0 && legacyGroups.length === 0;
 
   return (
-    <Chapter id="schedule" no="08" title="赛程安排" sub="系列赛按阶段分组">
-      {groups.length === 0 ? (
+    <Chapter id="schedule" no="08" title="赛程安排" sub="系列赛按阶段分组，打完一轨亮下一轨">
+      {empty ? (
         <div className="paper note">
           <img className="mine-mark" src={supplyPhoenix} alt="" width={167} height={210} loading="lazy" />
           <div>
@@ -501,7 +614,7 @@ export function CupScheduleCard() {
         </div>
       ) : (
         <div className="cup-schedule">
-          {groups.map((g) => (
+          {legacyGroups.map((g) => (
             <div key={g.label} className="paper cup-card cup-schedule-group">
               <h3>
                 {g.label}
@@ -510,24 +623,70 @@ export function CupScheduleCard() {
               {g.note && <p className="cup-sub">{g.note}</p>}
               <ul className="cup-schedule-rows">
                 {g.rows.map((t) => (
-                  <li key={t.id}>
-                    <div>
-                      <strong>{t.title}</strong>
-                      <small className="cup-note">{formatDateTime(t.startsAt)}</small>
-                    </div>
-                    <span className="cup-chips">
-                      <Chip value={t.status} text={t.status === "registration_open" ? "报名中" : t.status === "live" ? "进行中" : t.status === "finished" ? "已结束" : t.status === "draft" ? "筹备中" : t.status} />
-                      <Link className="cup-link" to={`/tournaments/${t.slug || t.id}`}>
-                        查看
-                      </Link>
-                    </span>
-                  </li>
+                  <ScheduleRow key={t.id} t={t} />
                 ))}
               </ul>
             </div>
           ))}
+          {stages.map((g) => (
+            <div key={g.key} className="paper cup-card cup-schedule-group">
+              <h3>
+                {g.label}
+                <small>{g.rows.length} 场</small>
+                <Chip value={g.state === "done" ? "finished" : "open"} text={STAGE_STATE_TEXT[g.state] ?? g.state} />
+              </h3>
+              {g.note && <p className="cup-sub">{g.note}</p>}
+              <ul className="cup-schedule-rows">
+                {g.rows.map((t) => (
+                  <ScheduleRow key={t.id} t={t} />
+                ))}
+              </ul>
+            </div>
+          ))}
+          {nextUp && (
+            <details className="paper cup-card cup-schedule-group cup-schedule-locked">
+              <summary>
+                <h3>
+                  {nextUp.label}
+                  <small>{nextUp.rows.length} 场</small>
+                  <Chip value="none" text={STAGE_STATE_TEXT.locked} />
+                </h3>
+                <p className="cup-sub">
+                  {nextUp.note}——{formatDateTime(nextUp.firstAt)} 开打，届时自动展开。
+                </p>
+              </summary>
+              <ul className="cup-schedule-rows">
+                {nextUp.rows.map((t) => (
+                  <ScheduleRow key={t.id} t={t} />
+                ))}
+              </ul>
+            </details>
+          )}
+          {hiddenCount > 0 && (
+            <p className="cup-note cup-schedule-more">
+              后面还有 {hiddenCount} 场未开放的赛程——开赛前 72 小时逐轨亮出来。
+            </p>
+          )}
         </div>
       )}
     </Chapter>
+  );
+}
+
+/** 赛程行：标题 + 时间 + 状态章 + 查看。三处复用。 */
+function ScheduleRow({ t }: { t: CupTournament }) {
+  return (
+    <li>
+      <div>
+        <strong>{t.title}</strong>
+        <small className="cup-note">{formatDateTime(t.startsAt)}</small>
+      </div>
+      <span className="cup-chips">
+        <Chip value={t.status} text={statusText(t.status)} />
+        <Link className="cup-link" to={`/tournaments/${t.slug || t.id}`}>
+          查看
+        </Link>
+      </span>
+    </li>
   );
 }

@@ -117,6 +117,63 @@ type CupAssignView = {
   pool: CupPoolEntry[];
 };
 
+/* ---- 波 P145.7：抽签分房 + 阶段轨道 ---- */
+
+type CupDrawTeam = {
+  queue: number;
+  entryId: string;
+  teamId: string;
+  teamName: string;
+  tag: string;
+  at: string;
+};
+
+type CupDrawRoomResult = {
+  tournamentId: string;
+  title: string;
+  stage: string;
+  day: string;
+  capacity: number;
+  teams: CupDrawTeam[];
+};
+
+type CupDrawResult = {
+  eventKey: string;
+  dryRun: boolean;
+  reset: boolean;
+  seed: number;
+  queued: number;
+  placed: number;
+  removed: number;
+  overflow: CupDrawTeam[];
+  rooms: CupDrawRoomResult[];
+};
+
+type CupStageTrack = {
+  key: string;
+  label: string;
+  note: string;
+  order: number;
+  state: string;
+  teams: number;
+  firstAt: string;
+  lastAt: string;
+  rows: { id: string; title: string; stage: string; status: string; startsAt: string }[];
+};
+
+type CupStagesView = { eventKey: string; unlock: string; forced: boolean; stages: CupStageTrack[] };
+
+const STAGE_UNLOCK_OPTIONS = [
+  { value: "auto", label: "自动（按开赛前 72 小时）" },
+  { value: "pool", label: "放到 海选报名" },
+  { value: "qual", label: "放到 海选初赛" },
+  { value: "rep", label: "放到 海选复赛" },
+  { value: "group", label: "放到 胜败分组" },
+  { value: "winners", label: "放到 胜者组" },
+  { value: "losers", label: "放到 败者组" },
+  { value: "final", label: "放到 总决赛" },
+];
+
 /** 阶段值 → 中文（与后端 service.CupAdvanceStages 一一对应）。 */
 const STAGE_LABELS: Record<string, string> = {
   top4: "海选前4保送",
@@ -249,6 +306,35 @@ export default function CupStandings() {
     onSuccess: (r) => {
       toast.success(`晋级名单：保送 ${r.top4} 队 + 补位 ${r.wildcard16} 队`);
       invalidCup();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  // ── 海选分房抽签（波 P145.7）──
+  const [drawResult, setDrawResult] = useState<CupDrawResult | null>(null);
+  const drawMut = useMutation({
+    mutationFn: (body: { dryRun: boolean; reset: boolean; seed?: number }) =>
+      api.post<CupDrawResult>("/admin/cup-entries/draw?eventKey=worlds-edge", body),
+    onSuccess: (r) => {
+      setDrawResult(r);
+      if (r.dryRun) toast.message(`预览：${r.placed}/${r.queued} 队能进房`);
+      else toast.success(`分房完成：${r.placed} 队落房${r.overflow.length ? ` · 超员 ${r.overflow.length}` : ""}`);
+      invalidCup();
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  // ── 阶段轨道 / 解锁闸 ──
+  const stagesQ = useQuery({
+    queryKey: qk.admin("cup-stages", "worlds-edge"),
+    queryFn: () => api.get<CupStagesView>("/admin/cup-stages?eventKey=worlds-edge"),
+  });
+  const unlockMut = useMutation({
+    mutationFn: (unlock: string) =>
+      api.post<{ unlock: string }>("/admin/cup-stages/unlock", { unlock }),
+    onSuccess: (r) => {
+      toast.success(r.unlock ? `杯页解锁到「${r.unlock}」` : "解锁闸回到自动");
+      stagesQ.refetch();
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -450,6 +536,137 @@ export default function CupStandings() {
               })}
             </tbody>
           </TableWrap>
+        )}
+      </Panel>
+
+      {/* ── 阶段轨道（波 P145.7）── */}
+      <Panel>
+        <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
+          <span className="text-sm font-semibold">阶段轨道</span>
+          <span className="text-[12px] text-muted">
+            杯页只展开「进行中 / 已结束」的轨道，下一轨收成一张卡——开赛前 72 小时自动亮
+          </span>
+          <select
+            value={stagesQ.data?.unlock ?? "auto"}
+            disabled={unlockMut.isPending}
+            onChange={(e) => unlockMut.mutate(e.target.value)}
+            className="ml-auto rounded-md border border-line bg-surface-2 px-2 py-1 text-[12px] outline-none focus:border-cyan-400/50"
+          >
+            {STAGE_UNLOCK_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          {stagesQ.data?.forced ? (
+            <span className="text-[11px] text-amber-300">人工闸压过时间推算</span>
+          ) : null}
+        </div>
+        <div className="grid gap-px bg-line/40 md:grid-cols-2 xl:grid-cols-4">
+          {(stagesQ.data?.stages ?? []).map((s) => (
+            <div key={s.key} className="bg-panel px-3 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-medium">{s.label}</span>
+                <span
+                  className={`rounded-full border px-1.5 py-0.5 text-[11px] ${
+                    s.state === "open"
+                      ? "border-cyan-400/40 bg-cyan-400/10 text-cyan-300"
+                      : s.state === "done"
+                        ? "border-line text-muted"
+                        : "border-amber-400/40 bg-amber-400/10 text-amber-300"
+                  }`}
+                >
+                  {s.state === "open" ? "已开放" : s.state === "done" ? "已结束" : "未开放"}
+                </span>
+              </div>
+              <div className="mt-0.5 font-mono text-[11px] text-muted">
+                {s.rows.length} 场 · {s.firstAt?.slice(5, 10)} → {s.lastAt?.slice(5, 10)}
+              </div>
+              <div className="mt-1 text-[11px] leading-relaxed text-muted">{s.note}</div>
+            </div>
+          ))}
+          {(stagesQ.data?.stages ?? []).length === 0 ? (
+            <div className="bg-panel px-3 py-6 text-center text-[12px] text-muted">
+              系列还没有赛事——先在杯赛管理里生成系列赛事
+            </div>
+          ) : null}
+        </div>
+      </Panel>
+
+      {/* ── 海选分房抽签（波 P145.7）── */}
+      <Panel>
+        <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
+          <span className="text-sm font-semibold">海选分房抽签</span>
+          <span className="text-[12px] text-muted">
+            队长只报池子，房按<b className="text-ink">报名顺序</b>切天、天内随机落 A/B/C/D
+          </span>
+          <Button size="sm" variant="outline" disabled={drawMut.isPending} onClick={() => drawMut.mutate({ dryRun: true, reset: drawResult?.reset ?? false })}>
+            预览
+          </Button>
+          <Button size="sm" variant="outline" disabled={drawMut.isPending} onClick={() => drawMut.mutate({ dryRun: false, reset: false })}>
+            抽签分房
+          </Button>
+          <label className="flex items-center gap-1.5 text-[12px] text-muted">
+            <input
+              type="checkbox"
+              checked={drawResult?.reset ?? false}
+              onChange={(e) =>
+                setDrawResult((prev) => (prev ? { ...prev, reset: e.target.checked } : prev))
+              }
+            />
+            重抽（先撤已分）
+          </label>
+          {drawResult ? (
+            <span className="ml-auto font-mono text-[11px] text-muted">
+              队列 {drawResult.queued} · 落房 {drawResult.placed}
+              {drawResult.overflow.length ? ` · 超员 ${drawResult.overflow.length}` : ""} · seed {drawResult.seed}
+            </span>
+          ) : null}
+        </div>
+        {!drawResult ? (
+          <div className="px-4 py-6 text-center text-[12px] text-muted">
+            先点「预览」看一遍分房，再点「抽签分房」落库——落库会写 confirmed 报名并在名单单上回写房号
+          </div>
+        ) : (
+          <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-4">
+            {drawResult.rooms.map((r) => (
+              <div key={r.tournamentId} className="rounded-lg border border-line">
+                <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
+                  <span className="truncate text-[12px] font-medium">{r.title}</span>
+                  <span className="font-mono text-[11px] text-muted">
+                    {r.teams.length}/{r.capacity}
+                  </span>
+                </div>
+                <div className="max-h-[220px] overflow-y-auto">
+                  {r.teams.map((t) => (
+                    <div key={t.teamId} className="flex items-center gap-2 border-b border-line/50 px-3 py-1 text-[12px] last:border-0">
+                      <span className="w-8 text-right font-mono text-muted">#{t.queue}</span>
+                      <span className="min-w-0 flex-1 truncate">{t.teamName}</span>
+                      {t.tag ? <span className="font-mono text-[10px] text-muted">{t.tag}</span> : null}
+                    </div>
+                  ))}
+                  {r.teams.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-[11px] text-muted">空房</div>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+            {drawResult.overflow.length > 0 ? (
+              <div className="rounded-lg border border-amber-400/40">
+                <div className="border-b border-line px-3 py-2 text-[12px] font-medium text-amber-300">
+                  超员 {drawResult.overflow.length} 队 · 等外卡
+                </div>
+                <div className="max-h-[220px] overflow-y-auto">
+                  {drawResult.overflow.map((t) => (
+                    <div key={t.teamId} className="flex items-center gap-2 border-b border-line/50 px-3 py-1 text-[12px] last:border-0">
+                      <span className="w-8 text-right font-mono text-muted">#{t.queue}</span>
+                      <span className="min-w-0 flex-1 truncate">{t.teamName}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
         )}
       </Panel>
 

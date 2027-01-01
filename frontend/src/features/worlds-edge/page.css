@@ -2425,6 +2425,37 @@ letter-spacing: 0.06em;
   min-inline-size: 0;
 }
 
+/* 未开放的轨道收成一张卡（波 P145.7）：整卡压暗，展开才看行 */
+.worlds-edge .cup-schedule-locked {
+  opacity: 0.72;
+}
+.worlds-edge .cup-schedule-locked[open] {
+  opacity: 1;
+}
+.worlds-edge .cup-schedule-locked > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.worlds-edge .cup-schedule-locked > summary::-webkit-details-marker {
+  display: none;
+}
+.worlds-edge .cup-schedule-locked > summary::after {
+  content: "展开 ▾";
+  display: block;
+  margin-block-start: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.worlds-edge .cup-schedule-locked[open] > summary::after {
+  content: "收起 ▴";
+}
+/* 末尾那行「后面还有 N 场」 */
+.worlds-edge .cup-schedule-more {
+  grid-column: 1 / -1;
+  margin: 0;
+  text-align: center;
+}
+
 /* ============================== 13. 页脚带 ============================== */
 .worlds-edge .cup-footer {
   position: relative;
