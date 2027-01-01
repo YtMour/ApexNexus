@@ -3,7 +3,7 @@
 | 项 | 内容 |
 | --- | --- |
 | 项目名称 | ApexNexus（EVO CUP · Apex 枢纽） |
-| 文档版本 | v35.33.7 / 随代码同步（波 P143.11：SJ Cup 图标字体 + 手绘补给图标 + P143.2–P143.10 杯赛界面重铸同版带） |
+| 文档版本 | v35.33.8 / 随代码同步（波 P143.12：飘浮装饰分带分层 + P143.11 SJ Cup 素材优先 + P143.2–P143.10 杯赛界面重铸同版带） |
 | 状态 | 生产运行（evo.apexcup.xyz，v35.17.19）；277 路由 · 71 张 AutoMigrate 表 · 33 权限键 · 47 个 SQL 迁移 · 25 个后台页 |
 | 技术栈 | React 19 + TypeScript + Vite 6 + Tailwind CSS 4 / Go 1.26 + Gin + GORM / PostgreSQL 16 + Redis 7 |
 | 部署形态 | Docker Compose（web + api + postgres + redis）+ Updater 自更新守护进程，冷门高位端口 |
