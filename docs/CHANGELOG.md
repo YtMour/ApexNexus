@@ -1,5 +1,14 @@
 # ApexNexus 更新记录
 
+## v35.34.7 — 波 P145.2：赞助链接、赛事语音、杯赛直接建（2027-01-01）
+
+- **赞助卡可点**：四家的图位与品牌名都包 `<a target="_blank" rel="noreferrer noopener">` 跳京东官方旗舰店（Pulsar 73571061 / WALLHACK 13081113 / EPZ 10050638 / 致动 11421913）。品牌名右边一枚 `ArrowUpRight`，hover 转金。Pulsar 品牌左边加小标 —— `Pulsar.png` 是 300×300 RGB 白底，白转透明后 4 KB webp，深蓝底上 `brightness(0) invert(1)` 反相成白。
+- **删掉「冠军、亚军、季军每队 1 只」**：`who` 字段整个撤掉，四张卡只剩图片位 + 品牌 + 品名 + 可选徽章。发给谁在奖池那边说一次就够。
+- **赛事语音**：`cupVoice = { platform: "OOPZ", channel: "299359" }`。hero 内容区一枚语音徽章（oopz 图标 + 频道号），赛事阵容第一行「赛事语音 OOPZ 299359 · 开赛前 30 分钟开放，进房报队标」。语音排最前 —— 开赛前找人的第一站不是抖音群。
+- **解说拆两条**：小青年（Apex）与卡卡西各占一行。crew 的 `key` 从 `role` 改成 `role + name`（两条解说的 role 都是「解说」，单用 role 会撞 key）。
+- **参赛须知右栏撑满**：`.chapter--split > .chapter-body` 改 flex column，`.paper` 加 `flex: 1`。说明栏比规则表长的时候规则表跟着撑满，纸卡底下不再空一截。
+- **杯赛管理直接建**：上一版空态写着「去「赛事」新建一条，系列标识填 worlds-edge」—— 可赛事管理那张表单二十几个字段，没人找得到 series 在哪。现在这一屏自己就能建：`buildCreateDefaults()` 从 Tournaments.tsx 导出，杯赛这边只露九个常动字段，`series` 写死 worlds-edge，建完就一定出现在列表里。状态初始筹备中，在列表里改成「报名中」即开放。空态文案跟着改。
+
 ## v35.34.6 — 波 P145.1：杯赛管理改成赛事管理的杯赛视图（2027-01-01）
 
 上一版拿本地 `useState<CupSeason[]>` 自己存了一份赛季配置，等于把赛事管理重画一遍 —— 用户说得对：杯赛本身就是 tournament。

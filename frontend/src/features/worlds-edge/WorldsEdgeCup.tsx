@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
+  ArrowUpRight,
   CalendarDays,
   CalendarPlus,
   ChevronsDown,
@@ -30,6 +31,7 @@ import {
   cupSections,
   cupSignupChecklist,
   cupSignupRules,
+  cupVoice,
   cupSlogan,
   cupStages,
   cupTitle,
@@ -48,6 +50,7 @@ import cupImg from "./assets/cup.webp";
 import zdMark from "./assets/zd-mark.webp";
 import sponsorEpz from "./assets/sponsor-epz.webp";
 import sponsorPulsar from "./assets/sponsor-pulsar.webp";
+import sponsorPulsarMark from "./assets/sponsor-pulsar-mark.webp";
 import supplyMed from "./assets/supply/med.webp";
 import supplyKit from "./assets/supply/kit.webp";
 import supplyCell from "./assets/supply/cell.webp";
@@ -254,6 +257,11 @@ function Hero({ onCta, ctaLabel }: { onCta: () => void; ctaLabel: string }) {
             <img src={brandCup} alt={`${cupEdition}${cupTitle}`} width={1600} height={495} />
           </div>
           <p className="slogan">{cupSlogan}</p>
+          <p className="hero-voice">
+            <img src={MARK.oopz} alt="" width={140} height={140} loading="lazy" />
+            <span>赛事语音</span>
+            <b>{cupVoice.channel}</b>
+          </p>
           <div className="hero-actions">
             <button type="button" className="btn gold" id="participate" onClick={onCta}>
               <Flag aria-hidden />
@@ -346,22 +354,31 @@ function Prize() {
         <div className="sponsors-grid">
           {cupSponsors.map((sp) => (
             <article className="sponsor-card" key={sp.brand}>
-              <span className="sponsor-media">
+              <a
+                className="sponsor-media"
+                href={sp.href}
+                target="_blank"
+                rel="noreferrer noopener"
+                aria-label={`${sp.brand} 官方旗舰店`}
+              >
                 {sp.mark === "pulsar" && (
                   <img className="sponsor-logo--mono" src={sponsorPulsar} alt={sp.brand} width={640} height={220} loading="lazy" />
                 )}
                 {sp.mark === "zd" && <img src={zdMark} alt={sp.brand} width={620} height={191} loading="lazy" />}
                 {sp.mark === "epz" && <img src={sponsorEpz} alt={sp.brand} width={560} height={175} loading="lazy" />}
                 {sp.mark === null && <b className="sponsor-wordmark">{sp.brand}</b>}
-              </span>
+              </a>
               <div className="sponsor-line">
-                <span className="sponsor-brand">{sp.brand}</span>
+                <a className="sponsor-brand" href={sp.href} target="_blank" rel="noreferrer noopener">
+                  {sp.mark === "pulsar" && <img className="sponsor-mark" src={sponsorPulsarMark} alt="" width={300} height={300} loading="lazy" />}
+                  {sp.brand}
+                  <ArrowUpRight aria-hidden />
+                </a>
               </div>
               <h4>
                 {sp.item}
                 {sp.pick && <em>{sp.pick}</em>}
               </h4>
-              <p className="sponsor-who">{sp.who}</p>
             </article>
           ))}
         </div>
@@ -569,10 +586,24 @@ function Crew() {
     <Chapter id="crew" no="05" title="赛事阵容" sub="承办 · 解说 · 转播 · 赞助">
       <div className="paper">
         <dl className="crew">
+          {/* 语音频道排在最前——开赛前找人的第一站 */}
+          <div>
+            <dt>
+              <img className="crew-mark" src={MARK.oopz} alt="" aria-hidden />
+              赛事语音
+            </dt>
+            <dd className="crew-dd-marks">
+              <span className="voice-id">
+                {cupVoice.platform}
+                <b>{cupVoice.channel}</b>
+              </span>
+              <span className="voice-note">{cupVoice.note}</span>
+            </dd>
+          </div>
           {cupCrew.map((c) => {
             const Icon = "icon" in c ? CREW_ICON[c.icon] : null;
             return (
-              <div key={c.role}>
+              <div key={c.role + c.name}>
                 <dt>
                   {Icon ? <Icon aria-hidden /> : <img className="crew-mark" src={SUPPLY.tri} alt="" aria-hidden />}
                   {c.role}

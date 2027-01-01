@@ -16,6 +16,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarDays,
+  CalendarPlus,
   CalendarRange,
   Copy,
   Download,
@@ -37,6 +38,8 @@ import { api, qk } from "@/lib/api";
 import type { RewardItem, TournamentStatus, TournamentView } from "@/lib/types";
 import { cupPhaseLabel, cupStages } from "@/features/worlds-edge/event";
 
+import { Loader2 } from "lucide-react";
+
 import {
   AdminTabs,
   EmptyBlock,
@@ -56,6 +59,7 @@ import {
   ToolbarField,
 } from "../components/AdminKit";
 import { fetchAdminRegistrations, type AdminRegistrationRow } from "./Registrations";
+import { buildCreateDefaults } from "./Tournaments";
 
 /** 杯赛系列标识。赛事管理里建赛事时填这个才会出现在这一屏。 */
 const CUP_SERIES = "worlds-edge";
@@ -153,6 +157,7 @@ export default function CupSeasons() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<string>("all");
   const [confirmDelete, setConfirmDelete] = useState<string[] | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const list = useQuery({
     queryKey: qk.admin("tournaments"),
@@ -193,6 +198,43 @@ export default function CupSeasons() {
         (prev ?? []).map((t) => (t.id === row.id ? { ...t, ...row } : t)),
       );
       void queryClient.invalidateQueries({ queryKey: qk.tournament(row.id) });
+    },
+  });
+
+  /**
+   * 新建杯赛。赛事管理那张表单有二十几个字段，杯赛这边只露常动的九个，
+   * 其余走 buildCreateDefaults() 的默认值——series 写死 worlds-edge，
+   * 所以建完就一定出现在这一屏，不用回赛事管理填系列标识。
+   */
+  const create = useMutation({
+    mutationFn: (vars: NewCupValues) => {
+      const base = buildCreateDefaults();
+      return api.post<TournamentView>("/admin/tournaments", {
+        ...base,
+        title: vars.title,
+        description: vars.description,
+        startsAt: vars.startsAt,
+        kind: "official",
+        mode: "battle_royale",
+        format: vars.format,
+        series: CUP_SERIES,
+        stage: vars.stage,
+        maxTeams: vars.maxTeams,
+        publicTeamSlots: vars.maxTeams,
+        entryMode: "teams",
+        matchPointThreshold: vars.format === "match_point" ? vars.matchPointThreshold : undefined,
+        totalMatches: vars.format === "points" ? vars.totalMatches : undefined,
+        registrationMode: vars.registrationMode,
+        registrationDeadline: vars.registrationMode === "deadline" ? vars.registrationDeadline : "",
+      });
+    },
+    onSuccess: (row) => {
+      void queryClient.invalidateQueries({ queryKey: qk.admin("tournaments") });
+      void queryClient.invalidateQueries({ queryKey: ["tournaments"] });
+      setSelected(row.id);
+      setTab("overview");
+      setCreating(false);
+      toast.success(`《${row.title}》已创建（筹备中），在列表里点状态改「报名中」就开放报名`);
     },
   });
 
@@ -255,6 +297,10 @@ export default function CupSeasons() {
               <Download className="h-4 w-4" />
               导出
             </Button>
+            <Button onClick={() => setCreating((v) => !v)} aria-expanded={creating}>
+              <CalendarPlus className="h-4 w-4" />
+              {creating ? "收起" : "新建杯赛"}
+            </Button>
             <Button variant="ghost" onClick={() => void queryClient.invalidateQueries({ queryKey: qk.admin("tournaments") })}>
               刷新
             </Button>
@@ -279,6 +325,8 @@ export default function CupSeasons() {
         <Metric label="候补队列" value={waiting} hint="报满进候补的合计" icon={UserPlus} tone="ember" />
         <Metric label="累计奖池" value={yuan(purse)} hint="rewards 里 kind = cash 的部分" icon={Wallet} />
       </div>
+
+      {creating && <NewCupForm onSubmit={(payload) => create.mutate(payload)} pending={create.isPending} />}
 
       <Panel>
         <PanelHead title="杯赛列表" hint={`${visible.length} / ${cups.length} 个`} icon={Trophy} />
@@ -424,11 +472,11 @@ export default function CupSeasons() {
               <TR>
                 <TD colSpan={7}>
                   <EmptyBlock
-                    title={cups.length ? "没有匹配的赛事" : `还没有 series 为 ${CUP_SERIES} 的赛事`}
+                    title={cups.length ? "没有匹配的赛事" : "还没有杯赛"}
                     hint={
                       cups.length
                         ? "换个关键词或者把状态切回全部。"
-                        : "去「赛事」新建一条，系列标识填 worlds-edge，这一屏就会列出来。"
+                        : "点右上角「新建杯赛」——建完就是 series 为 worlds-edge 的赛事，这一屏直接列出来，不用回赛事管理填系列标识。"
                     }
                   />
                 </TD>
@@ -953,4 +1001,136 @@ function rosterNames(r: AdminRegistrationRow): string[] {
     (r.team as { roster?: { nick?: string; nickname?: string }[] } | null)?.roster ??
     [];
   return rows.map((p) => p.nick ?? p.nickname ?? "").filter(Boolean);
+}
+
+/* --------------------------------- 新建杯赛 ------------------------------- */
+
+/** 新建杯赛的表单值——create mutation 的入参就是它。 */
+type NewCupValues = {
+  title: string;
+  description: string;
+  startsAt: string;
+  stage: string;
+  maxTeams: number;
+  format: "points" | "match_point";
+  matchPointThreshold: number;
+  totalMatches: number;
+  registrationMode: "fill" | "deadline";
+  registrationDeadline: string;
+};
+
+/**
+ * 只露杯赛常动的九个字段，其余走 buildCreateDefaults()。
+ * series 写死 worlds-edge，建完就在这一屏。
+ */
+function NewCupForm({ onSubmit, pending }: { onSubmit: (payload: NewCupValues) => void; pending: boolean }) {
+  const [form, setForm] = useState(() => {
+    const base = buildCreateDefaults();
+    return {
+      title: "",
+      description: "",
+      startsAt: base.startsAt,
+      stage: "世界尽头杯",
+      maxTeams: 320,
+      format: "match_point" as "points" | "match_point",
+      matchPointThreshold: 50,
+      totalMatches: 25,
+      registrationMode: "deadline" as "fill" | "deadline",
+      registrationDeadline: "",
+    };
+  });
+  const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
+    setForm((prev) => ({ ...prev, [key]: value }));
+
+  return (
+    <Panel>
+      <PanelHead
+        title="新建杯赛"
+        hint={`series 写死 ${CUP_SERIES}，建完就在这一屏`}
+        icon={CalendarPlus}
+      />
+      <form
+        className="grid gap-3 px-4 py-4 md:grid-cols-3 xl:grid-cols-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit(form);
+        }}
+      >
+        <div className="md:col-span-2">
+          <Label htmlFor="n-title">标题</Label>
+          <Input
+            id="n-title"
+            required
+            minLength={4}
+            maxLength={60}
+            placeholder="第二届 · 世界尽头杯"
+            value={form.title}
+            onChange={(e) => set("title", e.target.value)}
+          />
+        </div>
+        <div>
+          <Label htmlFor="n-stage">阶段名</Label>
+          <Input id="n-stage" maxLength={24} value={form.stage} onChange={(e) => set("stage", e.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor="n-format">赛制</Label>
+          <Select id="n-format" value={form.format} onChange={(e) => set("format", e.target.value as "points" | "match_point")}>
+            <option value="match_point">赛点制</option>
+            <option value="points">净分积分制</option>
+          </Select>
+        </div>
+        <div className="md:col-span-2">
+          <Label htmlFor="n-desc">描述</Label>
+          <Input
+            id="n-desc"
+            maxLength={400}
+            placeholder="世界尽头电竞俱乐部 × Evo · Apex 社区赛事"
+            value={form.description}
+            onChange={(e) => set("description", e.target.value)}
+          />
+        </div>
+        <div>
+          <Label htmlFor="n-starts">开赛时间</Label>
+          <Input id="n-starts" type="datetime-local" value={form.startsAt} onChange={(e) => set("startsAt", e.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor="n-cap">队伍名额</Label>
+          <Input id="n-cap" type="number" min={1} max={200} step={1} value={form.maxTeams} onChange={(e) => set("maxTeams", Number(e.target.value))} />
+        </div>
+        {form.format === "match_point" ? (
+          <div>
+            <Label htmlFor="n-mp">赛点分</Label>
+            <Input id="n-mp" type="number" min={10} max={200} step={1} value={form.matchPointThreshold} onChange={(e) => set("matchPointThreshold", Number(e.target.value))} />
+          </div>
+        ) : (
+          <div>
+            <Label htmlFor="n-matches">总局数</Label>
+            <Input id="n-matches" type="number" min={1} max={20} step={1} value={form.totalMatches} onChange={(e) => set("totalMatches", Number(e.target.value))} />
+          </div>
+        )}
+        <div>
+          <Label htmlFor="n-mode">报名关闭</Label>
+          <Select id="n-mode" value={form.registrationMode} onChange={(e) => set("registrationMode", e.target.value as "fill" | "deadline")}>
+            <option value="deadline">截止时间</option>
+            <option value="fill">报满即停</option>
+          </Select>
+        </div>
+        {form.registrationMode === "deadline" && (
+          <div>
+            <Label htmlFor="n-deadline">报名截止</Label>
+            <Input id="n-deadline" type="datetime-local" value={form.registrationDeadline} onChange={(e) => set("registrationDeadline", e.target.value)} />
+          </div>
+        )}
+        <div className="flex items-end gap-2 md:col-span-2">
+          <Button type="submit" disabled={pending}>
+            {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarPlus className="h-4 w-4" />}
+            {pending ? "创建中" : "创建杯赛"}
+          </Button>
+          <span className="pb-2 font-mono text-[12px] text-muted">
+            状态初始为筹备中，建完在列表里改成「报名中」
+          </span>
+        </div>
+      </form>
+    </Panel>
+  );
 }

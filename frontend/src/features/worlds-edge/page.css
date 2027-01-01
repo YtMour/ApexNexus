@@ -283,7 +283,32 @@
     margin-inline-end: 0;
     text-align: center;
   }
-  .worlds-edge .hero-actions {
+  .worlds-edge .hero-voice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.3rem 0.8rem 0.3rem 0.35rem;
+  border: 1px solid var(--line-soft);
+  background: #061a2cd9;
+  color: var(--muted);
+  font: var(--display);
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+}
+.worlds-edge .hero-voice img {
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+.worlds-edge .hero-voice b {
+  color: var(--gold);
+  font: var(--num);
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+}
+.worlds-edge .hero-actions {
     justify-content: center;
   }
   /* 斜压的「第一届」在窄屏正好压在字标的蓝色上沿——往上抬一档，
@@ -1500,10 +1525,39 @@
   border-block-end: 1px solid #c99a3c4d;
 }
 .worlds-edge .sponsor-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   color: var(--muted);
   font: var(--display);
   font-size: 0.84rem;
   letter-spacing: 0.16em;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.worlds-edge .sponsor-brand svg {
+  inline-size: 0.85em;
+  block-size: 0.85em;
+  opacity: 0.55;
+}
+.worlds-edge .sponsor-brand:hover {
+  color: var(--gold);
+}
+.worlds-edge .sponsor-brand:hover svg {
+  opacity: 1;
+}
+/* Pulsar 品牌左边那枚小标——原图 300×300 白底，白转透明后 4 KB */
+.worlds-edge .sponsor-mark {
+  inline-size: 20px;
+  block-size: 20px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
+.worlds-edge .sponsor-media {
+  transition: border-color 0.22s;
+}
+.worlds-edge .sponsor-card:hover .sponsor-media {
+  border-color: #c99a3c8c;
 }
 .worlds-edge .sponsor-card h4 {
   display: flex;
@@ -1543,6 +1597,14 @@
 /* ============================== 9. 参赛须知 ============================== */
 /* 六张等宽卡改成「左标签 + 右内容」的条目表，照宣传册 05 那张参赛须知。
    行与行之间只留 1px 缝，缝色就是线色——不再一排圆角盒子。 */
+.worlds-edge .chapter--split > .chapter-body {
+  /* 说明栏比规则表长的时候，规则表现在撑满右栏——不然纸卡底下空一截 */
+  display: flex;
+  flex-direction: column;
+}
+.worlds-edge .chapter--split > .chapter-body > .paper {
+  flex: 1;
+}
 .worlds-edge .rulebook {
   display: grid;
   gap: 1px;
@@ -1687,6 +1749,22 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+}
+.worlds-edge .voice-id {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  color: var(--paper);
+}
+.worlds-edge .voice-id b {
+  color: var(--gold);
+  font: var(--num);
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+}
+.worlds-edge .voice-note {
+  color: #7f9dbd;
+  font-size: 0.8rem;
 }
 .worlds-edge .crew-channel {
   inline-size: 30px;

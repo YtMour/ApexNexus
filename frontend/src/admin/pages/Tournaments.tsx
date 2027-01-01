@@ -548,7 +548,8 @@ function snapshotOf(tournament: AdminTournament | null): EditSnapshot {
   };
 }
 
-function buildCreateDefaults(): CreateValues {
+/** 波 P145.2 导出给杯赛管理复用——新建杯赛就是建一条带 series 的赛事。 */
+export function buildCreateDefaults(): CreateValues {
   return {
     title: "",
     description: "",

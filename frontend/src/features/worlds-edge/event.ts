@@ -217,7 +217,8 @@ export const cupSignupChecklist = [
 /** 赛事阵容与赞助。 */
 export const cupCrew = [
   { role: "承办方", name: "Evo 玩家社区", icon: "flag" as const },
-  { role: "赛事解说", name: "小青年 · 卡卡西", icon: "mic" as const },
+  { role: "解说", name: "小青年（Apex）", icon: "mic" as const },
+  { role: "解说", name: "卡卡西", icon: "mic" as const },
   { role: "转播平台", name: "抖音「世界尽头电竞俱乐部」", icon: "video" as const },
   /* 社群两个频道有现成 logo，不用 lucide 凑 */
   { role: "赛事社群", name: "KOOK · OOPZ", marks: ["kook", "oopz"] as const },
@@ -237,7 +238,7 @@ export const cupSponsors = [
     item: "派世电竞鼠标",
     count: "× 3",
     pick: "三款任选一",
-    who: "冠军、亚军、季军每队 1 只",
+    href: "https://mall.jd.com/index-73571061.html?from=pc",
   },
   {
     brand: "WALLHACK",
@@ -245,7 +246,7 @@ export const cupSponsors = [
     item: "玻璃鼠标垫",
     count: "× 3",
     pick: "两款任选一",
-    who: "冠军、亚军、季军每队 1 张",
+    href: "https://mall.jd.com/index-13081113.html?from=pc",
   },
   {
     brand: "致动 ZD",
@@ -253,7 +254,7 @@ export const cupSponsors = [
     item: "经典方程 Ultra 竞技版",
     count: "× 3",
     pick: null,
-    who: "冠军、亚军、季军每队 1 个手柄",
+    href: "https://mall.jd.com/index-11421913.html?from=pc",
   },
   {
     brand: "EPZ",
@@ -261,7 +262,7 @@ export const cupSponsors = [
     item: "G30 入耳式电竞耳机",
     count: "× 3",
     pick: null,
-    who: "3 副全部颁给冠军队伍",
+    href: "https://mall.jd.com/index-10050638.html?from=pc",
   },
 ] as const;
 
@@ -396,3 +397,12 @@ export const cupSeasonFormats = [
   { value: "double", label: "双败淘汰" },
 ] as const;
 
+/**
+ * 赛事语音频道。开赛前集合、签到核对、临场沟通都在这里，
+ * 不进抖音群——语音是实时的，文字群会淹。
+ */
+export const cupVoice = {
+  platform: "OOPZ",
+  channel: "299359",
+  note: "开赛前 30 分钟开放，进房报队标",
+} as const;
