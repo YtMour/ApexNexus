@@ -795,13 +795,16 @@
     1px var(--gold-run),
     var(--gold-run) 1px,
     1px var(--gold-run);
+  /* background-position 的百分比基准是「区域尺寸 − 块尺寸」，不是区域尺寸。
+     下/右那两段多减了一次 --gold-run，于是各自往左/上退了一个 --gold-run，
+     跟斜切端点之间空出 13px 断层。左上那两段写的是绝对值所以没露馅。 */
   background-position:
     left top,
     right bottom,
     var(--bevel-x) 0,
     0 var(--bevel),
-    calc(100% - var(--bevel-x) - var(--gold-run)) 100%,
-    100% calc(100% - var(--bevel) - var(--gold-run));
+    calc(100% - var(--bevel-x)) 100%,
+    100% calc(100% - var(--bevel));
   background-repeat: no-repeat;
 }
 .worlds-edge .paper > * {
