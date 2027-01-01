@@ -60,11 +60,15 @@ func TestNormalizeApplicationMaxTeams(t *testing.T) {
 	if _, err := normalizeApplicationMaxTeams(1); err == nil {
 		t.Fatal("1 team should be rejected")
 	}
-	if _, err := normalizeApplicationMaxTeams(21); err == nil {
-		t.Fatal("21 teams should be rejected")
+	// 波 P145：办赛申请也走大逃杀口径，上限跟着放到 400。
+	if _, err := normalizeApplicationMaxTeams(401); err == nil {
+		t.Fatal("401 teams should be rejected")
 	}
 	if got, err := normalizeApplicationMaxTeams(20); err != nil || got != 20 {
 		t.Fatalf("20 should pass, got %d err %v", got, err)
+	}
+	if got, err := normalizeApplicationMaxTeams(320); err != nil || got != 320 {
+		t.Fatalf("320 should pass, got %d err %v", got, err)
 	}
 }
 

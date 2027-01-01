@@ -72,11 +72,13 @@ func TestTournamentMaxTeamsLimits(t *testing.T) {
 		{"大逃杀 20 队", 20, model.ModeBattleRoyale, 20, 0},
 		{"娱乐 4 队", 4, model.ModeCasual, 4, 0},
 		{"竞技场 2 队", 2, model.ModeArena, 2, 0},
-		// 2-20 是历史区间，任何模式都必须先过这一关。
+		// 波 P145：大逃杀的上限放到 400——20 是单房容量，杯赛 320 队走海选分房。
 		{"1 队", 1, model.ModeBattleRoyale, 0, http.StatusBadRequest},
-		{"21 队", 21, model.ModeBattleRoyale, 0, http.StatusBadRequest},
-		// 模式上限更紧：竞技场固定 2 队、娱乐局最多 4 队。
+		{"大逃杀 400 队", 400, model.ModeBattleRoyale, 400, 0},
+		{"大逃杀不许 401 队", 401, model.ModeBattleRoyale, 0, http.StatusBadRequest},
+		// 娱乐与竞技场的上限是模式本身：20 队排不进 4 队混战，更排不进 2 队 3v3。
 		{"娱乐不许 5 队", 5, model.ModeCasual, 0, http.StatusBadRequest},
+		{"娱乐不许 21 队", 21, model.ModeCasual, 0, http.StatusBadRequest},
 		{"竞技场不许 3 队", 3, model.ModeArena, 0, http.StatusBadRequest},
 	}
 	for _, tc := range cases {

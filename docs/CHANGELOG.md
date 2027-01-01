@@ -1,5 +1,9 @@
 # ApexNexus 更新记录
 
+## v35.35.1 — 波 P145.5.1：maxTeams 的两个测试跟上（2027-01-01）
+
+`TestTournamentMaxTeamsLimits` 的「21 队」用例断言 400，`TestNormalizeApplicationMaxTeams` 断言 21 被拒 —— 波 P145 把大逃杀的上限放到 400 之后两条都红。改成：大逃杀 400 通过、401 拒；娱乐与竞技场的上限写清是**模式本身**（20 队排不进 4 队混战，更排不进 2 队 3v3）；办赛申请跟着大逃杀口径，补一条 320 通过。
+
 ## v35.35.0 — 波 P145.5：创建杯赛的三个 400 + 系列赛事生成（2027-01-01）
 
 - **「请求格式不正确」**：`buildCreateDefaults()` 的 `startsAt` 是 `toLocalInput()` 出来的 `"2027-01-08T19:30"`，datetime-local 格式**不带时区**。Go 那边 `StartsAt time.Time` 走 RFC3339，`bindJSON` 直接失败 —— 还没进到业务校验就 400 了。`create` mutation 里补 `iso()` 转换，`registrationDeadline` 同样。
