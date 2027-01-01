@@ -1,5 +1,11 @@
 # ApexNexus 更新记录
 
+## v35.36.7 — 波 P146.7：联名横标去外框（2027-01-02）
+
+`.eyebrow--mark` 写在 `.eyebrow` **前面**，两条都是 0,2,0 的单类特异性 —— 同分靠源序，`.eyebrow` 的 `border: 1px solid #7fd8f566` + `background: #06203ab3` + `backdrop-filter` 把 `--mark` 的清零全盖了回去。挪到 `.eyebrow b` 之后，实测 `border: 0px` / `bg: none` / `padding: 0px`。
+
+跟波 P143 那次「窄屏 hero-strip 覆盖不生效」是同一个坑：`.worlds-edge .hero-strip` 的基础规则排在媒体查询覆盖之后。同特异性靠源序，插入位置错了就白写。
+
 ## v35.36.6 — 波 P146.6：hero 联名横标换图（2027-01-02）
 
 `世界尽头电竞俱乐部 × Evo 玩家社区` 原来是文字 + `border: 1px solid #7fd8f566` 的框，换成品牌方给的 671×155 透明底 PNG（裁掉 8px 透明边后 655×139，缩到 640 宽转 webp，34 KB）。图自带描边，`p.eyebrow` 的边框与内距撤掉，`.eyebrow--mark img` 走 `clamp(220px, 26vw, 360px)`。
